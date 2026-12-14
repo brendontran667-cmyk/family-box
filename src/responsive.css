@@ -1,0 +1,434 @@
+@media (min-width: 1600px) {
+  .hero:before {
+    background:
+      linear-gradient(
+        90deg,
+        #fff5e4 calc(50% - 680px),
+        #fff6e6a6 calc(50% - 40px),
+        transparent calc(50% + 210px)
+      ),
+      url(/images/spa.webp) right 56% / calc(50% + 740px) auto no-repeat #fff5e4;
+  }
+}
+@media (max-width: 1150px) {
+  .desktop {
+    display: none;
+  }
+  .wrap {
+    width: 92%;
+  }
+  nav {
+    gap: 20px;
+    font-size: 14px;
+  }
+  .tools {
+    gap: 10px;
+  }
+  .finder button:not(.primary) {
+    padding-inline: 16px;
+    gap: 10px;
+  }
+  .finder button span {
+    font-size: 14px;
+  }
+  .finder button:first-child {
+    padding-left: 2px;
+  }
+  .benefits {
+    padding: 26px 16px;
+    gap: 14px;
+  }
+  .benefits > div {
+    gap: 9px;
+    font-size: 14px;
+  }
+  .benefits small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 960px) {
+  .navbar {
+    min-height: 70px;
+  }
+  header nav {
+    display: none;
+  }
+  .mobile {
+    display: inline-flex;
+  }
+  .hero:before {
+    background-position: 38% 50%;
+  }
+  .intro {
+    padding: 40px 0 30px;
+  }
+  .intro p {
+    font-size: 14px;
+  }
+  h1 {
+    font-size: 4.8vw;
+  }
+  .finder {
+    grid-template-columns: repeat(3, 1fr) auto;
+    padding: 14px;
+  }
+  .finder button:not(.primary) {
+    padding-inline: 12px;
+    gap: 8px;
+  }
+  .finder button:not(.primary) svg:first-child {
+    width: 21px;
+    height: 21px;
+  }
+  .finder button:first-child {
+    padding-left: 3px;
+  }
+  .finder button span {
+    font-size: 13px;
+  }
+  .finder button b {
+    font-size: 14px;
+  }
+  .finder svg:nth-of-type(2) {
+    display: none;
+  }
+  .finder .primary {
+    font-size: 14px;
+    padding-inline: 16px;
+  }
+  .card-body {
+    padding: 12px 10px 14px;
+  }
+  .card-body b {
+    font-size: 15px;
+  }
+  .card-body strong {
+    font-size: 15px;
+  }
+  .heart {
+    top: 8px;
+    right: 8px;
+    width: 32px;
+    height: 32px;
+  }
+  .benefits > div {
+    flex-direction: column;
+    text-align: center;
+  }
+  footer .wrap {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+@media (max-width: 760px) {
+  .wrap {
+    width: calc(100% - 36px);
+  }
+  .navbar {
+    min-height: 63px;
+  }
+  .brand {
+    font-size: 23px;
+    gap: 5px;
+  }
+  .brand img {
+    width: 34px;
+  }
+  .tools {
+    gap: 0;
+    margin-right: -6px;
+  }
+  .tools .outline {
+    border: 0;
+    min-height: 42px;
+    width: 42px;
+    padding: 0;
+  }
+  .tools .outline span {
+    display: none;
+  }
+  .tools .outline svg {
+    height: 22px;
+    width: 22px;
+  }
+  .tools i {
+    top: 5px;
+    right: 4px;
+  }
+  .hero:before {
+    bottom: auto;
+    height: 270px;
+    background-image:
+      linear-gradient(90deg, #fff8e9f2, #fff8e9cc 39%, transparent 74%), url(/images/spa.webp);
+    background-position: 32% 50%;
+  }
+  .intro {
+    padding: 34px 0 18px;
+  }
+  h1 {
+    font-size: clamp(29px, 6.6vw, 39px);
+  }
+  .desktop {
+    display: none;
+  }
+  .intro p {
+    font-size: 14px;
+    width: min(63%, 300px);
+    line-height: 1.55;
+    margin: 12px 0 16px;
+  }
+  .intro .switch {
+    padding: 4px;
+  }
+  .intro .switch button {
+    min-height: 40px;
+    padding: 0 17px;
+    font-size: 14px;
+    gap: 7px;
+  }
+  .intro .switch svg {
+    width: 18px;
+  }
+  .finder {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 18px;
+    padding: 6px 16px 16px;
+  }
+  .finder button:not(.primary) {
+    padding: 0;
+    gap: 10px;
+    min-height: 51px;
+    border: none;
+  }
+  .finder button:nth-child(2),
+  .finder button:nth-child(3) {
+    border-top: 1px solid var(--line);
+  }
+  .finder button span {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    justify-content: space-between;
+    gap: 4px;
+    font-size: 14px;
+    text-align: right;
+  }
+  .finder button span b {
+    margin: 0;
+    flex-shrink: 0;
+    font-weight: 500;
+  }
+  .finder svg:nth-of-type(2) {
+    display: block;
+    width: 16px;
+  }
+  .finder .primary {
+    min-height: 48px;
+    margin-top: 6px;
+    border-radius: 12px;
+    font-size: 15px;
+  }
+  .finder .primary svg {
+    width: 20px;
+  }
+  .finder .primary span {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .finder .primary small {
+    padding-left: 12px;
+    border-left: 1px solid #ffffff60;
+    margin: 0;
+  }
+  .services {
+    padding-top: 24px;
+  }
+  .section-title h2 {
+    font-size: 25px;
+  }
+  .link {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .link svg {
+    width: 17px;
+  }
+  .cards {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px 12px;
+    margin-top: 12px;
+  }
+  .card-main {
+    border-radius: 14px;
+  }
+  .card-body {
+    gap: 4px;
+  }
+  .card-body span {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .card-body span:last-child svg {
+    width: 16px;
+  }
+  .card-body b {
+    font-size: clamp(13px, 3.55vw, 17px);
+    letter-spacing: -0.04em;
+  }
+  .benefits {
+    margin-block: 26px;
+    padding: 22px 24px;
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .benefits > div {
+    flex-direction: row;
+    justify-content: start;
+    text-align: left;
+    gap: 15px;
+  }
+  footer .wrap {
+    flex-direction: column;
+    gap: 10px;
+    text-align: center;
+  }
+  footer span {
+    max-width: 280px;
+  }
+  dialog {
+    max-width: 100%;
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    margin: auto 0 0;
+  }
+  .modal-inner {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .modal-heading {
+    padding: 12px 10px 12px 18px;
+    gap: 0;
+  }
+  .modal-heading h2 {
+    font-size: 22px;
+  }
+  .modal-body {
+    padding: 18px;
+    font-size: 14px;
+  }
+  .selects {
+    gap: 8px;
+    grid-template-columns: 1.25fr 1fr;
+  }
+  select {
+    font-size: 16px;
+    padding: 0 4px;
+  }
+  .pills button {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .result-total strong {
+    font-size: 16px;
+  }
+  .tech {
+    gap: 9px;
+  }
+  .tag {
+    font-size: 12px;
+  }
+  .tag svg {
+    width: 17px;
+  }
+  .modal-body .picture {
+    width: 60px;
+  }
+  .summary p,
+  .notice,
+  .muted {
+    font-size: 13px;
+  }
+  .modal-body .switch button {
+    font-size: 14px;
+  }
+}
+@media (max-width: 500px) {
+  .intro {
+    padding-top: 29px;
+  }
+  .hero:before {
+    height: 246px;
+    background-position: 32% 50%;
+    background-image:
+      linear-gradient(90deg, #fff8e9fa 0%, #fff8e9e8 43%, #fff8e9b8 56%, transparent 76%),
+      url(/images/spa.webp);
+  }
+  .intro p {
+    font-size: 13px;
+    max-width: 230px;
+  }
+}
+@media (max-width: 370px) {
+  .hero:before {
+    background-position: 24% 50%;
+  }
+  h1 {
+    font-size: 26px;
+  }
+  .finder .primary {
+    padding-inline: 10px;
+    gap: 7px;
+  }
+  .finder .primary svg {
+    display: none;
+  }
+  .wrap {
+    width: calc(100% - 26px);
+  }
+  .section-title h2 {
+    font-size: 22px;
+  }
+  .card-body {
+    padding: 10px 8px;
+  }
+  .card-body span:last-child svg {
+    display: none;
+  }
+  .card-body b {
+    font-size: 12px;
+  }
+  .finder button span {
+    font-size: 12px;
+  }
+  .finder .primary span {
+    font-size: 14px;
+    gap: 7px;
+  }
+  .finder .primary small {
+    font-size: 11px;
+    padding-left: 7px;
+  }
+  .intro p {
+    width: 72%;
+  }
+  .modal-body {
+    padding: 15px;
+  }
+  .pills button {
+    padding-inline: 8px;
+  }
+  .tech small {
+    font-size: 11px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  * {
+    transition: none;
+  }
+}
