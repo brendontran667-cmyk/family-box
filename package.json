@@ -4,24 +4,30 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host 127.0.0.1 --port 5188 --strictPort",
+    "dev:api": "node --experimental-sqlite --experimental-strip-types tests/local-api.mjs",
     "build": "tsc --noEmit && vite build",
+    "build:api": "esbuild backend/worker.js --bundle --format=esm --platform=browser --target=es2022 --outfile=.tmp/familybox-api/worker/index.js",
     "preview": "vite preview",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test": "node --experimental-sqlite --experimental-strip-types --test tests/*.test.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/lora": "^5.2.0",
     "@fontsource/be-vietnam-pro": "^5.2.0",
+    "leaflet": "^1.9.4",
     "lucide-react": "^0.577.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },
   "devDependencies": {
     "@playwright/test": "^1.58.0",
+    "@types/leaflet": "^1.9.23",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.1.0",
+    "esbuild": "^0.28.2",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3",
     "vite": "^7.3.0"

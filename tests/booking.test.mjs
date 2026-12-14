@@ -5,7 +5,7 @@ import {
   price,
   dateOptions,
   firstDay,
-  openSlot,
+  available,
   timestamp,
   slots,
 } from '../src/booking.ts'
@@ -17,7 +17,8 @@ const booking = {
   area: 'Quận 1',
   duration: 90,
   hour: '10:00',
-  person: 0,
+  status: 'confirmed',
+  price: 640000,
 }
 const morning = timestamp(booking.day, '07:00')
 
@@ -39,32 +40,24 @@ test('free cancellation only above two hours, then 20% until 30 minutes, then 50
   ])
     assert.equal(cancelCost(booking, timestamp(booking.day, clock)), amount)
 })
-test('matches area, skills, shift, lead time, and closing time', () => {
-  assert.ok(openSlot(booking, [], morning))
+test('checks area, lead time, service, duration and closing time', () => {
+  assert.ok(available(booking, morning))
   for (const patch of [
-    { area: 'Quận 3' },
-    { service: 2 },
-    { hour: '08:00' },
+    { area: 'Ngoài vùng' },
+    { service: 7 },
     { hour: '22:00' },
     { duration: 75 },
-  ])
-    assert.equal(openSlot({ ...booking, ...patch }, [], morning), false)
+    { day: '2026-12-22' },
+  ]) {
+    assert.equal(available({ ...booking, ...patch }, morning), false)
+  }
   const late = timestamp(booking.day, '09:25')
-  assert.equal(openSlot(booking, [], late), false)
-  assert.equal(openSlot({ ...booking, mode: 'spa' }, [], late), true)
+  assert.equal(available(booking, late), false)
+  assert.equal(available({ ...booking, mode: 'spa' }, late), true)
+  assert.equal(cancelCost({ ...booking, status: 'pending' }, late), 0)
 })
-test('same therapist across venues has travel time and a room has setup time', () => {
-  const spa = { ...booking, mode: 'spa', hour: '12:00' }
-  assert.ok(openSlot(spa, [], morning))
-  assert.equal(openSlot(spa, [booking], morning), false)
-  assert.ok(openSlot(spa, [{ ...booking, duration: 60 }], morning))
-  const otherStaff = { ...booking, mode: 'spa', person: 1, duration: 120 }
-  assert.equal(openSlot(spa, [otherStaff], morning), false)
-  assert.ok(openSlot(spa, [{ ...otherStaff, duration: 90 }], morning))
-})
-test('does not double book a client, and advances to tomorrow after closing', () => {
-  assert.equal(openSlot(booking, [{ ...booking, person: 1 }], morning), false)
+test('advances to tomorrow after closing', () => {
   const late = timestamp(booking.day, '22:00')
-  assert.deepEqual(slots({ ...booking, hour: '' }, 0, [], late), [])
-  assert.equal(firstDay({ ...booking, hour: '' }, [], late), '2026-12-16')
+  assert.deepEqual(slots({ ...booking, hour: '' }, late), [])
+  assert.equal(firstDay({ ...booking, hour: '' }, late), '2026-12-16')
 })

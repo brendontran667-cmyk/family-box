@@ -1,0 +1,153 @@
+.entry label {
+  display: block;
+  margin: 16px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.entry input {
+  display: block;
+  background: white;
+  font:
+    400 16px/1.5 'Be Vietnam Pro',
+    sans-serif;
+  color: var(--dark);
+  padding: 11px 12px;
+  border: 1px solid #a9bdb3;
+  border-radius: 12px;
+  width: 100%;
+  margin-top: 6px;
+}
+.entry input:focus-visible {
+  outline: 3px solid #358766;
+  outline-offset: 1px;
+}
+.entry input[readonly] {
+  background: var(--soft);
+  letter-spacing: 0.06em;
+}
+.entry .otp {
+  font-size: 21px;
+  letter-spacing: 0.35em;
+  font-variant-numeric: tabular-nums;
+}
+.entry .create-account {
+  width: 100%;
+  min-height: 48px;
+}
+.entry .primary + .link {
+  margin: 16px auto 0;
+  display: flex;
+}
+.entry .qr {
+  display: block;
+  width: 180px;
+  height: 180px;
+  margin: 10px auto;
+}
+.enroll details {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.enroll summary {
+  color: var(--green);
+  font-weight: 600;
+  cursor: pointer;
+}
+.enroll code {
+  overflow-wrap: anywhere;
+  display: block;
+  margin-bottom: 10px;
+  user-select: all;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.map {
+  height: 210px;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: #e6f0ea;
+  isolation: isolate;
+  z-index: 0;
+}
+.map .location-marker {
+  background: #145745;
+  border: 3px solid white;
+  border-radius: 50% 50% 0 50%;
+  rotate: 45deg;
+  translate: 0 -5px;
+  transform-origin: 50% 50%;
+  box-shadow: 0 1px 7px #15352e55;
+}
+.map .location-marker::before {
+  content: '';
+  display: block;
+  margin: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: white;
+}
+.map-title,
+.account,
+.order-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 14px;
+  margin: 12px 0;
+}
+.map-title button,
+.account button {
+  min-height: 32px;
+}
+.location small {
+  font-size: 14px;
+  display: block;
+  line-height: 1.55;
+  color: var(--sub);
+}
+.order-state {
+  justify-content: flex-start;
+  color: var(--green);
+  margin: 0 0 15px;
+}
+.order-state b {
+  background: var(--soft);
+  border-radius: 20px;
+  padding: 5px 12px;
+}
+.account span {
+  font: 15px monospace;
+  margin-right: auto;
+}
+.summary p {
+  overflow-wrap: anywhere;
+}
+.modal-body .summary .service-title {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 430px) {
+  .entry .map {
+    height: 185px;
+  }
+  .account span {
+    width: 100%;
+  }
+  .entry .notice {
+    align-items: flex-start;
+  }
+}
+.login-context {
+  display: grid;
+  gap: 3px;
+  margin-bottom: 16px;
+}
+.login-context span {
+  color: var(--sub);
+  font-size: 14px;
+}

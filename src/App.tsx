@@ -12,23 +12,24 @@ import {
 } from 'lucide-react'
 import {
   dateOptions,
+  dayLabel,
   firstDay,
   money,
-  openSlot,
   price,
   services,
-  timestamp,
   type Booking,
   type Search,
 } from './booking'
 import { Finder, Modal, Picker, Switch, titles, type Field } from './Controls'
-import { Guide, History, Results, Review } from './Schedule'
+import { Guide, History, Results, Checkout, Cancel, Receipt } from './Schedule'
+import { Auth } from './Auth'
+import { api, currentSession, persist, LoginRequired, type Session } from './api'
 
 const headings = {
   ...titles,
-  results: 'Chọn kỹ thuật viên và giờ',
+  results: 'Chọn giờ hẹn',
   review: 'Kiểm tra lịch hẹn',
-  booked: 'Đặt thử thành công',
+  booked: 'Đã nhận yêu cầu',
   history: 'Lịch hẹn của tôi',
   cancel: 'Hủy lịch hẹn?',
   favorites: 'Dịch vụ yêu thích',
@@ -58,7 +59,6 @@ function readList<T>(key: string): T[] {
     return []
   }
 }
-const storage = 'familybox:bookings:v1'
 const saved = 'familybox:favorites:v1'
 function Brand() {
   return (
@@ -75,14 +75,17 @@ export default function App() {
   const [query, setQuery] = useState(initial)
   const [draft, setDraft] = useState(initial)
   const [favorite, setFavorite] = useState(() => readList<number>(saved))
-  const [bookings, setBookings] = useState(() => readList<Booking>(storage))
+  const [session, setSession] = useState<Session | null>(currentSession)
+  const [bookings, setBookings] = useState<Booking[]>([])
   const [selected, setSelected] = useState<Booking>()
+  const [busy, setBusy] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [refresh, setRefresh] = useState(0)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000)
     const sync = () => {
-      setBookings(readList<Booking>(storage))
       setFavorite(readList<number>(saved))
     }
     window.addEventListener('storage', sync)
@@ -100,6 +103,65 @@ export default function App() {
   useEffect(() => {
     if (query.day && query.day < dates[0]) setQuery((q) => ({ ...q, day: '', hour: '' }))
   }, [dates[0], query.day])
+  function signIn(next: Session | null) {
+    persist(next)
+    setSession(next)
+    setBookings([])
+    setSelected(undefined)
+    setError('')
+    setLoading(true)
+  }
+  function fail(e: unknown) {
+    if (e instanceof LoginRequired) {
+      signIn(null)
+      setMessage(e.message)
+      if (view === 'cancel') setView('history')
+    } else setError((e as Error).message)
+  }
+  useEffect(() => {
+    if (!session || view !== 'history') return
+    let ignore = false
+    setLoading(true)
+    setError('')
+    api<Booking[]>('/bookings', session)
+      .then((rows) => {
+        if (!ignore) setBookings(rows)
+      })
+      .catch((e) => {
+        if (!ignore) fail(e)
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [session, view, refresh])
+  useEffect(() => {
+    if (!session) return
+    const timer = setTimeout(
+      () => {
+        signIn(null)
+        setView(null)
+        setMessage('Phiên đã hết hạn. Hãy đăng nhập lại.')
+      },
+      Math.max(0, session.expires - Date.now()),
+    )
+    return () => clearTimeout(timer)
+  }, [session])
+  async function logout() {
+    if (busy) return
+    setBusy(true)
+    try {
+      await api('/logout', session, {})
+    } catch {
+      setMessage('Đã thoát trên thiết bị. Phiên máy chủ sẽ tự hết hạn.')
+    } finally {
+      signIn(null)
+      setBusy(false)
+      setView(null)
+    }
+  }
   function toggle(index: number) {
     const exists = favorite.includes(index)
     const next = exists ? favorite.filter((id) => id !== index) : [...favorite, index]
@@ -118,43 +180,36 @@ export default function App() {
   function showResults(value = query) {
     const time = Date.now()
     setNow(time)
-    setQuery({ ...value, day: value.day || firstDay(value, bookings, time) })
+    setQuery({ ...value, day: value.day || firstDay(value, time) })
     setView('results')
   }
-  function pick(value: Booking, page: 'review' | 'cancel') {
-    setSelected(value)
+  async function save(payload?: object) {
+    if (!session || busy) return
+    setBusy(true)
     setError('')
-    setView(page)
-  }
-  function save() {
-    if (!selected) return
-    const time = Date.now()
-    const list = readList<Booking>(storage)
-    const removing = view === 'cancel'
-    if (removing && timestamp(selected.day, selected.hour) <= time)
-      return setError('Đã đến giờ hẹn. Bạn không thể hủy lịch này.')
-    if (!removing && !openSlot(selected, list, time)) {
-      setBookings(list)
-      setNow(time)
-      return setError('Giờ này không còn trống. Hãy quay lại chọn giờ khác.')
-    }
-    const next = removing
-      ? list.filter(
-          (b) =>
-            !(b.day === selected.day && b.hour === selected.hour && b.person === selected.person),
-        )
-      : [...list, selected].sort((a, b) => timestamp(a.day, a.hour) - timestamp(b.day, b.hour))
     try {
-      localStorage.setItem(storage, JSON.stringify(next))
-    } catch {
-      return setError('Trình duyệt đang chặn lưu dữ liệu. Chưa thể cập nhật lịch.')
+      if (view === 'cancel' && selected) {
+        await api('/bookings/' + selected.id + '/cancel', session, {})
+        setView('history')
+        setMessage('Đã hủy lịch hẹn')
+      } else if (payload) {
+        const result = await api<Booking>('/bookings', session, payload)
+        setSelected(result)
+        setView('booked')
+      }
+    } catch (e) {
+      fail(e)
+    } finally {
+      setBusy(false)
     }
-    setBookings(next)
-    setView(removing ? 'history' : 'booked')
-    if (removing) setMessage('Đã hủy lịch mẫu')
   }
   const settings = { query, update: (patch: Partial<Search>) => setQuery((q) => changed(q, patch)) }
-  const close = () => setView(null)
+  const close = () => {
+    if (!busy) {
+      setView(null)
+      setError('')
+    }
+  }
   const nav = (
     <>
       <a href="#top" onClick={close} aria-current="page">
@@ -163,7 +218,7 @@ export default function App() {
       <a href="#dich-vu" onClick={close}>
         Dịch vụ
       </a>
-      <button onClick={() => showResults()}>Kỹ thuật viên</button>
+      <button onClick={() => setView('history')}>{session ? 'Tài khoản' : 'Đăng nhập'}</button>
       <button onClick={() => setView('guide')}>Cách đặt lịch</button>
     </>
   )
@@ -193,7 +248,7 @@ export default function App() {
             >
               <CalendarDays />
               <span>Lịch hẹn của tôi</span>
-              {bookings.length > 0 && <i />}
+              {session && <i />}
             </button>
             <button aria-label="Mở menu" className="icon mobile" onClick={() => setView('menu')}>
               <Menu />
@@ -211,9 +266,9 @@ export default function App() {
                 <em>theo cách của bạn</em>
               </h1>
               <p>
-                Đặt tại nhà hoặc đến spa
-                <span className="desktop"> với kỹ thuật viên đã qua sát hạch</span>.<br />
-                Giá trọn gói, tip tùy chọn.
+                Đặt tại nhà hoặc đến spa tại TP.HCM.
+                <br />
+                Xem giá dự kiến, tip tùy chọn.
               </p>
               <Switch {...settings} />
             </div>
@@ -259,19 +314,19 @@ export default function App() {
             ))}
           </div>
         </section>
-        <section className="wrap benefits" aria-label="Quyền lợi dự kiến">
+        <section className="wrap benefits" aria-label="Tiện ích">
           <div>
             <BadgeCheck />
             <div>
-              <b>Tay nghề được kiểm tra</b>
-              <small>Sát hạch theo từng dịch vụ</small>
+              <b>Chủ động chọn giờ</b>
+              <small>Theo dõi trạng thái đơn</small>
             </div>
           </div>
           <div>
             <ReceiptText />
             <div>
-              <b>Giá trọn gói</b>
-              <small>Biết trước tổng tiền, tip tùy chọn</small>
+              <b>Giá dự kiến</b>
+              <small>Xem trước giá, tip tùy chọn</small>
             </div>
           </div>
           <div>
@@ -286,7 +341,7 @@ export default function App() {
       <footer>
         <div className="wrap">
           <Brand />
-          <span>Bản thử nghiệm · Hồ sơ, giá và lịch hẹn chỉ để minh họa</span>
+          <span>TP.HCM · Lịch hẹn cần được FamilyBox xác nhận</span>
           <button className="link" onClick={() => setView('guide')}>
             Cách đặt lịch <ChevronRight />
           </button>
@@ -295,14 +350,23 @@ export default function App() {
       {!view && toast}
       {view && (
         <Modal
-          title={headings[view]}
+          title={
+            !session && (view === 'history' || view === 'review')
+              ? 'Đăng nhập bằng OTP'
+              : headings[view]
+          }
           close={close}
           back={
-            view === 'review'
-              ? () => setView('results')
-              : view === 'cancel'
-                ? () => setView('history')
-                : undefined
+            busy
+              ? undefined
+              : view === 'review'
+                ? () => {
+                    settings.update({ hour: '' })
+                    setView('results')
+                  }
+                : view === 'cancel'
+                  ? () => setView('history')
+                  : undefined
           }
         >
           {toast}
@@ -324,32 +388,82 @@ export default function App() {
             <Results
               {...settings}
               dates={dates}
-              bookings={bookings}
               now={now}
-              select={(b) => pick(b, 'review')}
+              select={(b) => {
+                setQuery(b)
+                setView('review')
+                setError('')
+              }}
             />
           )}
-          {selected && (view === 'review' || view === 'booked' || view === 'cancel') && (
-            <Review
+          {!session && (view === 'review' || view === 'history') && (
+            <>
+              {view === 'review' && (
+                <div className="login-context">
+                  <b>
+                    {services[query.service].name} · {query.duration} phút
+                  </b>
+                  <span>
+                    {dayLabel(query.day, dates[0])} · {query.hour} ·{' '}
+                    {money(price(query.service, query.mode, query.duration))}
+                  </span>
+                </div>
+              )}
+              <Auth done={signIn} />
+            </>
+          )}
+          {session && view === 'review' && (
+            <Checkout booking={query} today={dates[0]} send={save} busy={busy} error={error} />
+          )}
+          {selected && view === 'booked' && (
+            <Receipt booking={selected} today={dates[0]} history={() => setView('history')} />
+          )}
+          {selected && view === 'cancel' && (
+            <Cancel
               booking={selected}
               now={now}
               today={dates[0]}
-              save={save}
-              history={() => setView('history')}
-              cancelled={view === 'cancel'}
-              success={view === 'booked'}
+              save={() => save()}
+              busy={busy}
               error={error}
             />
           )}
-          {view === 'history' && (
-            <History
-              bookings={bookings}
-              now={now}
-              today={dates[0]}
-              cancel={(b) => pick(b, 'cancel')}
-              rebook={showResults}
-              search={() => showResults()}
-            />
+          {session && view === 'history' && (
+            <>
+              <div className="account">
+                <span>{session.id}</span>
+                <button
+                  className="link"
+                  onClick={() => setRefresh((n) => n + 1)}
+                  disabled={loading}
+                >
+                  Tải lại
+                </button>
+                <button className="link" disabled={busy} onClick={logout}>
+                  Đăng xuất
+                </button>
+              </div>
+              {loading ? (
+                <p role="status">Đang tải lịch…</p>
+              ) : error ? (
+                <p role="alert" className="warning">
+                  {error}
+                </p>
+              ) : (
+                <History
+                  bookings={bookings}
+                  now={now}
+                  today={dates[0]}
+                  cancel={(b) => {
+                    setSelected(b)
+                    setView('cancel')
+                    setError('')
+                  }}
+                  rebook={showResults}
+                  search={() => showResults()}
+                />
+              )}
+            </>
           )}
           {(view === 'all' || view === 'favorites') && (
             <>

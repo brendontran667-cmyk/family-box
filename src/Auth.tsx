@@ -1,0 +1,157 @@
+import { useState } from 'react'
+import { QRCodeSVG } from 'qrcode.react'
+import { Copy, ShieldCheck } from 'lucide-react'
+import { api, type Session } from './api'
+
+export function Auth({ done }: { done: (session: Session) => void }) {
+  const [id, setId] = useState('')
+  const [secret, setSecret] = useState('')
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const uri =
+    'otpauth://totp/FamilyBox:' +
+    id +
+    '?issuer=FamilyBox&secret=' +
+    secret +
+    '&algorithm=SHA1&digits=6&period=30'
+  async function run(register: boolean) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      if (register) {
+        const result = await api<{ id: string; secret: string }>('/register', null, {})
+        setId(result.id)
+        setSecret(result.secret)
+        setCode('')
+        setCopied(false)
+      } else {
+        const session = await api<Session>('/verify', null, { id, code })
+        done(session)
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form
+      className="entry"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(false)
+      }}
+    >
+      {secret ? (
+        <section className="enroll">
+          <h3>Kết nối Authenticator</h3>
+          <p>
+            Mở Google Authenticator hoặc Microsoft Authenticator, thêm tài khoản rồi quét mã này
+            trong 10 phút.
+          </p>
+          <QRCodeSVG
+            className="qr"
+            size={180}
+            value={uri}
+            title="Mã QR thiết lập Authenticator"
+            marginSize={3}
+          />
+          <details>
+            <summary>Đang dùng cùng điện thoại?</summary>
+            <p>
+              Trong ứng dụng, chọn nhập khóa thiết lập, dùng mã tài khoản bên dưới làm tên và chọn
+              loại theo thời gian.
+            </p>
+            <code>{secret}</code>
+            <button
+              type="button"
+              className="link"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(secret)
+                  setCopied(true)
+                } catch {
+                  setError('Hãy chọn và sao chép khóa thủ công.')
+                }
+              }}
+            >
+              <Copy />
+              {copied ? 'Đã sao chép' : 'Sao chép khóa'}
+            </button>
+          </details>
+          <p className="muted">
+            Giữ kín QR và khóa thiết lập. Lưu mã tài khoản trong ứng dụng để đăng nhập lại.
+          </p>
+        </section>
+      ) : (
+        <>
+          <div className="notice">
+            <ShieldCheck />
+            Dùng mã 6 số trong ứng dụng Authenticator để gửi yêu cầu và xem lịch của bạn.
+          </div>
+          <button
+            type="button"
+            disabled={busy}
+            className="outline create-account"
+            onClick={() => run(true)}
+          >
+            Lần đầu? Tạo tài khoản
+          </button>
+          <h3>Đã có tài khoản</h3>
+        </>
+      )}
+      <label>
+        Mã tài khoản FamilyBox
+        <input
+          required
+          readOnly={!!secret}
+          autoComplete="username"
+          placeholder="16 ký tự trong Authenticator"
+          value={id}
+          onChange={(e) => setId(e.target.value.replace(/[\s-]/g, '').toUpperCase().slice(0, 16))}
+          pattern="[A-F0-9]{16}"
+        />
+      </label>
+      <label>
+        Mã OTP
+        <input
+          required
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          className="otp"
+          pattern="[0-9]{6}"
+          placeholder="000000"
+          maxLength={6}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="warning">
+          {error}
+        </p>
+      )}
+      <button className="primary full" disabled={busy}>
+        {busy ? 'Đang xử lý…' : secret ? 'Xác thực tài khoản' : 'Đăng nhập'}
+      </button>
+      {secret && (
+        <button
+          type="button"
+          className="link"
+          disabled={busy}
+          onClick={() => {
+            setSecret('')
+            setId('')
+            setCode('')
+            setError('')
+          }}
+        >
+          Quay về đăng nhập
+        </button>
+      )}
+    </form>
+  )
+}

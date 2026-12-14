@@ -1,49 +1,48 @@
 # FamilyBox
 
-[Mở bản thử nghiệm trên GitHub Pages](https://brendontran667-cmyk.github.io/family-box/)
+[Đặt lịch](https://brendontran667-cmyk.github.io/family-box/) · [Duyệt đơn dành cho chủ sở hữu](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin)
 
-Website tiếng Việt để thử đặt massage tại nhà hoặc tại spa. Khách chọn dịch vụ, so sánh giá và lịch theo địa điểm, chọn kỹ thuật viên rồi xác nhận. Có thể lưu dịch vụ yêu thích, hủy và đặt lại.
+Khách có thể gửi yêu cầu massage tại nhà hoặc tại spa ở Quận 1, Quận 3 và Bình Thạnh, TP.HCM. Đơn được lưu vào Cloudflare D1 và **chờ duyệt**. Giờ hiển thị là giờ mong muốn. Giá cần được đối soát với đối tác. Chưa có thanh toán trực tuyến, gửi SMS hay thông báo tự động.
 
-**Bản mẫu giao diện.** Lịch hẹn chỉ lưu trong trình duyệt. Website chưa tiếp nhận đơn thật, chưa có máy chủ đặt lịch và không xử lý thanh toán. Tên, kinh nghiệm, trạng thái kiểm định và lịch của các đối tác đều là dữ liệu minh họa.
+## Đặt lịch
 
-[Đề xuất giao diện và đối chiếu bốn nền tảng](docs/giao-dien.md) · [Ảnh và nguồn tạo ảnh](docs/hinh-anh.md)
+1. Chọn hình thức, dịch vụ, khu vực, ngày và giờ trong 7 ngày tới theo giờ Việt Nam. Đặt trước tối thiểu 60 phút tại nhà hoặc 15 phút tại spa.
+2. Lần đầu chọn **Tạo tài khoản**. Quét QR trong vòng 10 phút bằng ứng dụng Authenticator. Nếu dùng cùng điện thoại, nhập khóa thiết lập theo thời gian và đặt tên tài khoản theo mã FamilyBox. Không chia sẻ mã QR hay khóa. Chưa có chức năng khôi phục nếu mất ứng dụng.
+3. Nhập OTP 6 số. Khi đăng nhập lại, lấy mã tài khoản 16 ký tự trong Authenticator và nhập OTP mới.
+4. Nhập họ tên và số điện thoại liên hệ. Nếu đặt tại nhà, nhập địa chỉ và tùy chọn ghim bản đồ. Định vị chỉ chạy khi bấm nút. Các ô bản đồ khu vực đang xem do [OpenStreetMap](https://www.openstreetmap.org/copyright) cung cấp.
+5. Mở **Lịch hẹn của tôi** để tải lại trạng thái, hủy hoặc đặt lại. Đơn chờ duyệt được hủy miễn phí. Với lịch đã xác nhận, phí hủy hiển thị chỉ là dự kiến, hệ thống không trừ tiền.
 
-![Trang chủ FamilyBox trên máy tính](docs/screens/desktop.png)
+## Điều phối
 
-## Chạy trên máy
+Đăng nhập [trang duyệt](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin) bằng tài khoản ChatGPT sở hữu Sites. Bấm **Tải lại** để xem đơn sắp tới, gọi xác minh số điện thoại, đối chiếu khu vực, giá và ca làm. OTP xác thực tài khoản Authenticator, số điện thoại do khách tự khai. Khi duyệt, điền tên kỹ thuật viên và, với đơn tại tiệm, tên kèm địa chỉ spa. Khách xem kết quả trong lịch hẹn. Đơn quá giờ sẽ không thể duyệt.
 
-Dùng Node.js 24 và npm. Mở thư mục dự án và chạy lần lượt
+Dùng cách viết nhất quán cho cùng một kỹ thuật viên và cùng một tiệm. Khi duyệt, máy chủ so khớp tên, kiểm tra trùng lịch và dự phòng 45 phút nếu cần di chuyển, 15 phút tại spa. Hiện mỗi địa chỉ spa được tính là một phòng. Việc kiểm tra ca và đối tác vẫn do người duyệt thực hiện. Chưa có danh bạ hay lịch làm việc thật được nhập trước.
+
+## Mã nguồn và vận hành
+
+- [Giao diện React](src/App.tsx) và [API](backend/worker.js) dùng chung [giá và quy tắc](src/booking.ts). Máy chủ tính giá và kiểm tra thời gian, giới hạn ba yêu cầu chờ duyệt còn hiệu lực mỗi tài khoản, chống gửi trùng và từ chối các lịch chồng nhau của cùng khách.
+- [Xác thực](backend/auth.js) dùng TOTP 30 giây, chặn dùng lại và giới hạn số lần thử. Mỗi lần đăng nhập thay thế phiên cũ. Phiên có hạn 12 giờ, phía trình duyệt dùng sessionStorage. Chỉ danh sách yêu thích dùng localStorage. Khi đọc danh sách, máy chủ dọn đơn đã kết thúc hơn 30 ngày. Không gửi dữ liệu khách vào Git.
+- GitHub Actions kiểm thử, đóng gói API và xuất bản riêng giao diện từ `dist/` khi đẩy lên `main`. Máy chủ triển khai riêng trên Sites. Chạy `npm run build:api` tạo Worker ESM trong `.tmp/familybox-api/worker/index.js`. Khi phát hành, dùng thư mục `drizzle/` từ [backend](backend/drizzle), binding D1 `DB`, và cấu hình bí mật `AUTH_KEY` (32 byte ngẫu nhiên dạng hex), `OWNER_EMAIL` trên Sites. Giữ nguyên khóa khi nâng cấp vì thay đổi khóa sẽ vô hiệu hóa toàn bộ OTP. Dùng xác thực ChatGPT của Sites cho quyền chủ sở hữu. Không đưa bí mật vào biến Vite. Chỉ thêm migration mới cho cơ sở dữ liệu đang chạy. Đóng gói `dist/server/index.js`, `dist/drizzle/` và manifest Sites của dự án rồi phát hành bằng Sites.
+- Máy chủ sản xuất cho phép giao diện từ origin GitHub Pages của chủ dự án. Giữ origin này dành cho mã đáng tin cậy. Không đặt `LOCAL_ORIGIN` khi triển khai. [Kiểm tra API](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/health).
+
+## Chạy cục bộ bằng Node.js 24
+
+Sau `npm ci`, chạy hai lệnh sau ở hai cửa sổ riêng. API thử nghiệm dùng SQLite trong bộ nhớ, mất dữ liệu khi dừng. Máy chủ thử nghiệm không cấp quyền điều phối.
 
 ```sh
-npm ci
-npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+npm run dev:api
+npm run dev
 ```
 
-Mở [FamilyBox trên máy](http://127.0.0.1:5173/). Thử chọn massage toàn thân 90 phút, Quận 3. Tìm lịch, chuyển giữa hai địa điểm, chọn giờ rồi xác nhận đặt thử. Làm mới trang và vào “Lịch hẹn của tôi” để kiểm tra lịch đã lưu.
-
-## Kiểm thử
+Mở [trang thử](http://127.0.0.1:5188/). Khi hai máy chủ đang chạy, dùng Chrome và chạy các lệnh kiểm tra ở cửa sổ thứ ba.
 
 ```sh
 npm test
+npm run build:api
 npm run build
 npm run test:e2e
 ```
 
-Hai lệnh đầu kiểm tra quy tắc bằng Node.js và biên dịch TypeScript với Vite. Lệnh cuối dùng Playwright với Google Chrome, cần giữ máy chủ ở cổng 5173 trong cửa sổ khác. Có thể đặt `BASE_URL` hoặc `CHROME_CHANNEL` để đổi môi trường. Đặt `SNAPSHOTS=1` để lưu ảnh kiểm tra trong `.tmp/`.
+Kiểm tra giao diện công khai mà không gửi đơn bằng `LIVE_CHECK=1 BASE_URL=https://brendontran667-cmyk.github.io/family-box/ npm run test:e2e`.
 
-## GitHub Pages
-
-[Quy trình triển khai](.github/workflows/pages.yml) chạy kiểm thử và dựng trang khi có thay đổi trên nhánh `main`. Chỉ thư mục `dist` được xuất bản. Trong Settings → Pages, nguồn triển khai là GitHub Actions.
-
-Để kiểm tra bản dựng ở đúng đường dẫn dự án, chạy `npm run build` rồi `npm run preview -- --base /family-box/ --port 4173 --strictPort`. Trong cửa sổ khác, chạy `BASE_URL=http://127.0.0.1:4173/family-box/ npm run test:e2e`.
-
-## Phạm vi
-
-- [Dữ liệu và quy tắc](src/booking.ts) gồm 4 dịch vụ, 3 khu vực TP.HCM, 6 kỹ thuật viên và 1 phòng mẫu tại mỗi spa. Lịch mở trong 7 ngày theo giờ Việt Nam. Mốc nhận lịch sớm nhất, ca làm và thời gian đệm đều dùng để thử nghiệm.
-- [Trang chủ](src/App.tsx) lưu danh sách yêu thích và lịch thử trong localStorage. Xóa dữ liệu trang sẽ xóa cả hai. Các thiết bị độc lập với nhau.
-- [Bộ lọc](src/Controls.tsx) và [kết quả đặt lịch](src/Schedule.tsx) dùng chung thông tin lựa chọn cho hai hình thức phục vụ. Quy tắc hủy trong bản thử chỉ xét thời gian còn lại.
-- Ảnh, phông chữ và biểu tượng được phục vụ từ chính trang. Không cần khóa API để chạy thử.
-
-## Trước khi nhận khách thật
-
-Ưu tiên xây API và cơ sở dữ liệu dùng chung để khóa lịch kỹ thuật viên, phòng và thời gian di chuyển trong cùng một giao dịch. Sau đó tích hợp xác minh khách, hồ sơ đối tác được kiểm tra, địa chỉ phục vụ, phí theo khu vực, thanh toán, hoàn tiền và kênh xử lý sự cố. Cần đối soát giá và chính sách với từng đối tác trước khi mở đặt thật.
+[Tài liệu giao diện giai đoạn 1](docs/giao-dien.md) · [Ảnh và nguồn tạo ảnh](docs/hinh-anh.md)

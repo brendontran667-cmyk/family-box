@@ -2,15 +2,6 @@ export type Mode = 'home' | 'spa'
 export const modes = { home: 'Tại nhà', spa: 'Tại spa' }
 export const areas = ['Quận 1', 'Quận 3', 'Bình Thạnh'] as const
 export type Area = (typeof areas)[number]
-export const spas = ['An Nhiên Spa', 'Mộc Spa', 'Vườn Thư Thái']
-export const staff = [
-  { name: 'Thảo Linh', area: 0, skills: [0, 1, 3], years: 5 },
-  { name: 'Bảo Anh', area: 0, skills: [0, 1, 2], years: 3 },
-  { name: 'Mai Chi', area: 1, skills: [0, 2, 3], years: 6 },
-  { name: 'Thanh Trúc', area: 1, skills: [0, 1, 2, 3], years: 4 },
-  { name: 'Ngọc Hà', area: 2, skills: [0, 1, 2], years: 4 },
-  { name: 'Minh Thư', area: 2, skills: [0, 1, 3], years: 5 },
-]
 export const services = [
   {
     name: 'Massage toàn thân',
@@ -76,54 +67,53 @@ export type Search = {
   day: string
   hour: string
 }
-export type Booking = Search & { person: number }
-export function openSlot(candidate: Booking, bookings: Booking[], now: number) {
-  const { person, area, service, mode, day, hour, duration } = candidate
-  const start = timestamp(day, hour)
-  const end = start + duration * minuteMs
-  const tech = staff[person]
+export type Point = { lat: number; lng: number }
+export type Booking = Search & {
+  id: string
+  price: number
+  status: 'pending' | 'confirmed' | 'declined' | 'cancelled'
+  technician: string | null
+  venue: string | null
+  address: string | null
+}
+export function validPoint(lat: unknown, lng: unknown) {
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    lat >= 10.74 &&
+    lat <= 10.86 &&
+    lng >= 106.65 &&
+    lng <= 106.755
+  )
+}
+export function available(search: Search, now: number) {
+  const { mode, area, service, duration, day, hour } = search
   if (
-    !tech ||
-    areas[tech.area] !== area ||
-    !tech.skills.includes(service) ||
-    !services[service].minutes.includes(duration) ||
-    !hours.includes(hour) ||
-    !Number.isFinite(start) ||
-    start < now + (mode === 'home' ? 60 : 15) * minuteMs ||
-    end > timestamp(day, '22:00')
+    !['home', 'spa'].includes(mode) ||
+    !areas.includes(area) ||
+    !Number.isInteger(service) ||
+    !services[service]?.minutes.includes(duration) ||
+    !dateOptions(now).includes(day) ||
+    !hours.includes(hour)
   )
     return false
-  // Stagger the sample shifts. Each demo spa has one reservable room.
-  if ((Number(day.slice(8)) + person + hours.indexOf(hour)) % 3 === 0) return false
-  return bookings.every((other) => {
-    const sameTech = person === other.person
-    const sameRoom = mode === 'spa' && other.mode === 'spa' && other.area === area
-    const buffer =
-      sameTech && (mode === 'home' || other.mode === 'home') ? 45 : sameRoom || sameTech ? 15 : 0
-    const otherStart = timestamp(other.day, other.hour)
-    // A demo customer cannot attend two appointments at once either.
-    return (
-      end + buffer * minuteMs <= otherStart ||
-      otherStart + (other.duration + buffer) * minuteMs <= start
-    )
-  })
-}
-export function slots(search: Search, person: number, bookings: Booking[], now: number) {
-  return (search.hour ? [search.hour] : hours).filter((hour) =>
-    openSlot({ ...search, person, hour }, bookings, now),
+  const start = timestamp(day, hour)
+  return (
+    start >= now + (mode === 'home' ? 60 : 15) * minuteMs &&
+    start + duration * minuteMs <= timestamp(day, '22:00')
   )
 }
-export function firstDay(search: Search, bookings: Booking[], now: number) {
+export function slots(search: Search, now: number) {
+  return (search.hour ? [search.hour] : hours).filter((hour) => available({ ...search, hour }, now))
+}
+export function firstDay(search: Search, now: number) {
   return (
-    dateOptions(now).find((day) =>
-      staff.some((_, i) => slots({ ...search, day }, i, bookings, now).length),
-    ) || dateOptions(now)[0]
+    dateOptions(now).find((day) => slots({ ...search, day }, now).length) || dateOptions(now)[0]
   )
 }
 export function cancelCost(booking: Booking, now: number) {
   const left = (timestamp(booking.day, booking.hour) - now) / minuteMs
-  return (
-    price(booking.service, booking.mode, booking.duration) *
-    (left > 120 ? 0 : left >= 30 ? 0.2 : 0.5)
-  )
+  return booking.status === 'confirmed'
+    ? booking.price * (left > 120 ? 0 : left >= 30 ? 0.2 : 0.5)
+    : 0
 }

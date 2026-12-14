@@ -126,7 +126,7 @@ export function Finder({
       <button className="primary" onClick={search}>
         <Lens />
         <span>
-          Tìm lịch trống
+          Chọn giờ hẹn
           <small>
             {query.duration} phút · {money(price(query.service, query.mode, query.duration))}
           </small>
@@ -195,7 +195,7 @@ export function Picker({
     return (
       <>
         <When query={query} update={update} dates={dates} />
-        <p className="muted">Giờ Việt Nam. Lịch mẫu mở trong 7 ngày tới.</p>
+        <p className="muted">Giờ Việt Nam. Nhận yêu cầu trong 7 ngày tới.</p>
         <div className="footer-actions">
           <button className="link" onClick={() => done({ day: '', hour: '' })}>
             Sớm nhất có thể
@@ -209,7 +209,7 @@ export function Picker({
   if (field === 'area')
     return (
       <>
-        <p className="muted">Khu vực phục vụ thử nghiệm tại TP.HCM</p>
+        <p className="muted">Khu vực nhận yêu cầu tại TP.HCM</p>
         {areas.map((area) => (
           <button className="choice" key={area} onClick={() => done({ area })}>
             <MapPin />
