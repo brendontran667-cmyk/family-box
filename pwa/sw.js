@@ -24,6 +24,15 @@ self.addEventListener('fetch', (event) => {
     ),
   )
 })
+async function updateBadge() {
+  if (!self.navigator.setAppBadge) return
+  try {
+    const notifications = await self.registration.getNotifications()
+    if (notifications.length) await self.navigator.setAppBadge(notifications.length)
+    else await self.navigator.clearAppBadge()
+  } catch {}
+}
+self.addEventListener('notificationclose', (event) => event.waitUntil(updateBadge()))
 self.addEventListener('push', (event) => {
   let body = 'Mở ứng dụng để xem cập nhật lịch hẹn.'
   try {
@@ -31,20 +40,23 @@ self.addEventListener('push', (event) => {
     if (typeof data.body === 'string') body = data.body
   } catch {}
   event.waitUntil(
-    self.registration.showNotification(
-      team ? 'TN Spa · Ca làm' : admin ? 'TN Spa · Quản trị' : 'TN Spa & Beauty',
-      {
-        body,
-        lang: 'vi',
-        icon: new URL((admin ? 'admin-' : '') + 'lotus-192.png', scope).href,
-      },
-    ),
+    self.registration
+      .showNotification(
+        team ? 'TN Spa · Ca làm' : admin ? 'TN Spa · Quản trị' : 'TN Spa & Beauty',
+        {
+          body,
+          lang: 'vi',
+          icon: new URL((admin ? 'admin-' : '') + 'lotus-192.png', scope).href,
+        },
+      )
+      .then(updateBadge),
   )
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   event.waitUntil(
     (async () => {
+      await updateBadge()
       const target = new URL(team ? './' : admin ? 'admin' : './?history=1', scope)
       for (const page of await self.clients.matchAll({ type: 'window' })) {
         const url = new URL(page.url)

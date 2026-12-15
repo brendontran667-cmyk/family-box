@@ -1,3 +1,4 @@
+import { TripMap } from './TripMap'
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { imageUrl, ServiceImage } from './Media'
 import { CalendarDays, CheckCircle2, CircleHelp, Clock3, MapPin, UserRound } from 'lucide-react'
@@ -545,6 +546,11 @@ export function History({
         const active = ['pending', 'confirmed'].includes(b.status)
         return (
           <article key={b.id} className="appointment">
+            {b.status === 'confirmed' &&
+              b.progress &&
+              !['offered', 'finished'].includes(b.progress) && (
+                <TripMap request={() => api('/trip/' + b.id, session)} />
+              )}
             <div className="order-state">
               <b>
                 {b.paidAt

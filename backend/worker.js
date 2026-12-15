@@ -39,6 +39,8 @@ import { pushSettings } from './push.js'
 import { authorizeClock, reminders } from './reminders.js'
 import { technician } from './technician.js'
 import { move, observe, mailReady } from './phase4.js'
+import { trip } from './trip.js'
+import { chat } from './chat.js'
 export default {
   async fetch(request, env) {
     const { pathname: path, origin: host } = new URL(request.url)
@@ -116,6 +118,59 @@ export default {
           403,
           'Chỉ chủ sở hữu được thực hiện thao tác này.',
         )
+        if (
+          firebase &&
+          path.startsWith('/ops/trip/') &&
+          /^[a-f0-9-]{36}$/.test(path.slice(10)) &&
+          method === 'GET'
+        )
+          return reply(
+            await trip(
+              env,
+              emailUser,
+              path.slice(10),
+              'owner',
+              method === 'POST' ? await input(request) : null,
+              now,
+            ),
+          )
+        if (firebase && path === '/ops/locate' && method === 'POST') {
+          const { address } = await input(request)
+          check(
+            typeof address === 'string' && address.trim().length >= 5 && address.length <= 160,
+            400,
+            'Nhập địa chỉ đầy đủ.',
+          )
+          check(env.GEOAPIFY_KEY, 503, 'Cần cấu hình GEOAPIFY_KEY trên Sites.')
+          const url = new URL('https://api.geoapify.com/v1/geocode/search')
+          url.search = new URLSearchParams({
+            text: address + ', Buôn Ma Thuột, Đắk Lắk',
+            filter: 'countrycode:vn',
+            limit: '1',
+            format: 'json',
+            apiKey: env.GEOAPIFY_KEY,
+          })
+          const result = await fetch(url, { signal: AbortSignal.timeout(9000) })
+          check(result.ok, 503, 'Tạm thời chưa tra được địa chỉ.')
+          const match = (await result.json()).results?.[0]
+          check(
+            match && Number.isFinite(match.lat) && Number.isFinite(match.lon),
+            404,
+            'Không tìm thấy địa chỉ.',
+          )
+          return reply({ lat: match.lat, lng: match.lon, label: match.formatted })
+        }
+        if (firebase && /^\/ops\/chat(?:\/[\w-]+)?$/.test(path) && ['GET', 'POST'].includes(method))
+          return reply(
+            await chat(
+              env,
+              emailUser,
+              true,
+              path,
+              method === 'POST' ? await input(request) : null,
+              now,
+            ),
+          )
         if (firebase && path === '/ops/push' && ['GET', 'POST'].includes(method))
           return reply(
             await pushSettings(
@@ -214,6 +269,42 @@ export default {
       const user = firebase
         ? await authenticated(env, request, now)
         : await identify(env, request, now)
+      if (
+        firebase &&
+        path.startsWith('/team/trip/') &&
+        /^[a-f0-9-]{36}$/.test(path.slice(11)) &&
+        ['GET', 'POST'].includes(method)
+      )
+        return reply(
+          await trip(
+            env,
+            user,
+            path.slice(11),
+            'team',
+            method === 'POST' ? await input(request) : null,
+            now,
+          ),
+        )
+      if (
+        firebase &&
+        path.startsWith('/trip/') &&
+        /^[a-f0-9-]{36}$/.test(path.slice(6)) &&
+        method === 'GET'
+      )
+        return reply(
+          await trip(
+            env,
+            user,
+            path.slice(6),
+            'guest',
+            method === 'POST' ? await input(request) : null,
+            now,
+          ),
+        )
+      if (firebase && path === '/chat' && ['GET', 'POST'].includes(method))
+        return reply(
+          await chat(env, user, false, path, method === 'POST' ? await input(request) : null, now),
+        )
       if (firebase && ['/team', '/team/push'].includes(path) && ['GET', 'POST'].includes(method)) {
         check(
           !origin || origin === host || origin === env.LOCAL_ORIGIN,

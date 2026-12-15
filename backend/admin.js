@@ -11,11 +11,12 @@ export function adminPage(allowed, script, brand, view, firebase, team = false) 
       ? __TEAM_CSS__ + __MAIL_CSS__
       : ''
     : style
+  const mapStyle = typeof __MAP_CSS__ === 'undefined' ? '' : __MAP_CSS__
   const js = script ?? (typeof __PANEL__ !== 'undefined' ? __PANEL__ : '')
   return new Response(
     `<!doctype html><html lang="vi"><head><meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="${prefix}app.webmanifest"><link rel="apple-touch-icon" href="${prefix}lotus-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${team ? 'TN KTV' : 'TN Quản trị'}"><meta name="theme-color" content="${team ? '#2c405d' : '#144b40'}"><title>${label} · ${team ? 'Kỹ thuật viên' : 'Quản trị'}</title>
- <style nonce="${nonce}">${styles}</style></head><body><div id="root"${firebase ? ' data-config="' + encodeURIComponent(JSON.stringify(firebase)) + '" data-brand="' + encodeURIComponent(brand) + '"' : ''}>${
+ <style nonce="${nonce}">${styles}${mapStyle}</style></head><body><div id="root"${firebase ? ' data-config="' + encodeURIComponent(JSON.stringify(firebase)) + '" data-brand="' + encodeURIComponent(brand) + '"' : ''}>${
    allowed
      ? team
        ? '<p>Đang mở ca làm…</p>'
@@ -31,7 +32,7 @@ export function adminPage(allowed, script, brand, view, firebase, team = false) 
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'private, no-store',
-        'Content-Security-Policy': `default-src 'none'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src 'self' data: blob: https://brendontran667-cmyk.github.io; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'`,
+        'Content-Security-Policy': `default-src 'none'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src https://tile.openstreetmap.org 'self' data: blob: https://brendontran667-cmyk.github.io; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'`,
         'Referrer-Policy': 'no-referrer',
         'X-Frame-Options': 'DENY',
       },

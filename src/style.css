@@ -739,3 +739,5 @@ select {
   border-radius: 30px;
   pointer-events: none;
 }
+
+.trip-map { height: 300px; }

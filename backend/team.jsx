@@ -1,3 +1,4 @@
+import { TripMap } from '../src/TripMap'
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -68,6 +69,12 @@ function Job({ b, busy, run, city, now }) {
         </span>
         <b className={'badge ' + b.stage}>{label[b.stage]}</b>
       </div>
+      {['accepted', 'travel', 'arrived', 'started'].includes(b.stage) && (
+        <TripMap
+          travel={b.stage === 'travel'}
+          request={(body) => api(body, '/team/trip/' + b.id)}
+        />
+      )}
       <h3>{b.service}</h3>
       <div className="meta">
         {b.duration} phút · {b.mode === 'home' ? 'Tại nhà' : 'Tại spa'} · {money(b.price)}

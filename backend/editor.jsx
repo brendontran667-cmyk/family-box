@@ -34,7 +34,7 @@ export function fresh(type, c) {
     shifts: [],
   }
 }
-export function Editor({ type, initial, c, save, close, busy, error }) {
+export function Editor({ type, initial, c, locate, save, close, busy, error }) {
   const [v, set] = useState(() => structuredClone(initial))
   const [off, changeOff] = useState('')
   const [processing, process] = useState(false)
@@ -97,43 +97,26 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
       </fieldset>
     )
   }
+  const addressKey = type === 'spas' ? 'address' : 'pointAddress'
   const coordinates = (
     <>
-      <div className="grid">
-        {input('lat', 'Vĩ độ', 'number', { step: 'any', min: -85, max: 85 })}
-        {input('lng', 'Kinh độ', 'number', { step: 'any', min: -180, max: 180 })}
-      </div>
-      <div className="row">
-        <a
-          target="_blank"
-          rel="noreferrer"
-          href={
-            'https://www.openstreetmap.org/?mlat=' +
-            v.lat +
-            '&mlon=' +
-            v.lng +
-            '#map=16/' +
-            v.lat +
-            '/' +
-            v.lng
-          }
-        >
-          Kiểm tra trên bản đồ
-        </a>
-        <button
-          type="button"
-          className="alt"
-          onClick={() =>
-            navigator.geolocation?.getCurrentPosition(
-              (p) =>
-                patch({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) }),
-              () => alert('Không lấy được vị trí. Hãy nhập tọa độ.'),
-            )
-          }
-        >
-          Dùng vị trí của tôi
-        </button>
-      </div>
+      {input(
+        addressKey,
+        type === 'staff'
+          ? 'Địa chỉ xuất phát'
+          : type === 'spas'
+            ? 'Địa chỉ tiệm'
+            : 'Địa chỉ tâm khu vực',
+        'text',
+        { required: type === 'spas', maxLength: 160 },
+      )}
+      <small>
+        Tra địa chỉ tại Buôn Ma Thuột bằng{' '}
+        <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">
+          Geoapify
+        </a>{' '}
+        · OpenStreetMap
+      </small>
     </>
   )
   const times = (
@@ -194,9 +177,25 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
   return (
     <form
       className="editor"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault()
-        if (!processing && !busy) save(v)
+        if (processing || busy) return
+        if (
+          ['areas', 'spas', 'staff'].includes(type) &&
+          v[addressKey]?.trim() &&
+          (v[addressKey] !== initial?.[addressKey] || !Number.isFinite(v.lat))
+        ) {
+          process(true)
+          try {
+            const match = await locate(v[addressKey])
+            if (confirm('Dùng vị trí ' + match.label + '?'))
+              save({ ...v, lat: match.lat, lng: match.lng })
+          } catch (e) {
+            alert(e.message)
+          } finally {
+            process(false)
+          }
+        } else save(v)
       }}
     >
       {type === 'settings' ? (
@@ -371,7 +370,7 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
                 </label>
                 {phone}
               </div>
-              {input('address', 'Địa chỉ tiệm', 'text', { minLength: 6, maxLength: 160 })}
+              {coordinates}
               <div className="grid">
                 {number('rooms', 'Số phòng phục vụ đồng thời', 1, 100)}
                 {number('share', 'Tỷ lệ cho spa (%)', 0, 100)}
