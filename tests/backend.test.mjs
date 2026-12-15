@@ -188,6 +188,111 @@ test('business settings are private, versioned and update public prices', async 
   assert.equal(newer.body.version, 2)
   assert.equal((await call('/catalog')).body.services[0].home[0], 550000)
 })
+test('deletion is owner-only, checks type and version and cannot be bypassed by saving a shorter list', async () => {
+  const { call, admin, c } = await configured()
+  const request = { type: 'staff', id: 0, version: 1 }
+  const path = '/ops/config/delete'
+  assert.equal((await call(path, request)).status, 403)
+  assert.equal(
+    (await call(path, request, undefined, { ...owner, Origin: 'https://example.com' })).status,
+    403,
+  )
+  const remove = (change) => admin('config/delete', { ...request, ...change })
+  assert.equal((await remove({ type: 'services' })).status, 400)
+  assert.equal((await remove({ id: '0' })).status, 400)
+  assert.equal((await remove({ id: 9 })).status, 404)
+  assert.equal((await remove({ version: 0 })).status, 409)
+  assert.equal((await admin('config', { ...c, staff: c.staff.slice(1) })).status, 400)
+  assert.deepEqual((await admin('config')).body, c)
+  const [a, b] = await Promise.all([remove({}), remove({ id: 1 })])
+  assert.deepEqual([a.status, b.status].sort(), [200, 409])
+  assert.equal((await admin('config')).body.staff.length, 1)
+  assert.equal((await admin('config', c)).status, 409)
+})
+test('area deletion protects dependencies and keeps the remaining spa and staff references valid', async () => {
+  const { call, admin, c } = await configured()
+  const remove = (version, id) => admin('config/delete', { type: 'areas', id, version })
+  assert.match((await remove(1, 0)).body.error, /duy nhất/)
+  c.areas.push({ ...c.areas[0], id: 1, name: 'Khu B' })
+  assert.equal((await admin('config', c)).status, 200)
+  assert.match((await remove(2, 0)).body.error, /Tiệm thử/)
+  c.spas[0].area = 1
+  assert.equal((await admin('config', { ...c, version: 2 })).status, 200)
+  assert.match((await remove(3, 0)).body.error, /KTV 0/)
+  for (const t of c.staff) t.areas = [1]
+  assert.equal((await admin('config', { ...c, version: 3 })).status, 200)
+  const next = (await remove(4, 0)).body
+  assert.deepEqual(
+    next.areas.map((a) => a.id),
+    [1],
+  )
+  const data = (await call('/catalog')).body
+  assert.deepEqual(data.areas, next.areas)
+  assert.equal(data.spas[0].area, 1)
+  assert.equal((await call('/availability', order())).status, 400)
+  const search = order({ area: 'Khu B', mode: 'spa', spaId: 0 })
+  assert.equal((await call('/availability', search)).body.slots[0].options.length, 2)
+  next.spas[0].area = 0
+  assert.equal((await admin('config', next)).status, 400)
+  next.spas[0].area = 1
+  next.staff[0].areas = [0]
+  assert.equal((await admin('config', next)).status, 400)
+  next.staff[0].areas = [1]
+  next.areas.push({ ...c.areas[0], id: 2 })
+  assert.equal((await admin('config', next)).status, 200)
+})
+test('a pending or ongoing appointment prevents deletion, cancellation releases the area', async () => {
+  const { call, login } = app()
+  const admin = (path, data) => call('/ops/' + path, data, undefined, owner)
+  const c = (await admin('config')).body
+  c.areas.push({ ...c.areas[0], id: 1, name: 'Khu dự phòng' })
+  await admin('config', c)
+  const { token } = await login()
+  const booking = (await call('/bookings', order({ version: 1 }), token)).body
+  const remove = () => admin('config/delete', { type: 'areas', id: 0, version: 1 })
+  assert.match((await remove()).body.error, /Điều phối/)
+  assert.equal((await admin(booking.id, confirmed)).status, 200)
+  assert.equal((await remove()).status, 409)
+  assert.equal((await admin(booking.id + '/cancel', {})).status, 200)
+  assert.equal((await remove()).status, 200)
+  const history = (await call('/bookings', undefined, token)).body
+  assert.equal(history[0].area, booking.area)
+  assert.equal(history[0].status, 'cancelled')
+})
+test('deleting technicians never shifts appointments, payment splits or ratings onto another person', async () => {
+  const { call, admin, login, env, c } = await configured()
+  const { token } = await login()
+  const remove = (version, id) => admin('config/delete', { type: 'staff', id, version })
+  const b = (await call('/bookings', order({ version: 1, techId: 1 }), token)).body
+  assert.equal((await remove(1, 1)).status, 409)
+  assert.deepEqual((await remove(1, 0)).body.staff, [c.staff[1]])
+  assert.deepEqual(
+    (await admin('orders')).body[0].options.map((o) => o.techId),
+    [1],
+  )
+  assert.equal((await admin(b.id, { status: 'confirmed', techId: 1 })).status, 200)
+  assert.equal((await remove(2, 1)).status, 409)
+  env.DB.prepare('UPDATE bookings SET start_at=?,end_at=? WHERE id=?')
+    .bind(Date.now() - 7200000, Date.now() - 5000, b.id)
+    .run()
+  const empty = (await remove(2, 1)).body
+  assert.deepEqual(empty.staff, [])
+  assert.equal((await call('/catalog')).body.managedStaff, false)
+  assert.equal((await admin(b.id + '/collect', { amount: b.price, tip: 0 })).status, 200)
+  assert.equal((await call('/bookings/' + b.id + '/review', { stars: 5 }, token)).status, 200)
+  const report = (await admin('report?month=' + dateOptions(Date.now())[0].slice(0, 7))).body
+  assert.equal(report[0].tech, 'KTV 1')
+  assert.equal(report[0].tech_amount, Math.round(b.price * 0.68))
+  assert.equal(report[0].stars, 5)
+  empty.staff = [c.staff[1]]
+  empty.nextIds = { staff: 1 }
+  assert.equal((await admin('config', empty)).status, 400)
+  empty.staff[0].id = 2
+  assert.equal((await admin('config', empty)).status, 200)
+  const result = (await call('/availability', order())).body.slots[0].options[0]
+  assert.equal(result.techId, 2)
+  assert.equal(result.rating, undefined)
+})
 test('relocates the renamed zone once and preserves partner data, prices and future owner edits', async () => {
   const { call, admin, c, env } = await configured()
   delete c.locationVersion

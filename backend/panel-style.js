@@ -4,6 +4,12 @@ button,input,textarea,select{font:inherit;color:inherit}
 button,.button{background:#155441;border:1px solid transparent;padding:10px 17px;border-radius:12px;color:#fff;cursor:pointer;font-weight:600;display:inline-flex;gap:8px;align-items:center;justify-content:center;text-decoration:none}
 button:hover,.button:hover{filter:brightness(.93)}button:disabled{opacity:.5;cursor:wait}
 button.alt{background:#fff;color:#174836;border-color:#ccdbd4}button.red{background:#fff5ee;color:#9a3825}
+button.delete{background:#a13422}
+dialog{max-width:min(460px,calc(100% - 32px));max-height:90dvh;border:none;border-radius:20px;padding:24px;color:inherit;overflow-wrap:anywhere;box-shadow:0 18px 60px #10271f33}
+dialog::backdrop{background:#0d2a22a6}
+dialog .actions{justify-content:flex-end}
+.record-actions{margin-bottom:10px;gap:8px}
+.record-actions button{min-height:44px;padding:9px 13px}
 input:not([type=checkbox]),select,textarea{display:block;background:#fff;border:1px solid #bdcec4;border-radius:10px;min-height:44px;min-width:0;padding:10px;width:100%;font-weight:400;margin-top:5px}
 input[type=checkbox]{accent-color:#145542;width:17px;height:17px}
 a{color:#145542}h1,h2,h3,p{margin:0 0 10px}h1,.brand{font:600 32px/1.3 Georgia,serif;letter-spacing:-.02em}h2{font-size:21px}h3{font-size:17px}

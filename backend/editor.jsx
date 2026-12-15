@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { locationLabel } from '../src/booking.ts'
+import { nextId } from './records.js'
 const allWeek = [1, 2, 3, 4, 5, 6, 0]
 export function fresh(type, c) {
-  const id = c[type].length
+  const id = nextId(c, type)
   const base = { id, name: '', active: true }
   const area = c.areas.find((x) => x.active)
   const shifts = {

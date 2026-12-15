@@ -17,6 +17,16 @@ Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ
 7. **Doanh thu** tổng hợp theo tháng thu tiền, có bộ lọc kỹ thuật viên và spa, xuất CSV, đối soát từng phiếu. Khi buổi đã kết thúc và thực thu tiền, nhập tip nếu có và xác nhận số tiền tại mục điều phối. Mỗi đơn chỉ ghi thu một lần. Đánh dấu đối soát khi đã thanh toán cho các bên. Nếu khách không sử dụng dịch vụ, chọn **Không thực hiện dịch vụ**.
 8. **Đánh giá** hiển thị nhận xét và điểm của khách theo tháng thu, tiệm và kỹ thuật viên. Mỗi tài khoản chỉ được đánh giá một lần cho mỗi đơn của mình đã ghi thu trong 30 ngày sau buổi. Khách khác chỉ xem điểm trung bình và số lượt của kỹ thuật viên khi chọn lịch.
 
+### Xóa kỹ thuật viên hoặc khu vực
+
+Trong **Kỹ thuật viên** hoặc **Khu vực**, chọn **Xóa** bên cạnh **Chỉnh sửa**, kiểm tra tên rồi chọn **Xác nhận xóa**. Thao tác xóa hồ sơ và ca làm không thể hoàn tác. Lịch hẹn cũ, phiếu thu và đánh giá được giữ nguyên. Để tạm ngừng, chọn **Chỉnh sửa** và bỏ chọn **Đang hoạt động**.
+
+- Nếu còn đơn chờ duyệt chưa đến giờ hoặc lịch đã xác nhận chưa kết thúc, kiểm tra **Điều phối lịch hẹn** trước khi xóa. Có thể phân công người khác khi duyệt đơn chờ.
+- Để xóa một khu vực, chuyển các spa và kỹ thuật viên liên quan sang khu vực phù hợp. Luôn giữ ít nhất một khu vực đang mở.
+- Khi xóa kỹ thuật viên cuối cùng, khách vẫn có thể gửi yêu cầu chờ duyệt. Người điều phối nhập tên người phục vụ khi duyệt. Để dừng nhận lịch, vào **Cấu hình chung** và tắt **Mở nhận yêu cầu đặt lịch**.
+
+### Điều phối và đối soát
+
 Chưa có hồ sơ đối tác thì điều phối nhập tên người phục vụ, địa chỉ spa khi duyệt. Sau khi tạo hồ sơ, hệ thống sử dụng dữ liệu đã cấu hình. Nếu đã có kỹ thuật viên, lịch tại spa yêu cầu hồ sơ tiệm và người được phân công cho tiệm. Nên tạo khu vực, dịch vụ, spa trước khi gán nhân sự. Các mục đã tạm ngừng không còn nhận đơn mới. Bảng giá và thông tin đơn được lưu khi đặt, tỷ lệ chia được ghi khi duyệt. Mặc định kỹ thuật viên nhận 70% và toàn bộ tip, tiệm nhận 0% cho đến khi cấu hình. Phần còn lại là phần của FamilyBox trước chi phí. Đơn đã duyệt từ phiên bản cũ chưa có tỷ lệ riêng dùng tỷ lệ mặc định tại lúc ghi thu.
 
 ## Đặt lịch

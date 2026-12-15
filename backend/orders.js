@@ -232,7 +232,7 @@ export async function decide(env, id, body, now) {
     (x) => x.techId === (body.techId ?? null) && x.spaId === (body.spaId ?? null),
   )
   check(o, 409, 'Không còn ca phù hợp hoặc bị trùng lịch.')
-  const tech = c.staff[o.techId],
+  const tech = c.staff.find((t) => t.id === o.techId),
     spa = c.spas[o.spaId]
   const technician = tech?.name ?? field(body.technician, 2, 90, 'tên kỹ thuật viên')
   const venue =

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Flower2,
@@ -12,8 +12,10 @@ import {
   ListChecks,
   RefreshCw,
   Clock3,
+  Trash2,
 } from 'lucide-react'
 import { Editor, fresh } from './editor.jsx'
+import { areaDeletionBlock } from './records.js'
 const money = (n) => n.toLocaleString('vi-VN') + 'đ'
 const localDate = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
 const short = (s) => s.slice(0, 8).toUpperCase()
@@ -551,6 +553,66 @@ function Report({ records, month, setMonth, reviews, action, busy }) {
     </>
   )
 }
+function DeleteDialog({ c, type, item, busy, close, remove }) {
+  const ref = useRef(null)
+  const area = type === 'areas'
+  const block = area && areaDeletionBlock(c, item.id)
+  useEffect(() => {
+    const dialog = ref.current
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="delete-heading"
+      aria-describedby="delete-details"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!busy) close()
+      }}
+    >
+      <h2 id="delete-heading">
+        {block ? 'Chưa thể xóa' : 'Xóa'} {names[type].toLowerCase()} “{item.name}”{block ? '' : '?'}
+      </h2>
+      <div id="delete-details">
+        {block ? (
+          <p>{block}</p>
+        ) : (
+          <>
+            <p>
+              {area
+                ? 'Khu vực sẽ bị xóa khỏi danh sách phục vụ.'
+                : 'Hồ sơ và ca làm của kỹ thuật viên sẽ bị xóa.'}{' '}
+              Lịch hẹn cũ, đánh giá và doanh thu vẫn được giữ lại.
+            </p>
+            {!area && c.staff.length === 1 && (
+              <p className="note">
+                Đây là kỹ thuật viên cuối cùng. Khi có đơn mới, bạn sẽ cần nhập tên người phục vụ
+                lúc duyệt.
+              </p>
+            )}
+            <small>
+              Thao tác này không thể hoàn tác. Nếu chỉ nghỉ tạm thời, hãy bỏ chọn “Đang hoạt động”
+              khi chỉnh sửa.
+            </small>
+          </>
+        )}
+      </div>
+      <div className="actions">
+        <button type="button" className="alt" disabled={busy} onClick={close}>
+          {block ? 'Đóng' : 'Hủy'}
+        </button>
+        {!block && (
+          <button type="button" className="delete" disabled={busy} onClick={remove}>
+            <Trash2 size={17} />
+            {busy ? 'Đang xóa…' : 'Xác nhận xóa'}
+          </button>
+        )}
+      </div>
+    </dialog>
+  )
+}
 function Panel() {
   const [view, go] = useState('orders'),
     [c, config] = useState(null),
@@ -558,6 +620,7 @@ function Panel() {
     [records, report] = useState([])
   const [month, setMonth] = useState(localDate(Date.now()).slice(0, 7))
   const [draft, edit] = useState(null),
+    [deleting, setDeleting] = useState(null),
     [busy, lock] = useState(false),
     [error, fail] = useState(''),
     [note, tell] = useState(''),
@@ -602,16 +665,21 @@ function Panel() {
     tell('')
     try {
       const result = await api(path, body)
-      if (path === 'config') {
+      if (path === 'config' || path === 'config/delete') {
         config(result)
         edit(null)
       }
-      tell('Đã lưu thay đổi.')
+      tell(
+        path === 'config/delete'
+          ? 'Đã xóa ' + names[type].toLowerCase() + ' “' + deleting.name + '”.'
+          : 'Đã lưu thay đổi.',
+      )
       reload((n) => n + 1)
     } catch (e) {
       fail(e.message)
       lock(false)
     }
+    setDeleting(null)
     window.scrollTo(0, 0)
   }
   useEffect(() => {
@@ -633,6 +701,7 @@ function Panel() {
   }, [view, editing, busy])
   const setting = view === 'settings'
   const items = Array.isArray(c?.[view]) ? c[view] : null
+  const areaNames = new Map(c?.areas.map((a) => [a.id, a.name]))
   const start = (v) => {
     edit(type === 'areas' ? { ...v, city: c.city } : v)
     fail('')
@@ -643,7 +712,9 @@ function Panel() {
     if (setting) return action('config', v)
     const { city = c.city, ...item } = v
     const list = [...c[type]]
-    list[v.id] = item
+    const index = list.findIndex((entry) => entry.id === v.id)
+    if (index === -1) list.push(item)
+    else list[index] = item
     action('config', { ...c, city, [type]: list })
   }
   return (
@@ -743,7 +814,7 @@ function Panel() {
                   )}
                   <div className="spread filters">
                     <b>{items.filter((x) => x.active).length} đang hoạt động</b>
-                    <button onClick={() => start(fresh(view, c))}>
+                    <button disabled={busy} onClick={() => start(fresh(view, c))}>
                       Thêm {names[view].toLowerCase()}
                     </button>
                   </div>
@@ -757,13 +828,27 @@ function Panel() {
                     <article key={v.id}>
                       <div className="spread">
                         <h2>{v.name}</h2>
-                        <button
-                          className="alt"
-                          aria-label={'Sửa ' + v.name}
-                          onClick={() => start(v)}
-                        >
-                          Chỉnh sửa
-                        </button>
+                        <div className="row record-actions">
+                          <button
+                            className="alt"
+                            disabled={busy}
+                            aria-label={'Sửa ' + v.name}
+                            onClick={() => start(v)}
+                          >
+                            Chỉnh sửa
+                          </button>
+                          {(view === 'areas' || view === 'staff') && (
+                            <button
+                              className="red"
+                              disabled={busy}
+                              aria-label={'Xóa ' + v.name}
+                              aria-haspopup="dialog"
+                              onClick={() => setDeleting(v)}
+                            >
+                              <Trash2 size={17} /> Xóa
+                            </button>
+                          )}
+                        </div>
                       </div>
                       {!v.active && <span className="badge wait">Tạm ngừng</span>}
                       {view === 'areas' && (
@@ -795,13 +880,13 @@ function Panel() {
                       )}
                       {view === 'spas' && (
                         <p>
-                          {v.address} · {c.areas[v.area].name} · {v.rooms} phòng · {v.share}%
+                          {v.address} · {areaNames.get(v.area)} · {v.rooms} phòng · {v.share}%
                         </p>
                       )}
                       {view === 'staff' && (
                         <p>
-                          {v.areas.map((a) => c.areas[a].name).join(', ')} · {v.share ?? c.share}% ·{' '}
-                          {v.years} năm kinh nghiệm
+                          {v.areas.map((a) => areaNames.get(a)).join(', ')} · {v.share ?? c.share}%
+                          · {v.years} năm kinh nghiệm
                         </p>
                       )}
                       {v.open && (
@@ -818,6 +903,16 @@ function Panel() {
             </>
           ))}
       </main>
+      {deleting && (
+        <DeleteDialog
+          c={c}
+          type={type}
+          item={deleting}
+          busy={busy}
+          close={() => setDeleting(null)}
+          remove={() => action('config/delete', { type, id: deleting.id, version: c.version })}
+        />
+      )}
     </>
   )
 }

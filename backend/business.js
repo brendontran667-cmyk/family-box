@@ -1,5 +1,6 @@
 import { services, defaultArea } from '../src/booking.ts'
 import { check } from './auth.js'
+import { nextId, areaDeletionBlock } from './records.js'
 
 const center = { lat: 12.68449, lng: 108.05087 }
 const defaults = {
@@ -61,6 +62,8 @@ export async function settings(env) {
   return updated ? { ...c, version: updated.version } : settings(env)
 }
 export function publicConfig(c) {
+  const areas = c.areas.filter((a) => a.active)
+  const activeAreas = new Set(areas.map((a) => a.id))
   const {
     version,
     brand,
@@ -94,12 +97,12 @@ export function publicConfig(c) {
     fee,
     lateFee,
     accepting,
-    areas: c.areas.filter((a) => a.active),
+    areas,
     services: c.services.map((s) => (s.active ? s : { id: s.id, active: false })),
     managedSpas: c.spas.length > 0,
     managedStaff: c.staff.length > 0,
     spas: c.spas
-      .filter((s) => s.active && c.areas[s.area]?.active)
+      .filter((s) => s.active && activeAreas.has(s.area))
       .map(({ id, name, address, area, services, open, close, prices }) => ({
         id,
         name,
@@ -153,9 +156,9 @@ function coords(x) {
     'Cần tọa độ hợp lệ.',
   )
 }
-function refs(x, source) {
+function refs(x, ids) {
   valid(
-    Array.isArray(x) && x.length && x.every((k) => num(k, 0, source.length - 1)),
+    Array.isArray(x) && x.length && x.every((k) => ids.has(k)),
     'Kiểm tra dịch vụ hoặc khu vực phụ trách.',
   )
 }
@@ -178,10 +181,12 @@ function validate(c, old) {
     const list = c[key]
     valid(
       Array.isArray(list) && list.length >= old[key].length && list.length <= 500,
-      'Hãy tạm ngừng mục cũ thay vì xóa.',
+      'Danh sách không hợp lệ. Hãy tải lại trang và dùng nút Xóa cho từng hồ sơ.',
     )
     const names = new Set()
-    for (const [id, v] of list.entries()) {
+    const firstNew = nextId(old, key)
+    for (const [index, v] of list.entries()) {
+      const id = old[key][index]?.id ?? firstNew + index - old[key].length
       valid(v && v.id === id && typeof v.active === 'boolean')
       v.name = field(v.name, 1, 80, 'tên')
       const lower = v.name.toLowerCase()
@@ -217,9 +222,11 @@ function validate(c, old) {
         'Giá mỗi gói phải từ 1.000đ đến 100.000.000đ.',
       )
   }
+  const serviceIds = new Set(c.services.map((s) => s.id))
+  const areaIds = new Set(c.areas.map((a) => a.id))
   for (const s of [...c.spas, ...c.staff]) {
     calendar(s)
-    refs(s.services, c.services)
+    refs(s.services, serviceIds)
     s.phone = field(s.phone, 0, 24, 'số điện thoại')
   }
   for (const s of c.spas) {
@@ -239,13 +246,13 @@ function validate(c, old) {
     }
     s.address = field(s.address, 6, 160, 'địa chỉ tiệm')
     valid(
-      num(s.area, 0, c.areas.length - 1) && num(s.rooms, 1, 100) && num(s.share, 0, 100),
+      areaIds.has(s.area) && num(s.rooms, 1, 100) && num(s.share, 0, 100),
       'Kiểm tra khu vực, số phòng và tỷ lệ của spa.',
     )
   }
   for (const t of c.staff) {
     coords(t)
-    refs(t.areas, c.areas)
+    refs(t.areas, areaIds)
     valid(
       num(t.years, 0, 65) &&
         (t.share === null || num(t.share, 0, 100)) &&
@@ -281,6 +288,7 @@ export async function saveSettings(env, c) {
   const old = await settings(env)
   check(c.version === old.version, 409, 'Cấu hình đã thay đổi. Hãy tải lại trang.')
   c.locationVersion = defaults.locationVersion
+  c.nextIds = old.nextIds
   validate(c, old)
   const row = await env.DB.prepare(
     `INSERT INTO business(id,version,config) VALUES(1,1,?)
@@ -289,5 +297,49 @@ export async function saveSettings(env, c) {
     .bind(JSON.stringify(c), old.version)
     .first()
   check(row, 409, 'Có thay đổi từ cửa sổ khác. Hãy tải lại trang.')
+  return { ...c, version: row.version }
+}
+
+export async function deleteRecord(env, { type, id, version }, now) {
+  valid((type === 'staff' || type === 'areas') && Number.isSafeInteger(id) && id >= 0)
+  const c = await settings(env)
+  const stale = 'Cấu hình đã thay đổi. Hãy tải lại trang.'
+  check(version === c.version, 409, stale)
+  const item = c[type].find((entry) => entry.id === id)
+  check(item, 404, 'Không tìm thấy hồ sơ. Hãy tải lại trang.')
+  const isArea = type === 'areas'
+  if (isArea) {
+    const block = areaDeletionBlock(c, id)
+    check(!block, 409, block)
+  }
+  c.nextIds = { ...c.nextIds, [type]: nextId(c, type) }
+  c[type] = c[type].filter((entry) => entry.id !== id)
+
+  // The version and booking checks must be part of this same write. A booking
+  // can arrive or be confirmed after the owner opens the confirmation dialog.
+  const linked = isArea
+    ? `json_extract(detail,'$.areaId')=? OR (json_extract(detail,'$.areaId') IS NULL AND area=?)`
+    : `(CASE WHEN status='pending' THEN json_extract(detail,'$.preferred')
+             ELSE json_extract(detail,'$.techId') END)=?
+       OR (status='confirmed' AND json_extract(detail,'$.techId') IS NULL
+           AND (technician_key=? OR technician=?))`
+  const params = isArea ? [id, item.name] : [id, item.name.toLowerCase(), item.name]
+  const row = await env.DB.prepare(
+    `UPDATE business SET config=?, version=version+1 WHERE id=1 AND version=?
+     AND NOT EXISTS (
+       SELECT 1 FROM bookings WHERE ((status='pending' AND start_at>?) OR (status='confirmed' AND end_at>?))
+       AND (${linked})
+     ) RETURNING version`,
+  )
+    .bind(JSON.stringify(c), version, now, now, ...params)
+    .first()
+  if (!row) {
+    check((await settings(env)).version === version, 409, stale)
+    check(
+      false,
+      409,
+      'Còn lịch chờ duyệt hoặc lịch đã xác nhận chưa kết thúc. Hãy kiểm tra mục Điều phối lịch hẹn trước khi xóa.',
+    )
+  }
   return { ...c, version: row.version }
 }

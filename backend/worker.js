@@ -10,7 +10,7 @@ import {
   review,
   report,
 } from './orders.js'
-import { settings, saveSettings, publicConfig } from './business.js'
+import { settings, saveSettings, publicConfig, deleteRecord } from './business.js'
 import { availability } from './matching.js'
 import { adminPage } from './admin.js'
 
@@ -55,11 +55,13 @@ export default {
         check(
           owner && (method === 'GET' ? !origin || origin === host : origin === host),
           403,
-          'Chỉ chủ sở hữu được duyệt đơn.',
+          'Chỉ chủ sở hữu được thực hiện thao tác này.',
         )
         if (path === '/ops/config' && method === 'GET') return reply(await settings(env))
         if (path === '/ops/config' && method === 'POST')
           return reply(await saveSettings(env, await input(request, 500000)))
+        if (path === '/ops/config/delete' && method === 'POST')
+          return reply(await deleteRecord(env, await input(request), now))
         if (path === '/ops/report' && method === 'GET')
           return reply(await report(env, new URL(request.url).searchParams.get('month')))
         if (path === '/ops/orders' && method === 'GET')
