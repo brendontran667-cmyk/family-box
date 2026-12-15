@@ -1,0 +1,811 @@
+import { useState, useEffect } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Flower2,
+  CalendarDays,
+  MapPinned,
+  Store,
+  Users,
+  SlidersHorizontal,
+  ChartColumn,
+  Star,
+  ListChecks,
+  RefreshCw,
+  Clock3,
+} from 'lucide-react'
+import { Editor, fresh } from './editor.jsx'
+const money = (n) => n.toLocaleString('vi-VN') + 'đ'
+const localDate = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
+const short = (s) => s.slice(0, 8).toUpperCase()
+const names = {
+  orders: 'Điều phối lịch hẹn',
+  calendar: 'Lịch làm việc',
+  areas: 'Khu vực',
+  spas: 'Spa',
+  services: 'Dịch vụ',
+  staff: 'Kỹ thuật viên',
+  revenue: 'Doanh thu',
+  reviews: 'Đánh giá',
+  settings: 'Cấu hình chung',
+}
+const icons = [
+  ListChecks,
+  CalendarDays,
+  MapPinned,
+  Store,
+  Flower2,
+  Users,
+  ChartColumn,
+  Star,
+  SlidersHorizontal,
+]
+const statusText = {
+  pending: 'Chờ duyệt',
+  confirmed: 'Đã xác nhận',
+  cancelled: 'Đã hủy',
+  declined: 'Đã từ chối',
+  expired: 'Quá hạn',
+  due: 'Chờ thu tiền',
+  paid: 'Đã thu tiền',
+}
+const state = (b) =>
+  b.paidAt
+    ? 'paid'
+    : b.status === 'pending' && b.start_at <= Date.now()
+      ? 'expired'
+      : b.status === 'confirmed' && b.end_at <= Date.now()
+        ? 'due'
+        : b.status
+async function api(path, body) {
+  const res = await fetch(
+    '/ops/' + path,
+    body
+      ? {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }
+      : {},
+  )
+  const value = await res.json().catch(() => {
+    throw new Error('Hãy đăng nhập lại.')
+  })
+  if (!res.ok) throw new Error(value.error || 'Không thể cập nhật.')
+  return value
+}
+function Metrics({ items }) {
+  return (
+    <div className="metrics">
+      {items.map(([k, v]) => (
+        <div className="metric" key={k}>
+          <small>{k}</small>
+          <strong>{v}</strong>
+        </div>
+      ))}
+    </div>
+  )
+}
+function Card({ b, c, action, busy }) {
+  const [tip, setTip] = useState(0)
+  const options = b.options || []
+  const [picked, select] = useState(null)
+  const identify = (x) => String(x.techId) + '/' + String(x.spaId)
+  const o =
+    picked == null
+      ? (options.find((x) => x.techId === b.preferred) ?? options[0])
+      : options.find((x) => identify(x) === picked)
+  const status = state(b)
+  const time = b.day.split('-').reverse().join('/')
+  const manualTech = o?.techId == null
+  const manualSpa = b.mode === 'spa' && o?.spaId == null
+  return (
+    <article>
+      <div className="spread">
+        <div className="meta">
+          #{short(b.id)} · {time}
+        </div>
+        <span className={'badge ' + (['pending', 'due'].includes(status) ? 'wait' : '')}>
+          {statusText[status]}
+        </span>
+      </div>
+      <h2>
+        {b.hour} · {b.label} · {b.duration} phút
+      </h2>
+      <p>
+        {b.mode === 'home' ? 'Tại nhà' : 'Tại spa'} · {b.area} · <b>{money(b.price)}</b>
+      </p>
+      <p>
+        <b>{b.name}</b> · <a href={'tel:' + b.phone}>{b.phone}</a>
+      </p>
+      <p>
+        {b.address || b.venue || b.requestedVenue || 'Cần chọn tiệm'}{' '}
+        {b.lat != null && (
+          <a
+            target="_blank"
+            rel="noreferrer"
+            href={
+              'https://www.openstreetmap.org/?mlat=' +
+              b.lat +
+              '&mlon=' +
+              b.lng +
+              '#map=18/' +
+              b.lat +
+              '/' +
+              b.lng
+            }
+          >
+            Xem ghim
+          </a>
+        )}
+      </p>
+      {b.technician && <p>Kỹ thuật viên · {b.technician}</p>}
+      {status === 'pending' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const data = new FormData(e.currentTarget)
+            if (confirm('Bạn đã xác minh ca làm, giá và liên hệ khách?'))
+              action(b.id, {
+                status: 'confirmed',
+                techId: o.techId,
+                spaId: o.spaId,
+                technician: data.get('technician'),
+                venue: data.get('venue'),
+              })
+          }}
+        >
+          {b.suggested && <p className="note">Gợi ý khi đặt · {b.suggested}</p>}
+          {!o ? (
+            <p className="note">
+              Không còn ca phù hợp. Kiểm tra lịch làm việc và số phòng trước khi duyệt.
+            </p>
+          ) : (
+            <>
+              {(!manualTech || o.spaId != null) && (
+                <label>
+                  {b.mode === 'home' && b.lat != null
+                    ? 'Ca phù hợp theo khoảng cách'
+                    : 'Chọn ca phù hợp'}
+                  <select value={identify(o)} onChange={(e) => select(e.target.value)}>
+                    {options.map((x, i) => (
+                      <option value={identify(x)} key={i}>
+                        {[
+                          x.name,
+                          c.spas[x.spaId]?.name,
+                          x.km == null ? '' : x.km.toFixed(1) + ' km',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {manualTech && (
+                <label>
+                  Kỹ thuật viên
+                  <input name="technician" required minLength={2} maxLength={90} />
+                </label>
+              )}
+              {manualSpa && (
+                <label>
+                  Tên và địa chỉ spa
+                  <input name="venue" required minLength={8} maxLength={200} />
+                </label>
+              )}
+            </>
+          )}
+          <div className="actions">
+            <button disabled={busy || !o}>Duyệt lịch</button>
+            <button
+              className="red"
+              type="button"
+              disabled={busy}
+              onClick={() => confirm('Từ chối đơn này?') && action(b.id, { status: 'declined' })}
+            >
+              Từ chối
+            </button>
+          </div>
+        </form>
+      )}
+      {status === 'due' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (
+              confirm(
+                'Xác nhận đã nhận trực tiếp ' +
+                  money(b.price + tip) +
+                  ' cho đơn #' +
+                  short(b.id) +
+                  '?',
+              )
+            )
+              action(b.id + '/collect', { tip, amount: b.price })
+          }}
+        >
+          <div className="row">
+            <label>
+              Tip cho kỹ thuật viên (đồng)
+              <input
+                type="number"
+                min={0}
+                max={100000000}
+                value={tip}
+                onChange={(e) => setTip(+e.target.value)}
+              />
+            </label>
+            <button disabled={busy}>Đã thu {money(b.price + tip)}</button>
+          </div>
+        </form>
+      )}
+      {['due', 'confirmed'].includes(status) && (
+        <div className="row">
+          <button
+            className="red"
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              confirm('Hủy đơn này và giải phóng lịch? Hãy thông báo cho khách trước.') &&
+              action(b.id + '/cancel', {})
+            }
+          >
+            {status === 'due' ? 'Không thực hiện dịch vụ' : 'Hủy lịch đã duyệt'}
+          </button>
+        </div>
+      )}
+    </article>
+  )
+}
+function Orders({ rows, c, action, busy }) {
+  const [filter, setFilter] = useState('open'),
+    [text, setText] = useState(''),
+    [day, setDay] = useState('')
+  const list = rows
+    .filter(
+      (b) =>
+        (filter === 'all' ||
+          (filter === 'open'
+            ? ['pending', 'confirmed', 'due'].includes(state(b))
+            : state(b) === filter)) &&
+        (!day || b.day === day) &&
+        [b.name, b.phone, b.technician, b.venue, b.area, b.id]
+          .join(' ')
+          .toLowerCase()
+          .includes(text.toLowerCase()),
+    )
+    .sort((a, b) => a.start_at - b.start_at)
+  const count = (k) => rows.filter((b) => state(b) === k).length
+  return (
+    <>
+      <Metrics
+        items={['pending', 'confirmed', 'due', 'paid'].map((k) => [statusText[k], count(k)])}
+      />
+      <div className="row filters">
+        <select aria-label="Trạng thái" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          <option value="open">Cần theo dõi</option>
+          <option value="all">Tất cả trạng thái</option>
+          {Object.entries(statusText).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v}
+            </option>
+          ))}
+        </select>
+        <input
+          type="date"
+          aria-label="Ngày hẹn"
+          value={day}
+          onChange={(e) => setDay(e.target.value)}
+        />
+        <input
+          type="search"
+          placeholder="Tên, điện thoại, mã đơn"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </div>
+      {list.map((b) => (
+        <Card key={b.id} {...{ b, c, action, busy }} />
+      ))}
+      {!list.length && <Blank text="Chưa có đơn phù hợp" />}
+    </>
+  )
+}
+function Blank({ text }) {
+  return (
+    <article className="blank">
+      <CalendarDays />
+      <h2>{text}</h2>
+    </article>
+  )
+}
+function Calendar({ rows, c, edit }) {
+  const [day, setDay] = useState(localDate(Date.now()))
+  const weekday = new Date(day + 'T00:00Z').getUTCDay()
+  return (
+    <>
+      <div className="row filters">
+        <label>
+          Ngày làm việc
+          <input
+            type="date"
+            value={day}
+            onChange={(e) => {
+              if (e.target.value) setDay(e.target.value)
+            }}
+          />
+        </label>
+      </div>
+      <p className="note">
+        Lịch theo giờ Việt Nam. Chọn Sửa ca để đổi lịch tuần, thêm ngày nghỉ hoặc ca riêng. Đổi ca
+        không hủy đơn đã duyệt.
+      </p>
+      {c.staff.map((t) => {
+        const shifts = t.shifts.filter((s) => s.day === day),
+          list = rows.filter(
+            (b) =>
+              b.day === day &&
+              b.status === 'confirmed' &&
+              (b.techId === t.id || (b.techId == null && b.technician === t.name)),
+          )
+        const hours =
+          !t.active || t.off.includes(day)
+            ? []
+            : shifts.length
+              ? shifts
+              : t.week.includes(weekday)
+                ? [t]
+                : []
+        return (
+          <article key={t.id}>
+            <div className="spread">
+              <h2>{t.name}</h2>
+              <button className="alt" onClick={() => edit(t)}>
+                Sửa ca
+              </button>
+            </div>
+            <p>{hours.map((s) => s.open + ' – ' + s.close).join(' · ') || 'Nghỉ'}</p>
+            {list.length ? (
+              list
+                .sort((a, b) => a.start_at - b.start_at)
+                .map((b) => (
+                  <p key={b.id}>
+                    <b>{b.hour}</b> · {b.label} · {b.duration} phút · {b.venue || b.area}
+                  </p>
+                ))
+            ) : (
+              <small>Chưa có lịch đã duyệt</small>
+            )}
+          </article>
+        )
+      })}
+      {!c.staff.length && <Blank text="Thêm kỹ thuật viên để xếp ca" />}
+    </>
+  )
+}
+function download(rows, month) {
+  const csv = [
+    [
+      'Ngày thu',
+      'Mã đơn',
+      'Dịch vụ',
+      'Khu vực',
+      'Kỹ thuật viên',
+      'Tiệm',
+      'Dịch vụ (đ)',
+      'Tip',
+      'KTV gồm tip',
+      'Spa',
+      'FamilyBox',
+      'Đã đối soát',
+    ],
+    ...rows.map((r) => [
+      r.day,
+      r.booking,
+      r.service,
+      r.area,
+      r.tech,
+      r.venue,
+      r.amount,
+      r.tip,
+      r.tech_amount,
+      r.spa_amount,
+      r.platform,
+      r.settled_at ? 'Có' : 'Chưa',
+    ]),
+  ]
+  const data = csv
+    .map((row) =>
+      row
+        .map((x) => {
+          let s = String(x ?? '')
+          if (/^\s*[=+@-]/.test(s)) s = "'" + s
+          return '"' + s.replaceAll('"', '""') + '"'
+        })
+        .join(','),
+    )
+    .join('\r\n')
+  const url = URL.createObjectURL(new Blob(['\uFEFF' + data], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'FamilyBox-' + month + '.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 2000)
+}
+function Report({ records, month, setMonth, reviews, action, busy }) {
+  const [tech, T] = useState(''),
+    [spa, S] = useState('')
+  const rows = records.filter(
+    (r) => (!tech || r.tech === tech) && (!spa || r.venue === spa) && (!reviews || r.stars),
+  )
+  const sum = (key) => rows.reduce((n, r) => n + r[key], 0)
+  const unique = (k) =>
+    [...new Set(records.map((r) => r[k]).filter(Boolean))].map((s) => <option key={s}>{s}</option>)
+  return (
+    <>
+      <div className="row filters">
+        <input
+          aria-label="Tháng thu"
+          type="month"
+          value={month}
+          onChange={(e) => {
+            if (e.target.value) {
+              setMonth(e.target.value)
+              T('')
+              S('')
+            }
+          }}
+        />
+        <select aria-label="Kỹ thuật viên" value={tech} onChange={(e) => T(e.target.value)}>
+          <option value="">Tất cả kỹ thuật viên</option>
+          {unique('tech')}
+        </select>
+        <select aria-label="Tiệm" value={spa} onChange={(e) => S(e.target.value)}>
+          <option value="">Tất cả tiệm</option>
+          {unique('venue')}
+        </select>
+        {!reviews && (
+          <button className="alt" disabled={!rows.length} onClick={() => download(rows, month)}>
+            Xuất CSV
+          </button>
+        )}
+      </div>
+      {reviews ? (
+        <>
+          <Metrics
+            items={[
+              ['Đánh giá', rows.length],
+              ['Trung bình', rows.length ? (sum('stars') / rows.length).toFixed(1) + ' / 5' : '—'],
+            ]}
+          />
+          {rows.map((r) => (
+            <article key={r.booking}>
+              <b>
+                {'★'.repeat(r.stars)} · {r.tech}
+              </b>
+              <p>{r.comment || 'Không có nhận xét'}</p>
+              <small>
+                {r.service} · {r.day} · #{short(r.booking)}
+              </small>
+            </article>
+          ))}
+        </>
+      ) : (
+        <>
+          <p className="note">
+            Theo ngày thu tiền tại Việt Nam. Phần FamilyBox chưa trừ chi phí. Đối soát là ghi nhận
+            nội bộ, không chuyển tiền.
+          </p>
+          <Metrics
+            items={[
+              ['Tổng thu trực tiếp', money(sum('amount') + sum('tip'))],
+              ['Dịch vụ', money(sum('amount'))],
+              ['Tiền tip', money(sum('tip'))],
+              ['KTV gồm tip', money(sum('tech_amount'))],
+              ['Spa', money(sum('spa_amount'))],
+              ['FamilyBox', money(sum('platform'))],
+            ]}
+          />
+          <h2>
+            {rows.length} phiếu thu · {rows.filter((r) => !r.settled_at).length} chưa đối soát
+          </h2>
+          {rows.map((r) => (
+            <article key={r.booking}>
+              <div className="spread">
+                <b>
+                  {r.day} · #{short(r.booking)}
+                </b>
+                <strong>{money(r.amount + r.tip)}</strong>
+              </div>
+              <p>
+                {r.service} · {r.venue || r.area}
+              </p>
+              <small>
+                {r.tech} nhận {money(r.tech_amount)} · Spa {money(r.spa_amount)} · FamilyBox{' '}
+                {money(r.platform)}
+              </small>
+              <div className="row">
+                {r.settled_at ? (
+                  <span className="badge">Đã đối soát · {localDate(r.settled_at)}</span>
+                ) : (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      confirm('Xác nhận đã đối soát với các bên?') &&
+                      action(r.booking + '/settle', {})
+                    }
+                  >
+                    Đánh dấu đã đối soát
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+        </>
+      )}
+      {!rows.length && <Blank text="Chưa có dữ liệu trong tháng này" />}
+    </>
+  )
+}
+function Panel() {
+  const [view, go] = useState('orders'),
+    [c, config] = useState(null),
+    [rows, orders] = useState([]),
+    [records, report] = useState([])
+  const [month, setMonth] = useState(localDate(Date.now()).slice(0, 7))
+  const [draft, edit] = useState(null),
+    [busy, lock] = useState(false),
+    [error, fail] = useState(''),
+    [note, tell] = useState(''),
+    [refresh, reload] = useState(0)
+  const type = view === 'calendar' ? 'staff' : view
+  const editing = draft !== null
+  function navigate(k) {
+    if (busy || (editing && !confirm('Bỏ các thay đổi chưa lưu?'))) return
+    go(k)
+    edit(null)
+    tell('')
+    fail('')
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    let ignore = false
+    lock(true)
+    fail('')
+    report([])
+    Promise.all([api('config'), api('orders'), api('report?month=' + month)])
+      .then(([data, b, r]) => {
+        if (!ignore) {
+          config(data)
+          orders(b)
+          report(r)
+        }
+      })
+      .catch((e) => {
+        if (!ignore) fail(e.message)
+      })
+      .finally(() => {
+        if (!ignore) lock(false)
+      })
+    return () => {
+      ignore = true
+    }
+  }, [month, refresh])
+  async function action(path, body) {
+    if (busy) return
+    lock(true)
+    fail('')
+    tell('')
+    try {
+      const result = await api(path, body)
+      if (path === 'config') {
+        config(result)
+        edit(null)
+      }
+      tell('Đã lưu thay đổi.')
+      reload((n) => n + 1)
+    } catch (e) {
+      fail(e.message)
+      lock(false)
+    }
+    window.scrollTo(0, 0)
+  }
+  useEffect(() => {
+    if (editing || busy || !['orders', 'calendar'].includes(view)) return
+    let alive = true
+    const timer = setInterval(async () => {
+      if (document.visibilityState !== 'visible' || document.activeElement?.closest('form')) return
+      try {
+        const next = await api('orders')
+        if (alive) orders(next)
+      } catch {
+        if (alive) fail('Chưa cập nhật được lịch. Hãy tải lại.')
+      }
+    }, 20000)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [view, editing, busy])
+  const setting = view === 'settings'
+  const items = Array.isArray(c?.[view]) ? c[view] : null
+  const start = (v) => {
+    edit(v)
+    fail('')
+    tell('')
+    window.scrollTo(0, 0)
+  }
+  function save(v) {
+    if (setting) return action('config', v)
+    const list = [...c[type]]
+    list[v.id] = v
+    action('config', { ...c, [type]: list })
+  }
+  return (
+    <>
+      <aside>
+        <div className="brand">
+          <Flower2 size={30} />
+          FamilyBox
+        </div>
+        <nav>
+          {Object.keys(names).map((k, i) => {
+            const Icon = icons[i]
+            return (
+              <button key={k} className={view === k ? 'on' : ''} onClick={() => navigate(k)}>
+                <Icon size={19} />
+                {names[k]}
+              </button>
+            )
+          })}
+        </nav>
+        <a href="/signout-with-chatgpt?return_to=%2Fadmin" target="_top">
+          Đăng xuất
+        </a>
+      </aside>
+      <main>
+        <header>
+          <div>
+            <div className="meta">{c?.brand} · QUẢN TRỊ</div>
+            <h1>{names[view]}</h1>
+          </div>
+          {!editing && (
+            <button
+              disabled={busy}
+              className="alt"
+              onClick={() => {
+                reload((n) => n + 1)
+                tell('')
+              }}
+            >
+              <RefreshCw size={18} />
+              Tải lại
+            </button>
+          )}
+        </header>
+        {busy && <p role="status">Đang cập nhật…</p>}
+        {note && (
+          <p role="status" className="note">
+            {note}
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {c &&
+          (editing ? (
+            <Editor
+              key={type}
+              {...{
+                c,
+                type,
+                initial: draft,
+                save,
+                busy,
+                error,
+                close: () => {
+                  edit(null)
+                  fail('')
+                },
+              }}
+            />
+          ) : (
+            <>
+              {view === 'orders' && <Orders {...{ c, rows, action, busy }} />}
+              {view === 'calendar' && <Calendar {...{ c, rows, edit: start }} />}
+              {['revenue', 'reviews'].includes(view) && (
+                <Report
+                  {...{ records, month, setMonth, action, busy, reviews: view === 'reviews' }}
+                />
+              )}
+              {setting && (
+                <>
+                  <p className="note">
+                    {c.city} · {c.open} – {c.close} ·{' '}
+                    {c.accepting ? 'Đang nhận lịch' : 'Đã tạm ngừng'} · Kỹ thuật viên nhận {c.share}
+                    % mặc định
+                  </p>
+                  <button onClick={() => start(c)}>Chỉnh sửa cấu hình</button>
+                </>
+              )}
+              {items && (
+                <>
+                  <div className="spread filters">
+                    <b>{items.filter((x) => x.active).length} đang hoạt động</b>
+                    <button onClick={() => start(fresh(view, c))}>
+                      Thêm {names[view].toLowerCase()}
+                    </button>
+                  </div>
+                  {!items.length && (
+                    <p className="note">
+                      Chưa có hồ sơ. Khi thêm dữ liệu, hệ thống chỉ gợi ý các ca đang mở. Hãy thiết
+                      lập khu vực và dịch vụ trước.
+                    </p>
+                  )}
+                  {items.map((v) => (
+                    <article key={v.id}>
+                      <div className="spread">
+                        <h2>{v.name}</h2>
+                        <button
+                          className="alt"
+                          aria-label={'Sửa ' + v.name}
+                          onClick={() => start(v)}
+                        >
+                          Chỉnh sửa
+                        </button>
+                      </div>
+                      {!v.active && <span className="badge wait">Tạm ngừng</span>}
+                      {view === 'areas' && (
+                        <p>
+                          Bán kính {v.radius} km · {v.lat}, {v.lng}
+                        </p>
+                      )}
+                      {view === 'services' && (
+                        <div className="scroll">
+                          <table>
+                            <thead>
+                              <tr>
+                                <th>Phút</th>
+                                <th>Tại nhà</th>
+                                <th>Tại spa</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {v.minutes.map((x, i) => (
+                                <tr key={i}>
+                                  <td>{x}</td>
+                                  <td>{money(v.home[i])}</td>
+                                  <td>{money(v.spa[i])}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      {view === 'spas' && (
+                        <p>
+                          {v.address} · {c.areas[v.area].name} · {v.rooms} phòng · {v.share}%
+                        </p>
+                      )}
+                      {view === 'staff' && (
+                        <p>
+                          {v.areas.map((a) => c.areas[a].name).join(', ')} · {v.share ?? c.share}% ·{' '}
+                          {v.years} năm kinh nghiệm
+                        </p>
+                      )}
+                      {v.open && (
+                        <div className="row">
+                          <Clock3 size={17} />
+                          {v.open} – {v.close} · {v.week.length} ngày/tuần · {v.services.length}{' '}
+                          dịch vụ
+                        </div>
+                      )}
+                    </article>
+                  ))}
+                </>
+              )}
+            </>
+          ))}
+      </main>
+    </>
+  )
+}
+createRoot(document.getElementById('root')).render(<Panel />)

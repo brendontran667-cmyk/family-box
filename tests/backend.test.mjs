@@ -139,3 +139,115 @@ test('owner approval checks actual conflicts for both technician travel and spa 
   assert.equal(rows[1].lat, null)
   assert.equal(rows[1].address, null)
 })
+async function configured() {
+  const api = app()
+  const { call } = api
+  const admin = (path, data) => call('/ops/' + path, data, undefined, owner)
+  const c = (await admin('config')).body
+  const week = {
+    open: '09:00',
+    close: '18:00',
+    active: true,
+    week: [0, 1, 2, 3, 4, 5, 6],
+    off: [],
+    services: [0],
+  }
+  c.spas = [
+    { ...week, id: 0, name: 'Tiệm thử', address: 'Địa chỉ kiểm thử', area: 0, rooms: 1, share: 10 },
+  ]
+  c.staff = [0, 1].map((id) => ({
+    ...week,
+    id,
+    name: 'KTV ' + id,
+    home: true,
+    areas: [0],
+    share: 68,
+    lat: 10.78,
+    lng: id ? 106.701 : 106.743,
+    spas: [0],
+    shifts: [],
+    phone: 'Riêng tư',
+    years: 2,
+    bio: 'Thử',
+  }))
+  const result = await admin('config', c)
+  assert.equal(result.status, 200, JSON.stringify(result.body))
+  return { ...api, c: result.body, admin }
+}
+test('business settings are private, versioned and update public prices', async () => {
+  const { call, admin, c } = await configured()
+  assert.equal((await call('/ops/config')).status, 403)
+  assert.equal((await admin('config', { ...c, version: 0 })).status, 409)
+  assert.equal((await admin('config', { ...c, share: 95 })).status, 400)
+  const data = (await call('/catalog')).body
+  assert.equal(data.services[0].home[0], 480000)
+  assert.ok(!JSON.stringify(data).includes('Riêng tư'))
+  assert.equal(data.staff, undefined)
+  c.services[0].home[0] = 550000
+  const newer = await admin('config', c)
+  assert.equal(newer.body.version, 2)
+  assert.equal((await call('/catalog')).body.services[0].home[0], 550000)
+})
+test('nearest eligible technician, days off, shift overrides and pending price snapshots', async () => {
+  const { call, admin, c, login } = await configured()
+  const { token } = await login()
+  const b = order({ version: 1 })
+  const { body: req } = await call('/bookings', b, token)
+  assert.equal(req.suggested, 'KTV 1')
+  const ops = (await admin('orders')).body
+  assert.equal(ops[0].options[0].techId, 1)
+  c.staff[1].off = [b.day]
+  c.staff[0].shifts = [{ day: b.day, open: '12:00', close: '14:00' }]
+  c.services[0].home[1] = 740000
+  c.services[0].name = 'Tên mới'
+  await admin('config', c)
+  assert.equal((await call('/availability', b)).body.slots.length, 0)
+  assert.equal((await admin(req.id, { status: 'confirmed', techId: 1 })).status, 409)
+  const same = (await call('/bookings', undefined, token)).body[0]
+  assert.equal(same.price, 640000)
+  assert.equal(same.label, 'Massage toàn thân')
+  assert.equal((await call('/bookings', order({ hour: '12:00', version: 1 }), token)).status, 409)
+  const result = (await call('/availability', { ...b, hour: '12:00' })).body
+  assert.deepEqual(
+    result.slots[0].options.map((t) => t.techId),
+    [0],
+  )
+})
+test('room capacity, cash settlement, immutable splits, verified ratings, no duplicate receipts', async () => {
+  const { call, admin, c, login, env } = await configured()
+  const { token } = await login(),
+    other = (await login()).token
+  const b = order({ version: 1, mode: 'spa', spaId: 0, techId: 0, price: 560000 })
+  const { body: r } = await call('/bookings', b, token)
+  const { body: next } = await call('/bookings', { ...b, techId: 1 }, other)
+  assert.equal((await admin(r.id, { status: 'confirmed', techId: 0, spaId: 0 })).status, 200)
+  assert.equal((await admin(next.id, { status: 'confirmed', techId: 1, spaId: 0 })).status, 409)
+  assert.equal((await call('/availability', b)).body.slots.length, 0)
+  const payment = { amount: b.price, tip: 50000 },
+    path = r.id + '/collect'
+  assert.equal((await admin(path, payment)).status, 409)
+  c.staff[0].share = 60
+  await admin('config', c)
+  env.DB.prepare('UPDATE bookings SET start_at=?,end_at=? WHERE id=?')
+    .bind(Date.now() - 7200000, Date.now() - 5000, r.id)
+    .run()
+  const review = '/bookings/' + r.id + '/review'
+  assert.equal((await call(review, { stars: 4 }, token)).status, 409)
+  assert.equal((await admin(path, { amount: 1000, tip: 0 })).status, 400)
+  assert.equal((await admin(path, payment)).status, 200)
+  assert.equal((await admin(path, payment)).status, 409)
+  assert.equal((await call(review, { stars: 4 }, other)).status, 409)
+  assert.equal((await call(review, { stars: 6 }, token)).status, 400)
+  assert.equal((await call(review, { stars: 5, comment: 'Tốt' }, token)).status, 200)
+  assert.equal((await call(review, { stars: 1 }, token)).status, 409)
+  const report = (await admin('report?month=' + dateOptions(Date.now())[0].slice(0, 7))).body
+  assert.equal(report.length, 1)
+  assert.deepEqual(
+    [report[0].tech_amount, report[0].spa_amount, report[0].platform, report[0].stars],
+    [430800, 56000, 123200, 5],
+  )
+  assert.equal((await admin(r.id + '/settle', {})).status, 200)
+  assert.equal((await admin(r.id + '/settle', {})).status, 409)
+  const ratings = (await call('/availability', { ...b, hour: '14:00' })).body
+  assert.equal(ratings.slots[0].options[0].rating, 5)
+})

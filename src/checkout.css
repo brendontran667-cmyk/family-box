@@ -151,3 +151,41 @@ button:disabled {
   color: var(--sub);
   font-size: 14px;
 }
+.spa-picker {
+  margin-top: 15px;
+}
+.rating button[type='button'] {
+  font-size: 28px;
+  color: #bccbc4;
+  width: 44px;
+  height: 44px;
+}
+.rating button[aria-pressed='true'] {
+  color: #aa671d;
+}
+.card-body b,
+.summary,
+.brand {
+  overflow-wrap: anywhere;
+}
+.card-body b {
+  white-space: normal;
+}
+.finder button:not(.primary) span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spa-picker label {
+  font-size: 14px;
+  font-weight: 600;
+}
+.spa-picker small {
+  margin-top: 7px;
+}
+.entry input,
+.entry button,
+.map-title {
+  max-width: 100%;
+}

@@ -2,12 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LocateFixed, MapPin } from 'lucide-react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { validPoint, type Area, type Point } from './booking'
-const center: Record<Area, L.LatLngTuple> = {
-  'Quận 1': [10.7758, 106.7009],
-  'Quận 3': [10.7834, 106.6857],
-  'Bình Thạnh': [10.8067, 106.7133],
-}
+import { catalog, validPoint, type Area, type Point } from './booking'
 export default function Location({
   area,
   point,
@@ -23,10 +18,11 @@ export default function Location({
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
+    const zone = catalog.areas.find((x) => x.name === area)!
     const m = L.map(element.current!, {
       scrollWheelZoom: false,
       attributionControl: false,
-    }).setView(center[area], 14)
+    }).setView([zone.lat, zone.lng], 14)
     map.current = m
     L.control.attribution({ prefix: false }).addTo(m)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -61,7 +57,7 @@ export default function Location({
     }
   }, [point])
   function put({ lat, lng }: Point) {
-    if (!validPoint(lat, lng)) {
+    if (!validPoint(lat, lng, area)) {
       setNotice(
         'Vị trí này nằm ngoài vùng hỗ trợ. Hãy kiểm tra khu vực hoặc nhập địa chỉ thủ công.',
       )

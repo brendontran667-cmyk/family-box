@@ -1,17 +1,29 @@
 import { check, identify, register, verify } from './auth.js'
-import { cancel, create, list, decide } from './orders.js'
+import {
+  cancel,
+  create,
+  list,
+  decide,
+  cancelByOwner,
+  collect,
+  settle,
+  review,
+  report,
+} from './orders.js'
+import { settings, saveSettings, publicConfig } from './business.js'
+import { availability } from './matching.js'
 import { adminPage } from './admin.js'
 
 const publicPage = 'https://brendontran667-cmyk.github.io'
-async function input(request) {
+async function input(request, max = 8192) {
   check(
     request.headers.get('Content-Type')?.split(';')[0] === 'application/json',
     415,
     'Cần dữ liệu JSON.',
   )
-  check(Number(request.headers.get('Content-Length')) <= 8192, 413, 'Yêu cầu quá dài.')
+  check(Number(request.headers.get('Content-Length')) <= max, 413, 'Yêu cầu quá dài.')
   const text = await request.text()
-  check(text.length <= 8192, 413, 'Yêu cầu quá dài.')
+  check(text.length <= max, 413, 'Yêu cầu quá dài.')
   let body
   try {
     body = JSON.parse(text)
@@ -39,12 +51,25 @@ export default {
           request.headers.get('oai-authenticated-user-id') &&
           request.headers.get('oai-authenticated-user-email')?.toLowerCase() === env.OWNER_EMAIL
         )
-        if (path === '/admin' && method === 'GET') return adminPage(owner)
+        if (path === '/admin' && method === 'GET') return adminPage(owner, env.ADMIN_JS)
         check(
           owner && (method === 'GET' ? !origin || origin === host : origin === host),
           403,
           'Chỉ chủ sở hữu được duyệt đơn.',
         )
+        if (path === '/ops/config' && method === 'GET') return reply(await settings(env))
+        if (path === '/ops/config' && method === 'POST')
+          return reply(await saveSettings(env, await input(request, 500000)))
+        if (path === '/ops/report' && method === 'GET')
+          return reply(await report(env, new URL(request.url).searchParams.get('month')))
+        if (path === '/ops/orders' && method === 'GET')
+          return reply(await list(env, null, now, true))
+        if (method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/cancel$/.test(path))
+          return reply(await cancelByOwner(env, path.split('/')[2], now))
+        if (method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/collect$/.test(path))
+          return reply(await collect(env, path.split('/')[2], await input(request), now))
+        if (method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/settle$/.test(path))
+          return reply(await settle(env, path.split('/')[2], now))
         if (path === '/ops' && method === 'GET') return reply(await list(env, null, now))
         if (/^\/ops\/[0-9a-f-]{36}$/.test(path) && method === 'POST')
           return reply(await decide(env, path.slice(5), await input(request), now))
@@ -70,6 +95,9 @@ export default {
         await env.DB.prepare('SELECT 1 FROM bookings LIMIT 1').first()
         return reply({ ok: true })
       }
+      if (path === '/catalog' && method === 'GET') return reply(publicConfig(await settings(env)))
+      if (path === '/availability' && method === 'POST')
+        return reply(await availability(env, await settings(env), await input(request), now))
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
       if (method === 'POST' && path === '/register') {
         await input(request)
@@ -78,6 +106,8 @@ export default {
       if (method === 'POST' && path === '/verify')
         return reply(await verify(env, ip, await input(request), now))
       const user = await identify(env, request, now)
+      if (method === 'POST' && /^\/bookings\/[0-9a-f-]{36}\/review$/.test(path))
+        return reply(await review(env, path.split('/')[2], user.id, await input(request), now))
       if (path === '/logout' && method === 'POST') {
         await env.DB.prepare(
           'UPDATE customers SET session_hash=NULL,expires_at=NULL WHERE session_hash=?',

@@ -1,42 +1,240 @@
 import { test, expect } from '@playwright/test'
-import { adminPage } from '../backend/admin.js'
+import { otp } from './otp.mjs'
+import { bundleAdmin } from '../backend/build.mjs'
+import worker from '../backend/worker.js'
+import { database } from './db.mjs'
+const url = 'https://operator.example.test'
+async function admin(page, withOrder = false) {
+  const env = database()
+  env.ADMIN_JS = await bundleAdmin()
+  const day = new Date(Date.now() + 86400000 + 7 * 3600000).toISOString().slice(0, 10)
+  if (withOrder) {
+    env.DB.prepare("INSERT INTO customers(id,created_at) VALUES ('test',0)").run()
+    env.DB.prepare(
+      `INSERT INTO bookings(id,customer,request_key,mode,area,service,duration,day,hour,start_at,end_at,price,name,phone,created_at,updated_at)
+ VALUES (?,'test','sample','spa','Quận 3',1,60,?,'12:00',?,?,460000,'Khách thử','0900000000',0,0)`,
+    )
+      .bind(
+        crypto.randomUUID(),
+        day,
+        Date.parse(day + 'T12:00+07:00'),
+        Date.parse(day + 'T13:00+07:00'),
+      )
+      .run()
+  }
+  const intercept = async (route) => {
+    const req = route.request()
+    const response = await worker.fetch(
+      new Request(req.url(), {
+        method: req.method(),
+        headers: {
+          ...req.headers(),
+          origin: url,
+          'oai-authenticated-user-id': 'owner',
+          'oai-authenticated-user-email': env.OWNER_EMAIL,
+        },
+        body: req.postData() || undefined,
+      }),
+      env,
+    )
+    await route.fulfill({
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    })
+  }
+  await page.route(url + '/**', intercept)
+  page.on('dialog', (dialog) => dialog.accept())
+  await page.goto(url + '/admin')
+  await expect(page.getByText('Đang cập nhật…')).toHaveCount(0)
+  return env
+}
 
 test('owner can review, approve a spa request and see its assigned technician', async ({
   page,
 }) => {
-  const url = 'https://operator.example.test'
-  const request = {
-    id: 'b6fadfb1-4fcc-49c7-b0b6-f95eb86a5421',
-    name: 'Khách thử',
-    phone: '0900000000',
-    status: 'pending',
-    mode: 'spa',
-    area: 'Quận 3',
-    hour: '12:00',
-    day: '2026-12-18',
-    service: 1,
-    duration: 60,
-    price: 460000,
-  }
-  await page.route(url + '/**', async (route) => {
-    const path = new URL(route.request().url()).pathname
-    if (path === '/admin') {
-      const html = adminPage(true)
-      return route.fulfill({ headers: Object.fromEntries(html.headers), body: await html.text() })
-    }
-    if (path === '/ops') return route.fulfill({ json: [request] })
-    if (path === '/ops/' + request.id) {
-      Object.assign(request, route.request().postDataJSON())
-      return route.fulfill({ json: { id: request.id } })
-    }
-    return route.abort()
-  })
-  page.on('dialog', (dialog) => dialog.accept())
-  await page.goto(url + '/admin')
+  await admin(page, true)
   await expect(page.getByText('Khách thử', { exact: false })).toBeVisible()
   await page.getByLabel('Kỹ thuật viên').fill('Kỹ thuật viên thử')
   await page.getByLabel('Tên và địa chỉ spa').fill('Tiệm thử, Quận 3')
   await page.getByRole('button', { name: 'Duyệt lịch' }).click()
-  await expect(page.getByText(/ĐÃ XÁC NHẬN/)).toBeVisible()
+  await expect(page.locator('article').getByText('Đã xác nhận')).toBeVisible()
   await expect(page.getByText('Kỹ thuật viên · Kỹ thuật viên thử')).toBeVisible()
+})
+test('owner configures business, area, spa, staff and price on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const env = await admin(page)
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const field = (name) => page.getByLabel(name, { exact: true })
+  async function save() {
+    await click('Lưu thay đổi')
+    await expect(page.getByText('Đã lưu thay đổi.')).toBeVisible()
+    await expect(page.locator('.editor')).toHaveCount(0)
+  }
+  await click('Khu vực')
+  await click('Thêm khu vực')
+  await field('Tên khu vực').fill('Phú Nhuận')
+  await save()
+  await click('Spa')
+  await click('Thêm spa')
+  await field('Tên spa').fill('Spa thử')
+  await field('Địa chỉ tiệm').fill('Địa chỉ kiểm thử')
+  await field('60 phút').first().fill('455000')
+  await save()
+  await click('Kỹ thuật viên')
+  await click('Thêm kỹ thuật viên')
+  await field('Tên kỹ thuật viên').fill('Người thử')
+  await field('Spa thử').check()
+  await click('Thêm ca riêng')
+  await field('Ngày').fill('2027-01-01')
+  await save()
+  await click('Lịch làm việc')
+  await expect(page.getByText('Người thử')).toBeVisible()
+  await click('Dịch vụ')
+  await click('Sửa Massage toàn thân')
+  await field('Tại nhà').first().fill('511000')
+  await save()
+  await click('Cấu hình chung')
+  await click('Chỉnh sửa cấu hình')
+  await field('Tên thương hiệu').fill('FamilyBox Demo')
+  await save()
+  const data = await (await worker.fetch(new Request(url + '/catalog'), env)).json()
+  expect(data.brand).toBe('FamilyBox Demo')
+  expect(data.services[0].home[0]).toBe(511000)
+  expect(data.spas[0].name).toBe('Spa thử')
+  expect(data.spas[0].prices[0].price).toBe(455000)
+  if (process.env.SNAPSHOTS) await page.screenshot({ path: '.tmp/config.png' })
+  expect(data.managedStaff).toBe(true)
+  expect(data.areas.at(-1).name).toBe('Phú Nhuận')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  await click('Doanh thu')
+  await expect(page.getByText('Tổng thu trực tiếp')).toBeVisible()
+  await click('Đánh giá')
+  await expect(page.getByText('Trung bình')).toBeVisible()
+})
+test('customer picks an actual spa and shift, owner collects cash and reads one rating', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.skip(!baseURL?.startsWith('http://127.0.0.1:5188'), 'isolated database only')
+  const env = await admin(page)
+  const config = await worker.fetch(
+    new Request(url + '/ops/config', {
+      headers: {
+        'oai-authenticated-user-id': 'owner',
+        'oai-authenticated-user-email': env.OWNER_EMAIL,
+      },
+    }),
+    env,
+  )
+  const c = await config.json()
+  const common = {
+    id: 0,
+    active: true,
+    phone: '',
+    open: '09:00',
+    close: '16:00',
+    off: [],
+    week: [0, 1, 2, 3, 4, 5, 6],
+    services: [0],
+  }
+  c.spas = [
+    {
+      ...common,
+      name: 'Mộc Kiểm Thử',
+      address: 'Địa chỉ kiểm thử',
+      rooms: 1,
+      area: 0,
+      share: 10,
+      prices: [{ service: 0, duration: 60, price: 455000 }],
+    },
+  ]
+  c.staff = [
+    {
+      ...common,
+      name: 'Thử nghiệm A',
+      areas: [0],
+      spas: [0],
+      years: 6,
+      bio: 'Thử',
+      shifts: [],
+      home: true,
+      share: 68,
+      lat: 10.77,
+      lng: 106.7,
+    },
+  ]
+  const put = await worker.fetch(
+    new Request(url + '/ops/config', {
+      method: 'POST',
+      body: JSON.stringify(c),
+      headers: {
+        origin: url,
+        'content-type': 'application/json',
+        'oai-authenticated-user-id': 'owner',
+        'oai-authenticated-user-email': env.OWNER_EMAIL,
+      },
+    }),
+    env,
+  )
+  expect(put.status).toBe(200)
+  const client = await context.newPage()
+  await client.route('http://127.0.0.1:8788/**', async (route) => {
+    const r = route.request()
+    const res = await worker.fetch(
+      new Request(r.url(), {
+        method: r.method(),
+        headers: r.headers(),
+        body: r.postData() || undefined,
+      }),
+      env,
+    )
+    await route.fulfill({
+      status: res.status,
+      headers: Object.fromEntries(res.headers),
+      body: await res.text(),
+    })
+  })
+  await client.goto('./')
+  const modal = client.getByRole('dialog')
+  const customer = (name) => modal.getByRole('button', { name }).click()
+  const op = (name) => page.getByRole('button', { name, exact: true }).click()
+  await client.getByRole('button', { name: /Chọn giờ hẹn/ }).click()
+  await customer(/Tại spa/)
+  await modal.getByLabel('Ngày hẹn').selectOption({ index: 1 })
+  await expect(modal).toContainText('455.000đ')
+  await customer(/Thử nghiệm A lúc 12:00/)
+  await customer(/Tạo tài khoản/)
+  await modal.locator('summary').click()
+  const key = await modal.locator('code').textContent()
+  await modal.getByLabel('Mã OTP').fill(otp(key))
+  await customer('Xác thực tài khoản')
+  await modal.getByLabel('Họ và tên').fill('Thử nghiệm')
+  await modal.getByLabel('Số điện thoại').fill('0900000000')
+  await customer('Gửi yêu cầu đặt lịch')
+  await expect(modal).toContainText('Đã nhận yêu cầu')
+  await op('Tải lại')
+  await expect(page.getByText('Thử nghiệm', { exact: true })).toBeVisible()
+  if (process.env.SNAPSHOTS) await page.screenshot({ path: '.tmp/operator.png' })
+  await op('Duyệt lịch')
+  await expect(page.locator('article').getByText('Đã xác nhận')).toBeVisible()
+  env.DB.prepare('UPDATE bookings SET start_at=?,end_at=?')
+    .bind(Date.now() - 7200000, Date.now() - 60000)
+    .run()
+  await op('Tải lại')
+  await page.getByLabel('Tip cho kỹ thuật viên').fill('20000')
+  await op('Đã thu 475.000đ')
+  await expect(page.getByText('Chưa có đơn phù hợp')).toBeVisible()
+  await customer('Xem lịch hẹn của tôi')
+  await customer('5 sao')
+  await modal.getByLabel('Nhận xét riêng').fill('Dịch vụ tốt')
+  await customer('Gửi đánh giá')
+  await expect(modal).toContainText('5/5')
+  await op('Doanh thu')
+  await expect(page.locator('.metrics').getByText('475.000đ')).toBeVisible()
+  await op('Đánh dấu đã đối soát')
+  await expect(page.getByText(/Đã đối soát ·/)).toBeVisible()
+  await op('Đánh giá')
+  await expect(page.getByText('Dịch vụ tốt')).toBeVisible()
 })

@@ -1,0 +1,144 @@
+import { timestamp, dateOptions } from '../src/booking.ts'
+import { check } from './auth.js'
+import { toMinutes } from './business.js'
+
+export const normalize = (s) =>
+  s?.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ') ?? null
+const rad = (n) => (n * Math.PI) / 180
+export function distance(a, b) {
+  const h =
+    Math.sin(rad(a.lat - b.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(a.lng - b.lng) / 2) ** 2
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)))
+}
+export const venueName = (s) => s.name + ' · ' + s.address
+export function validateSearch(c, b, now) {
+  const area = c.areas.find((a) => a.active && a.name === b.area)
+  const service = c.services[b.service]
+  check(c.accepting, 409, 'Đang tạm ngừng nhận lịch.')
+  check(
+    area &&
+      Number.isInteger(b.service) &&
+      service?.active &&
+      service.minutes.includes(b.duration) &&
+      ['home', 'spa'].includes(b.mode) &&
+      dateOptions(now, c.days).includes(b.day),
+    400,
+    'Dịch vụ, khu vực hoặc ngày đã thay đổi. Hãy tải lại trang.',
+  )
+  return area
+}
+export function working(p, day, hour, end) {
+  if (!p.active || p.off.includes(day)) return false
+  const shifts = p.shifts?.filter((s) => s.day === day) ?? []
+  if (shifts.length) return shifts.some((s) => hour >= s.open && end <= toMinutes(s.close))
+  return (
+    p.week.includes(new Date(day + 'T00:00Z').getUTCDay()) &&
+    hour >= p.open &&
+    end <= toMinutes(p.close)
+  )
+}
+export async function schedule(env, from, to) {
+  return (
+    await env.DB.prepare(
+      `SELECT day,mode,start_at,end_at,technician_key,venue_key,
+ json_extract(detail,'$.techId') AS techId,json_extract(detail,'$.spaId') AS spaId
+ FROM bookings WHERE status='confirmed' AND end_at>? AND start_at<?`,
+    )
+      .bind(from - 86400000, to + 86400000)
+      .all()
+  ).results
+}
+export function candidates(c, b, busy, point, areaId) {
+  const home = b.mode === 'home'
+  const start = timestamp(b.day, b.hour),
+    end = toMinutes(b.hour) + b.duration
+  const overlaps = (other) => {
+    const gap = 60000 * (home || other.mode === 'home' ? c.travel : c.setup)
+    return other.start_at < start + b.duration * 60000 + gap && other.end_at + gap > start
+  }
+  const near = busy.filter(overlaps)
+  const places =
+    home || !c.spas.length
+      ? [null]
+      : c.spas.filter(
+          (s) =>
+            (b.spaId == null || b.spaId === s.id) &&
+            s.area === areaId &&
+            s.services.includes(b.service) &&
+            working(s, b.day, b.hour, end) &&
+            near.filter(
+              (o) =>
+                o.mode === 'spa' && (o.spaId === s.id || o.venue_key === normalize(venueName(s))),
+            ).length < s.rooms,
+        )
+  const options = []
+  for (const spa of places) {
+    if (!c.staff.length) {
+      options.push({ spaId: spa?.id ?? null, techId: null })
+      continue
+    }
+    for (const t of c.staff) {
+      if (
+        !t.areas.includes(areaId) ||
+        !t.services.includes(b.service) ||
+        !working(t, b.day, b.hour, end) ||
+        (home ? !t.home : !spa || !t.spas.includes(spa.id)) ||
+        near.some((o) => o.techId === t.id || o.technician_key === normalize(t.name))
+      )
+        continue
+      options.push({
+        spaId: spa?.id ?? null,
+        techId: t.id,
+        name: t.name,
+        bio: t.bio,
+        years: t.years,
+        km: home && point ? distance(t, point) : null,
+      })
+    }
+  }
+  return options.sort((a, b) => (a.km ?? 0) - (b.km ?? 0))
+}
+export async function availableTimes(env, c, b, now, point) {
+  const area = validateSearch(c, b, now)
+  if (point)
+    check(
+      Number.isFinite(point.lat) &&
+        Number.isFinite(point.lng) &&
+        Math.abs(point.lat) <= 85 &&
+        Math.abs(point.lng) <= 180 &&
+        distance(area, point) <= area.radius,
+      400,
+      'Ghim nằm ngoài bán kính phục vụ.',
+    )
+  const start = timestamp(b.day, '00:00')
+  const busy = await schedule(env, start, start + 86400000)
+  const result = []
+  for (let i = toMinutes(c.open); i + b.duration <= toMinutes(c.close); i += c.step) {
+    const hour = String(Math.floor(i / 60)).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0')
+    if (
+      (b.hour && b.hour !== hour) ||
+      timestamp(b.day, hour) < now + (b.mode === 'home' ? c.homeLead : c.spaLead) * 60000
+    )
+      continue
+    const options = candidates(c, { ...b, hour }, busy, point, area.id)
+    if (options.length) result.push({ hour, options })
+  }
+  return result
+}
+export async function availability(env, c, b, now) {
+  const result = await availableTimes(env, c, b, now)
+  const ratings = (
+    await env.DB.prepare(
+      `SELECT tech_id,COUNT(*) AS count,ROUND(AVG(stars),1) AS stars
+ FROM receipts JOIN reviews USING(booking) WHERE tech_id IS NOT NULL GROUP BY tech_id`,
+    ).all()
+  ).results
+  const lookup = new Map(ratings.map((r) => [r.tech_id, r]))
+  for (const slot of result)
+    for (const option of slot.options) {
+      const rating = lookup.get(option.techId)
+      if (rating) Object.assign(option, { rating: rating.stars, count: rating.count })
+    }
+  return { version: c.version, slots: result }
+}

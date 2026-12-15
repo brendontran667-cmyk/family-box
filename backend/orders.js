@@ -1,37 +1,60 @@
-import { available, price, timestamp, validPoint } from '../src/booking.ts'
+import { timestamp, services } from '../src/booking.ts'
 import { check, limit } from './auth.js'
+import { settings, field } from './business.js'
+import {
+  availableTimes,
+  candidates,
+  normalize,
+  schedule,
+  venueName,
+  validateSearch,
+} from './matching.js'
 
-const fields = 'id,mode,area,service,duration,day,hour,price,status,technician,venue,address'
-function field(input, min, max, label) {
-  const value = typeof input === 'string' ? input.normalize('NFC').trim().replace(/\s+/g, ' ') : ''
-  check(
-    value.length >= min && value.length <= max && !/[\u0000-\u001f]/.test(value),
-    400,
-    'Kiểm tra ' + label + '.',
-  )
-  return value
+const fields = 'id,mode,area,service,duration,day,hour,price,status,technician,venue,address,detail'
+const versionSQL = 'COALESCE((SELECT version FROM business WHERE id=1),0)=?'
+function unpack(row) {
+  const { detail, ...b } = row
+  const d = JSON.parse(detail || '{}')
+  return { ...b, ...d, label: d.label || services[b.service]?.name || 'Dịch vụ' }
 }
-export async function list(env, customer, now) {
-  // Keep contact information for up to 30 days after the appointment, purged on access.
+export async function list(env, customer, now, all = false) {
   await env.DB.prepare('DELETE FROM bookings WHERE end_at<?')
     .bind(now - 30 * 86400000)
     .run()
-  if (customer)
-    return (
-      await env.DB.prepare(
-        `SELECT ${fields} FROM bookings WHERE customer=? ORDER BY created_at DESC LIMIT 100`,
-      )
-        .bind(customer)
-        .all()
-    ).results
-  return (
-    await env.DB.prepare(
-      `SELECT ${fields},name,phone,lat,lng FROM bookings
-    WHERE status IN ('pending','confirmed') AND start_at>? ORDER BY start_at,created_at`,
+  const extra = `,(SELECT paid_at FROM receipts WHERE booking=bookings.id) AS paidAt,
+ (SELECT stars FROM reviews WHERE booking=bookings.id) AS stars`
+  if (customer) {
+    const result = await env.DB.prepare(
+      `SELECT ${fields}${extra} FROM bookings WHERE customer=? ORDER BY created_at DESC LIMIT 100`,
     )
-      .bind(now)
+      .bind(customer)
       .all()
-  ).results
+    return result.results.map((row) => {
+      const { techShare, spaShare, ...safe } = unpack(row)
+      return safe
+    })
+  }
+  const sql = `SELECT ${fields},name,phone,lat,lng,start_at,end_at${extra} FROM bookings WHERE `
+  const result = all
+    ? await env.DB.prepare(sql + '1 ORDER BY start_at DESC').all()
+    : await env.DB.prepare(
+        sql + "status IN ('pending','confirmed') AND start_at>? ORDER BY start_at,created_at",
+      )
+        .bind(now)
+        .all()
+  const c = await settings(env)
+  const busy = await schedule(env, now, now + 32 * 86400000)
+  return result.results.map((row) => {
+    const b = unpack(row)
+    if (b.status === 'pending' && b.start_at > now) {
+      const area = c.areas[b.areaId] ?? c.areas.find((a) => a.name === b.area)
+      b.options =
+        area?.active && c.services[b.service]?.active
+          ? candidates(c, b, busy, b.lat == null ? null : b, area.id)
+          : []
+    }
+    return b
+  })
 }
 export async function create(env, customer, b, now) {
   const { mode, area, service, duration, day, hour, requestKey } = b
@@ -40,15 +63,35 @@ export async function create(env, customer, b, now) {
     400,
     'Thiếu mã yêu cầu.',
   )
-  const previous = () =>
-    env.DB.prepare(`SELECT ${fields} FROM bookings WHERE customer=? AND request_key=?`)
+  const previous = async () => {
+    const row = await env.DB.prepare(
+      `SELECT ${fields} FROM bookings WHERE customer=? AND request_key=?`,
+    )
       .bind(customer, requestKey)
       .first()
+    if (row) {
+      const { techShare, spaShare, ...safe } = unpack(row)
+      return safe
+    }
+  }
   const existing = await previous()
   if (existing) return existing
   await limit(env, 'submit:' + customer, 12, 3600000, now)
-  check(available(b, now), 400, 'Giờ hoặc dịch vụ không hợp lệ. Hãy chọn lại lịch.')
-  const total = price(service, mode, duration)
+  const c = await settings(env)
+  check(
+    b.version === c.version || (b.version == null && c.version === 0),
+    409,
+    'Bảng dịch vụ đã thay đổi. Vui lòng tải lại trang.',
+  )
+  const zone = validateSearch(c, b, now)
+  const item = c.services[service]
+  if (mode === 'spa' && c.spas.length)
+    check(Number.isInteger(b.spaId) && c.spas[b.spaId]?.active, 400, 'Vui lòng chọn tiệm.')
+  const override =
+    mode === 'spa'
+      ? c.spas[b.spaId]?.prices.find((p) => p.service === service && p.duration === duration)
+      : null
+  const total = override?.price ?? item[mode][item.minutes.indexOf(duration)]
   check(total === b.price, 409, 'Giá đã thay đổi. Vui lòng tải lại trang.')
   const name = field(b.name, 2, 80, 'họ tên')
   const phone = field(b.phone, 9, 20, 'số điện thoại').replace(/[ .-]/g, '').replace(/^\+84/, '0')
@@ -56,16 +99,44 @@ export async function create(env, customer, b, now) {
   const home = mode === 'home'
   const address = home ? field(b.address, 6, 200, 'địa chỉ') : null
   const pin = home && (b.lat != null || b.lng != null)
-  if (pin)
-    check(validPoint(b.lat, b.lng), 400, 'Ghim nằm ngoài khu vực phục vụ. Vui lòng chọn lại.')
+
+  check(
+    typeof hour === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(hour),
+    400,
+    'Kiểm tra giờ đặt.',
+  )
+  const options = (await availableTimes(env, c, b, now, pin ? b : null))[0]?.options
+  check(
+    options?.length,
+    c.staff.length || c.spas.length ? 409 : 400,
+    'Giờ này không còn trống. Hãy chọn lại.',
+  )
+  const chosen = options.find((o) => b.techId == null || o.techId === b.techId)
+  check(
+    chosen && (b.spaId == null || chosen.spaId === b.spaId),
+    409,
+    'Kỹ thuật viên hoặc spa không còn trống.',
+  )
+  const spa = c.spas[chosen.spaId]
+  const detail = JSON.stringify({
+    label: item.name,
+    photo: item.photo,
+    city: c.city,
+    areaId: zone.id,
+    spaId: chosen.spaId,
+    suggested: chosen.name ?? null,
+    preferred: chosen.techId,
+    requestedVenue: spa ? venueName(spa) : null,
+    policy: { early: c.early, late: c.late, fee: c.fee, lateFee: c.lateFee },
+  })
   const start = timestamp(day, hour)
   const end = start + duration * 60000
   // Recheck capacity in the INSERT itself so two concurrent submissions cannot race.
   await env.DB.prepare(
     `INSERT INTO bookings
-    (id,customer,request_key,mode,area,service,duration,day,hour,start_at,end_at,price,name,phone,address,lat,lng,created_at,updated_at)
+    (id,customer,request_key,mode,area,service,duration,day,hour,start_at,end_at,price,name,phone,address,lat,lng,created_at,updated_at,detail)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
-    WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE customer=? AND status IN ('pending','confirmed') AND start_at<? AND end_at>?)
+    ,? WHERE ${versionSQL} AND NOT EXISTS (SELECT 1 FROM bookings WHERE customer=? AND status IN ('pending','confirmed') AND start_at<? AND end_at>?)
     AND (SELECT COUNT(*) FROM bookings WHERE customer=? AND status='pending' AND start_at>?)<3
     ON CONFLICT(customer,request_key) DO NOTHING`,
   )
@@ -89,6 +160,8 @@ export async function create(env, customer, b, now) {
       pin ? b.lng : null,
       now,
       now,
+      detail,
+      c.version,
       customer,
       end,
       start,
@@ -100,7 +173,7 @@ export async function create(env, customer, b, now) {
   check(
     result,
     409,
-    'Bạn đã có lịch trùng giờ hoặc đủ 3 yêu cầu chờ duyệt. Hãy kiểm tra Lịch hẹn của tôi.',
+    'Lịch bị trùng, cấu hình đã đổi hoặc đủ 3 yêu cầu chờ duyệt. Vui lòng tải lại.',
   )
   return result
 }
@@ -114,49 +187,196 @@ export async function cancel(env, customer, id, now) {
   check(result, 409, 'Lịch đã thay đổi hoặc đã qua. Hãy tải lại danh sách.')
   return result
 }
+
 export async function decide(env, id, body, now) {
   const reject = body.status === 'declined'
   check(reject || body.status === 'confirmed', 400, 'Trạng thái không hợp lệ.')
-  const b = await env.DB.prepare(
+  const row = await env.DB.prepare(
     "SELECT * FROM bookings WHERE id=? AND status='pending' AND start_at>?",
   )
     .bind(id, now)
     .first()
-  check(b, 409, 'Đơn đã thay đổi hoặc quá giờ.')
-  const tech = reject ? null : field(body.technician, 2, 90, 'tên kỹ thuật viên')
-  const venue = reject || b.mode === 'home' ? null : field(body.venue, 8, 200, 'tên và địa chỉ spa')
-  const normalize = (v) => v?.toLocaleLowerCase('vi') ?? null
-  const techKey = normalize(tech),
-    venueKey = normalize(venue)
-  // One room per venue for now. A technician needs 45 min for travel, 15 min at a spa.
+  check(row, 409, 'Đơn đã thay đổi hoặc quá giờ.')
+  if (reject) {
+    const result = await env.DB.prepare(
+      "UPDATE bookings SET status='declined',updated_at=? WHERE id=? AND status='pending' RETURNING id",
+    )
+      .bind(now, id)
+      .first()
+    check(result, 409, 'Đơn đã thay đổi.')
+    return result
+  }
+  const c = await settings(env)
+  const b = unpack(row)
+  const zone = c.areas[b.areaId] ?? c.areas.find((a) => a.name === b.area)
+  check(zone?.active && c.services[b.service]?.active, 409, 'Khu vực hoặc dịch vụ đang tạm ngừng.')
+  const options = candidates(
+    c,
+    b,
+    await schedule(env, b.start_at, b.end_at),
+    b.lat == null ? null : b,
+    zone.id,
+  )
+  const o = options.find(
+    (x) => x.techId === (body.techId ?? null) && x.spaId === (body.spaId ?? null),
+  )
+  check(o, 409, 'Không còn ca phù hợp hoặc bị trùng lịch.')
+  const tech = c.staff[o.techId],
+    spa = c.spas[o.spaId]
+  const technician = tech?.name ?? field(body.technician, 2, 90, 'tên kỹ thuật viên')
+  const venue =
+    b.mode === 'home'
+      ? null
+      : spa
+        ? venueName(spa)
+        : field(body.venue, 8, 200, 'tên và địa chỉ spa')
+  const detail = JSON.stringify({
+    ...JSON.parse(row.detail || '{}'),
+    techId: o.techId,
+    spaId: o.spaId,
+    techShare: tech?.share ?? c.share,
+    spaShare: spa?.share ?? 0,
+  })
+  const gap = c.setup * 60000,
+    travel = c.travel * 60000
+  // Approval, room capacity, shift version and travel conflicts are checked in one write.
   const result = await env.DB.prepare(
-    `UPDATE bookings SET status=?, technician=?,venue=?,technician_key=?,venue_key=?,updated_at=?
-    WHERE id=? AND status='pending' AND NOT EXISTS (
-      SELECT 1 FROM bookings AS busy WHERE busy.status='confirmed' AND (
-        (busy.technician_key=? AND busy.end_at + CASE WHEN busy.mode='home' OR ?='home' THEN 2700000 ELSE 900000 END > ?
-          AND busy.start_at - CASE WHEN busy.mode='home' OR ?='home' THEN 2700000 ELSE 900000 END < ?)
-        OR (busy.venue_key=? AND busy.end_at+900000>? AND busy.start_at-900000<?)
-      )
-    ) RETURNING id`,
+    `UPDATE bookings SET status='confirmed',technician=?,venue=?,technician_key=?,venue_key=?,updated_at=?,detail=?
+ WHERE id=? AND status='pending' AND ${versionSQL} AND NOT EXISTS (
+ SELECT 1 FROM bookings AS busy WHERE busy.status='confirmed'
+ AND (busy.technician_key=? OR json_extract(busy.detail,'$.techId')=?)
+ AND busy.end_at + CASE WHEN busy.mode='home' OR ?='home' THEN ? ELSE ? END > ?
+ AND busy.start_at - CASE WHEN busy.mode='home' OR ?='home' THEN ? ELSE ? END < ?)
+ AND (SELECT COUNT(*) FROM bookings AS rooms WHERE rooms.status='confirmed' AND rooms.mode='spa'
+ AND (rooms.venue_key=? OR json_extract(rooms.detail,'$.spaId')=?) AND rooms.end_at+?>? AND rooms.start_at-?<?)<?
+ RETURNING id`,
   )
     .bind(
-      body.status,
-      tech,
+      technician,
       venue,
-      techKey,
-      venueKey,
+      normalize(technician),
+      normalize(venue),
       now,
+      detail,
       id,
-      techKey,
+      c.version,
+      normalize(technician),
+      o.techId,
       b.mode,
+      travel,
+      gap,
       b.start_at,
       b.mode,
+      travel,
+      gap,
       b.end_at,
-      venueKey,
+      normalize(venue),
+      o.spaId,
+      gap,
       b.start_at,
+      gap,
       b.end_at,
+      spa?.rooms ?? 1,
     )
     .first()
-  check(result, 409, 'Đơn đã thay đổi hoặc kỹ thuật viên, phòng spa bị trùng lịch.')
+  check(result, 409, 'Cấu hình, phòng hoặc ca đã thay đổi. Vui lòng tải lại.')
   return result
+}
+export async function collect(env, id, body, now) {
+  const row = await env.DB.prepare(
+    "SELECT * FROM bookings WHERE id=? AND status='confirmed' AND end_at<=?",
+  )
+    .bind(id, now)
+    .first()
+  check(row, 409, 'Chỉ ghi nhận đơn đã xác nhận và đã qua giờ kết thúc.')
+  const b = unpack(row)
+  check(
+    Number.isInteger(body.tip) && body.tip >= 0 && body.tip <= 100000000 && body.amount === b.price,
+    400,
+    'Hãy kiểm tra số tiền và tip.',
+  )
+  const rate = b.techShare ?? (await settings(env)).share
+  const tech = Math.round((b.price * rate) / 100)
+  const spa = Math.round((b.price * (b.spaShare ?? 0)) / 100)
+  const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10)
+  const record = await env.DB.prepare(
+    `INSERT INTO receipts
+ (booking,day,paid_at,mode,service,area,tech,tech_id,venue,spa_id,amount,tip,tech_amount,spa_amount,platform)
+ VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(booking) DO NOTHING RETURNING booking`,
+  )
+    .bind(
+      id,
+      day,
+      now,
+      b.mode,
+      b.label,
+      b.area,
+      b.technician,
+      b.techId ?? null,
+      b.venue,
+      b.spaId ?? null,
+      b.price,
+      body.tip,
+      tech + body.tip,
+      spa,
+      b.price - tech - spa,
+    )
+    .first()
+  check(record, 409, 'Đơn đã ghi thu.')
+  return record
+}
+export async function settle(env, id, now) {
+  const result = await env.DB.prepare(
+    'UPDATE receipts SET settled_at=? WHERE booking=? AND settled_at IS NULL RETURNING booking',
+  )
+    .bind(now, id)
+    .first()
+  check(result, 409, 'Không có phiếu thu chưa đối soát.')
+  return result
+}
+export async function review(env, id, user, body, now) {
+  check(
+    Number.isInteger(body.stars) && body.stars >= 1 && body.stars <= 5,
+    400,
+    'Chọn từ 1 đến 5 sao.',
+  )
+  const result = await env.DB.prepare(
+    `INSERT INTO reviews (booking,stars,comment,created_at)
+ SELECT id,?,?,? FROM bookings JOIN receipts ON id=receipts.booking
+ WHERE customer=? AND id=? AND status='confirmed' AND end_at<=? AND end_at>?
+ ON CONFLICT(booking) DO NOTHING RETURNING booking`,
+  )
+    .bind(
+      body.stars,
+      field(body.comment, 0, 500, 'nội dung'),
+      now,
+      user,
+      id,
+      now,
+      now - 30 * 86400000,
+    )
+    .first()
+  check(result, 409, 'Chưa hoàn thành, đã đánh giá hoặc đã quá hạn.')
+  return result
+}
+export async function report(env, month) {
+  check(/^\d{4}-(0[1-9]|1[0-2])$/.test(month), 400, 'Chọn tháng.')
+  return (
+    await env.DB.prepare(
+      `SELECT receipts.*,stars,comment FROM receipts LEFT JOIN reviews USING(booking)
+ WHERE day>=? AND day<=? ORDER BY paid_at DESC`,
+    )
+      .bind(month + '-01', month + '-31')
+      .all()
+  ).results
+}
+export async function cancelByOwner(env, id, now) {
+  const row = await env.DB.prepare(
+    `UPDATE bookings SET status='cancelled',updated_at=?
+ WHERE id=? AND status='confirmed' AND NOT EXISTS(SELECT 1 FROM receipts WHERE booking=bookings.id) RETURNING id`,
+  )
+    .bind(now, id)
+    .first()
+  check(row, 409, 'Đơn đã thay đổi hoặc đã ghi thu.')
+  return row
 }

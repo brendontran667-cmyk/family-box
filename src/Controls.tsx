@@ -11,7 +11,17 @@ import {
   Flower2,
   X,
 } from 'lucide-react'
-import { areas, dayLabel, hours, modes, money, price, services, type Search } from './booking'
+import {
+  catalog,
+  areas,
+  dayLabel,
+  hours,
+  modes,
+  money,
+  price,
+  services,
+  type Search,
+} from './booking'
 
 export type Field = 'service' | 'area' | 'date'
 export type Settings = { query: Search; update: (change: Partial<Search>) => void }
@@ -77,7 +87,9 @@ export function Switch({ query, update, showPrices = false }: Settings & { showP
           {mode === 'home' ? <House /> : <Building2 />}
           <span>
             {modes[mode]}
-            {showPrices && <small>{money(price(query.service, mode, query.duration))}</small>}
+            {showPrices && (
+              <small>{money(price(query.service, mode, query.duration, query.spaId))}</small>
+            )}
           </span>
         </button>
       ))}
@@ -109,7 +121,7 @@ export function Finder({
         <MapPin />
         <span>
           <b>Khu vực</b>
-          {query.area}, TP.HCM
+          {query.area}, {catalog.city}
         </span>
         <ChevronDown />
       </button>
@@ -128,7 +140,8 @@ export function Finder({
         <span>
           Chọn giờ hẹn
           <small>
-            {query.duration} phút · {money(price(query.service, query.mode, query.duration))}
+            {query.duration} phút ·{' '}
+            {money(price(query.service, query.mode, query.duration, query.spaId))}
           </small>
         </span>
       </button>
@@ -195,7 +208,7 @@ export function Picker({
     return (
       <>
         <When query={query} update={update} dates={dates} />
-        <p className="muted">Giờ Việt Nam. Nhận yêu cầu trong 7 ngày tới.</p>
+        <p className="muted">Giờ Việt Nam. Nhận yêu cầu trong {catalog.days} ngày tới.</p>
         <div className="footer-actions">
           <button className="link" onClick={() => done({ day: '', hour: '' })}>
             Sớm nhất có thể
@@ -209,7 +222,7 @@ export function Picker({
   if (field === 'area')
     return (
       <>
-        <p className="muted">Khu vực nhận yêu cầu tại TP.HCM</p>
+        <p className="muted">Khu vực nhận yêu cầu tại {catalog.city}</p>
         {areas.map((area) => (
           <button className="choice" key={area} onClick={() => done({ area })}>
             <MapPin />
@@ -221,25 +234,28 @@ export function Picker({
     )
   return (
     <>
-      {services.map((item, service) => (
-        <button
-          className="choice"
-          key={service}
-          aria-pressed={service === query.service}
-          onClick={() => update({ service })}
-        >
-          <span className={'picture p' + service} />
-          <span>
-            {item.name}
-            <small>Từ {money(price(service, query.mode, 60))}</small>
-          </span>
-          {service === query.service && <Check />}
-        </button>
-      ))}
+      {services.map(
+        (item, service) =>
+          item.active && (
+            <button
+              className="choice"
+              key={service}
+              aria-pressed={service === query.service}
+              onClick={() => update({ service })}
+            >
+              <span className={'picture p' + item.photo} />
+              <span>
+                {item.name}
+                <small>Từ {money(Math.min(...item[query.mode]))}</small>
+              </span>
+              {service === query.service && <Check />}
+            </button>
+          ),
+      )}
       <h3>Thời lượng</h3>
       <Duration query={query} update={update} />
       <div className="footer-actions">
-        <strong>{money(price(query.service, query.mode, query.duration))}</strong>
+        <strong>{money(price(query.service, query.mode, query.duration, query.spaId))}</strong>
         <button className="primary" onClick={() => done()}>
           Áp dụng
         </button>

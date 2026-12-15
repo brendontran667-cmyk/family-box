@@ -1,7 +1,8 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useState, useEffect } from 'react'
 import { CalendarDays, CheckCircle2, CircleHelp, Clock3, MapPin, UserRound } from 'lucide-react'
 import {
   areas,
+  catalog,
   cancelCost,
   dayLabel,
   firstDay,
@@ -17,6 +18,17 @@ import {
   type Point,
 } from './booking'
 import { Duration, Switch, When, type Settings } from './Controls'
+import { api, type Session } from './api'
+type Option = {
+  spaId: number | null
+  techId: number | null
+  name?: string
+  years?: number
+  bio?: string
+  rating?: number
+  count?: number
+}
+type Slot = { hour: string; options: Option[] }
 const Location = lazy(() => import('./Location'))
 
 export function Results({
@@ -30,9 +42,56 @@ export function Results({
   now: number
   select: (value: Search) => void
 }) {
-  const times = slots(query, now)
-  const total = price(query.service, query.mode, query.duration)
-  const nextDay = firstDay({ ...query, hour: '' }, now)
+  const managed = catalog.managedStaff || (query.mode === 'spa' && catalog.managedSpas)
+  const area = catalog.areas.find((a) => a.name === query.area)!
+  const spas = catalog.spas.filter((s) => s.area === area.id && s.services.includes(query.service))
+  const needSpa = query.mode === 'spa' && catalog.managedSpas && query.spaId == null
+  useEffect(() => {
+    if (needSpa && spas.length === 1) update({ spaId: spas[0].id })
+  }, [needSpa, spas.length])
+  const [data, setData] = useState<{ key: string; slots: Slot[]; error?: string }>()
+  const key = JSON.stringify(query)
+  useEffect(() => {
+    if (!managed || !catalog.accepting || needSpa) return
+    let active = true
+    const load = () =>
+      api<{ version: number; slots: Slot[] }>('/availability', null, JSON.parse(key))
+        .then((result) => {
+          if (!active) return
+          if (result.version !== catalog.version)
+            throw new Error('Bảng dịch vụ đã thay đổi. Vui lòng tải lại trang.')
+          setData({ key, slots: result.slots })
+        })
+        .catch((e) => {
+          if (active) setData({ key, slots: [], error: e.message })
+        })
+    void load()
+    const timer = setInterval(load, 20000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [key, managed, needSpa])
+  const current = data?.key === key ? data : null
+  const times = managed ? (current?.slots.map((s) => s.hour) ?? []) : slots(query, now)
+  const choose = (hour: string, option?: Option) => {
+    const spaId =
+      option?.spaId ??
+      query.spaId ??
+      current?.slots.find((s) => s.hour === hour)?.options[0]?.spaId ??
+      undefined
+    select({ ...query, hour, spaId, techId: option?.techId ?? undefined, techName: option?.name })
+  }
+  const people = new Map<number, Option>()
+  current?.slots.forEach((s) =>
+    s.options.forEach((o) => {
+      if (o.techId != null) people.set(o.techId, o)
+    }),
+  )
+  const total = price(query.service, query.mode, query.duration, query.spaId)
+  const nextDay = managed
+    ? dates[(dates.indexOf(query.day) + 1) % dates.length]
+    : firstDay({ ...query, hour: '' }, now)
   const otherMode = query.mode === 'home' ? 'spa' : 'home'
   const alternative = !times.length && slots({ ...query, mode: otherMode }, now).length > 0
   return (
@@ -45,11 +104,14 @@ export function Results({
             value={query.service}
             onChange={(e) => update({ service: Number(e.target.value) })}
           >
-            {services.map((item, index) => (
-              <option value={index} key={index}>
-                {item.name}
-              </option>
-            ))}
+            {services.map(
+              (item, index) =>
+                item.active && (
+                  <option value={index} key={index}>
+                    {item.name}
+                  </option>
+                ),
+            )}
           </select>
         </label>
         <label>
@@ -61,40 +123,120 @@ export function Results({
           </select>
         </label>
       </div>
+      {query.mode === 'spa' && catalog.managedSpas && (
+        <div className="spa-picker">
+          <label>
+            Chọn spa
+            <select
+              value={query.spaId ?? ''}
+              onChange={(e) =>
+                update({ spaId: e.target.value === '' ? undefined : +e.target.value })
+              }
+            >
+              <option value="" disabled>
+                Chọn tiệm trong khu vực
+              </option>
+              {spas.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} · {money(price(query.service, query.mode, query.duration, s.id))} ·{' '}
+                  {s.address}
+                </option>
+              ))}
+            </select>
+          </label>
+          {spas
+            .filter((s) => s.id === query.spaId)
+            .map((s) => (
+              <small key={s.id}>
+                {s.address} · {s.open} – {s.close}
+              </small>
+            ))}
+        </div>
+      )}
       <Duration query={query} update={update} />
-      <When query={query} update={update} dates={dates} />
+      <When
+        query={query}
+        update={(patch) =>
+          update({ ...patch, day: patch.day === '' ? dates[0] : (patch.day ?? query.day) })
+        }
+        dates={dates}
+      />
       <div className="result-total">
         <MapPin />
         <span>
           {modes[query.mode]} · {query.area}
         </span>
-        <strong>{money(total)}</strong>
+        <strong>{needSpa ? 'Giá theo tiệm' : money(total)}</strong>
       </div>
 
       <p className="muted">
-        Giá dự kiến. Chọn giờ mong muốn để FamilyBox kiểm tra{' '}
-        {query.mode === 'spa' ? 'spa và kỹ thuật viên' : 'kỹ thuật viên'} trong khu vực.
+        Thanh toán trực tiếp sau buổi.{' '}
+        {managed
+          ? 'Giờ trống cập nhật mỗi 20 giây, cần điều phối duyệt.'
+          : 'Chọn giờ mong muốn để điều phối kiểm tra.'}
       </p>
-      {times.length > 0 ? (
+      {!catalog.accepting ? (
+        <p className="notice">Đang tạm ngừng nhận lịch.</p>
+      ) : needSpa ? (
+        <p className="notice">
+          {spas.length
+            ? 'Chọn tiệm để xem giá và giờ trống.'
+            : 'Chưa có tiệm phù hợp trong khu vực. Hãy đổi khu vực hoặc chọn tại nhà.'}
+        </p>
+      ) : managed && !current ? (
+        <p role="status">Đang kiểm tra ca làm…</p>
+      ) : current?.error ? (
+        <p role="alert" className="warning">
+          {current.error}
+        </p>
+      ) : times.length > 0 ? (
         <>
-          <h3>Giờ mong muốn</h3>
+          <h3>{managed ? 'Tự động chọn kỹ thuật viên' : 'Giờ mong muốn'}</h3>
+          {managed && query.mode === 'home' && (
+            <small>Thêm ghim ở bước tiếp theo để ưu tiên người gần bạn.</small>
+          )}
           <div className="pills">
             {times.map((hour) => (
-              <button
-                key={hour}
-                aria-label={'Chọn lúc ' + hour}
-                onClick={() => select({ ...query, hour })}
-              >
+              <button key={hour} aria-label={'Chọn lúc ' + hour} onClick={() => choose(hour)}>
                 {hour}
               </button>
             ))}
           </div>
+          {Array.from(people.values()).map((o) => (
+            <article key={o.techId} className="appointment">
+              <strong>{o.name}</strong>
+              <small>
+                {o.years} năm kinh nghiệm{' '}
+                {o.rating ? ' · ★ ' + o.rating + ' (' + o.count + ')' : ''}
+              </small>
+              {o.bio && <p>{o.bio}</p>}
+              <div className="pills">
+                {current?.slots.map((slot) => {
+                  const choice = slot.options.find((x) => x.techId === o.techId)
+                  return (
+                    choice && (
+                      <button
+                        key={slot.hour}
+                        aria-label={o.name + ' lúc ' + slot.hour}
+                        onClick={() => choose(slot.hour, choice)}
+                      >
+                        {slot.hour}
+                      </button>
+                    )
+                  )
+                })}
+              </div>
+            </article>
+          ))}
         </>
       ) : (
         <div className="empty" role="status">
           <CalendarDays />
           <h3>Chưa có lịch phù hợp</h3>
-          <p>Vui lòng đặt trước ít nhất {query.mode === 'home' ? 60 : 15} phút.</p>
+          <p>
+            Vui lòng đặt trước ít nhất {query.mode === 'home' ? catalog.homeLead : catalog.spaLead}{' '}
+            phút.
+          </p>
           {alternative && (
             <button className="primary" onClick={() => update({ mode: otherMode })}>
               Chuyển sang {modes[otherMode].toLowerCase()}
@@ -115,12 +257,13 @@ export function Results({
 }
 export function Summary({ booking: b, today }: { booking: Search | Booking; today: string }) {
   const saved = 'id' in b ? b : null
+  const spa = catalog.spas.find((s) => s.id === b.spaId)
   return (
     <div className="summary">
       <div className="service-title">
-        <span className={'picture p' + b.service} />
+        <span className={'picture p' + (saved?.photo ?? services[b.service]?.photo ?? 0)} />
         <div>
-          <b>{services[b.service].name}</b>
+          <b>{saved?.label || services[b.service]?.name}</b>
           <small>
             {b.duration} phút · {modes[b.mode]}
           </small>
@@ -132,8 +275,18 @@ export function Summary({ booking: b, today }: { booking: Search | Booking; toda
       </p>
       <p>
         <MapPin />
-        {saved?.venue || saved?.address || modes[b.mode]}, {b.area}, TP.HCM
+        {saved?.venue ||
+          saved?.address ||
+          saved?.requestedVenue ||
+          (spa ? spa.name + ' · ' + spa.address : modes[b.mode])}
+        , {b.area}, {saved?.city || catalog.city}
       </p>
+      {!saved?.technician && (b.techName || saved?.suggested) && (
+        <p>
+          <UserRound />
+          Đề xuất · {b.techName || saved?.suggested}
+        </p>
+      )}
       {saved?.technician && (
         <p>
           <UserRound />
@@ -141,7 +294,8 @@ export function Summary({ booking: b, today }: { booking: Search | Booking; toda
         </p>
       )}
       <div className="result-total">
-        Dự kiến<strong>{money(saved?.price ?? price(b.service, b.mode, b.duration))}</strong>
+        Dự kiến
+        <strong>{money(saved?.price ?? price(b.service, b.mode, b.duration, b.spaId))}</strong>
       </div>
     </div>
   )
@@ -170,11 +324,12 @@ export function Checkout({
         send({
           ...booking,
           requestKey,
+          version: catalog.version,
           name: data.get('name'),
           phone: data.get('phone'),
           address: data.get('address'),
           ...point,
-          price: price(booking.service, booking.mode, booking.duration),
+          price: price(booking.service, booking.mode, booking.duration, booking.spaId),
         })
       }}
     >
@@ -220,18 +375,17 @@ export function Checkout({
         </>
       ) : (
         <p className="notice">
-          FamilyBox sẽ liên hệ để thống nhất spa tại {booking.area}. Địa chỉ tiệm sẽ hiện trong lịch
-          sau khi được duyệt.
+          {catalog.brand} sẽ liên hệ để xác nhận tiệm và giờ hẹn tại {booking.area}.
         </p>
       )}
       <p className="muted">
-        FamilyBox lưu thông tin bạn gửi để liên hệ và điều phối dịch vụ. Đơn chờ duyệt được hủy miễn
-        phí. Chưa thu tiền trực tuyến.
+        {catalog.brand} lưu thông tin bạn gửi để liên hệ và điều phối dịch vụ. Đơn chờ duyệt được
+        hủy miễn phí. Thanh toán trực tiếp sau buổi.
       </p>
       <p className="notice">
         <Clock3 />
-        Khi đã xác nhận, hủy trước hơn 2 giờ miễn phí, từ 30 phút đến 2 giờ dự kiến 20%, dưới 30
-        phút 50%.
+        Khi đã xác nhận, hủy trước hơn {catalog.early} phút miễn phí, từ {catalog.late} đến{' '}
+        {catalog.early} phút dự kiến {catalog.fee}%, dưới {catalog.late} phút {catalog.lateFee}%.
       </p>
       {error && (
         <p role="alert" className="warning">
@@ -310,6 +464,8 @@ const states = {
   cancelled: 'Đã hủy',
 }
 export function History({
+  session,
+  refresh,
   bookings,
   now,
   today,
@@ -317,6 +473,8 @@ export function History({
   rebook,
   search,
 }: {
+  session: Session
+  refresh: () => void
   bookings: Booking[]
   now: number
   today: string
@@ -344,15 +502,19 @@ export function History({
           <article key={b.id} className="appointment">
             <div className="order-state">
               <b>
-                {past && active
-                  ? b.status === 'pending'
-                    ? 'Hết hạn'
-                    : 'Đã qua'
-                  : states[b.status]}
+                {b.paidAt
+                  ? 'Hoàn thành · Đã thu trực tiếp'
+                  : past && active
+                    ? b.status === 'pending'
+                      ? 'Hết hạn'
+                      : 'Đã qua'
+                    : states[b.status]}
               </b>{' '}
               · #{b.id.slice(0, 8).toUpperCase()}
             </div>
             <Summary booking={b} today={today} />
+            {b.paidAt && <Rating b={b} session={session} refresh={refresh} />}
+
             <div className="footer-actions">
               {!past && active && (
                 <button className="link" onClick={() => cancel(b)}>
@@ -361,6 +523,7 @@ export function History({
               )}
               <button
                 className="outline"
+                disabled={!services[b.service]?.active}
                 onClick={() =>
                   rebook({
                     mode: b.mode,
@@ -386,8 +549,8 @@ export function Guide() {
     <>
       <h3>Chọn dịch vụ và giờ mong muốn</h3>
       <p>
-        So sánh giá dự kiến tại nhà và tại spa. Chọn khu vực và giờ trong 7 ngày tới theo giờ Việt
-        Nam.
+        So sánh giá dự kiến tại nhà và tại spa. Chọn khu vực và giờ trong {catalog.days} ngày tới
+        theo giờ Việt Nam.
       </p>
       <h3>Đăng nhập bằng Authenticator</h3>
       <p>
@@ -404,5 +567,51 @@ export function Guide() {
         có địa chỉ.
       </div>
     </>
+  )
+}
+function Rating({ b, session, refresh }: { b: Booking; session: Session; refresh: () => void }) {
+  const [stars, rate] = useState(0),
+    [error, fail] = useState(''),
+    [busy, setBusy] = useState(false)
+  if (b.stars) return <p>Đánh giá của bạn · {b.stars}/5 ★</p>
+  return (
+    <form
+      className="entry rating"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setBusy(true)
+        const comment = new FormData(e.currentTarget).get('comment')
+        try {
+          await api('/bookings/' + b.id + '/review', session, { stars, comment })
+          refresh()
+        } catch (e) {
+          fail((e as Error).message)
+          setBusy(false)
+        }
+      }}
+    >
+      <h3>Đánh giá buổi massage</h3>
+      <div>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            type="button"
+            aria-label={n + ' sao'}
+            key={n}
+            aria-pressed={n <= stars}
+            onClick={() => rate(n)}
+          >
+            ★
+          </button>
+        ))}
+      </div>
+      <label>
+        Nhận xét riêng cho điều phối
+        <input name="comment" maxLength={500} />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <button className="outline" disabled={!stars || busy}>
+        Gửi đánh giá
+      </button>
+    </form>
   )
 }

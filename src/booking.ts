@@ -1,8 +1,48 @@
 export type Mode = 'home' | 'spa'
 export const modes = { home: 'Tại nhà', spa: 'Tại spa' }
-export const areas = ['Quận 1', 'Quận 3', 'Bình Thạnh'] as const
+export let areas: string[] = ['Quận 1', 'Quận 3', 'Bình Thạnh']
 export type Area = (typeof areas)[number]
-export const services = [
+type Service = {
+  name: string
+  description: string
+  minutes: number[]
+  home: number[]
+  spa: number[]
+  active?: boolean
+  photo?: number
+}
+type Zone = { id: number; name: string; lat: number; lng: number; radius: number }
+type Policy = { early: number; late: number; fee: number; lateFee: number }
+type Spa = {
+  prices?: { service: number; duration: number; price: number }[]
+  id: number
+  name: string
+  address: string
+  area: number
+  services: number[]
+  open: string
+  close: string
+}
+export type Catalog = Policy & {
+  version: number
+  areas: Zone[]
+  services: Service[]
+  spas: Spa[]
+  city: string
+  brand: string
+  phone: string
+  days: number
+  homeLead: number
+  spaLead: number
+  open: string
+  close: string
+  step: number
+  managedStaff: boolean
+  managedSpas: boolean
+  accepting: boolean
+}
+export let catalog: Catalog
+export let services: Service[] = [
   {
     name: 'Massage toàn thân',
     description: 'Thư giãn toàn thân với dầu massage và lực tay tùy chọn.',
@@ -32,16 +72,22 @@ export const services = [
     spa: [500, 640, 800],
   },
 ]
-export function price(id: number, mode: Mode, duration: number) {
+export function price(id: number, mode: Mode, duration: number, spaId?: number) {
+  if (mode === 'spa' && spaId != null) {
+    const offer = catalog?.spas
+      .find((s) => s.id === spaId)
+      ?.prices?.find((p) => p.service === id && p.duration === duration)
+    if (offer) return offer.price
+  }
   const service = services[id]
-  return service[mode][service.minutes.indexOf(duration)] * 1000
+  return service[mode][service.minutes.indexOf(duration)] * (catalog ? 1 : 1000)
 }
 export const money = (value: number) => value.toLocaleString('vi-VN') + 'đ'
 
 const dayMs = 86400000
 const minuteMs = 60000
-export function dateOptions(now: number) {
-  return Array.from({ length: 7 }, (_, index) =>
+export function dateOptions(now: number, days = catalog?.days ?? 7) {
+  return Array.from({ length: days }, (_, index) =>
     new Date(now + 7 * 60 * minuteMs + index * dayMs).toISOString().slice(0, 10),
   )
 }
@@ -56,11 +102,23 @@ export function dayLabel(day: string, today: string) {
     shortDate
   )
 }
-export const hours = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00']
+export let hours = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00']
+export function install(data: Catalog) {
+  catalog = data
+  services = data.services
+  areas = data.areas.map((a) => a.name)
+  const mins = (s: string) => +s.slice(0, 2) * 60 + Number(s.slice(3))
+  hours = []
+  for (let m = mins(data.open); m < mins(data.close); m += data.step)
+    hours.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'))
+}
 export const timestamp = (day: string, hour: string) => Date.parse(day + 'T' + hour + ':00+07:00')
 
 export type Search = {
   mode: Mode
+  spaId?: number
+  techId?: number
+  techName?: string
   area: Area
   service: number
   duration: number
@@ -72,23 +130,37 @@ export type Booking = Search & {
   id: string
   price: number
   status: 'pending' | 'confirmed' | 'declined' | 'cancelled'
+  label?: string
+  photo?: number
+  policy?: Policy
+  city?: string
+  paidAt?: number
+  stars?: number
+  suggested?: string
+  requestedVenue?: string
   technician: string | null
   venue: string | null
   address: string | null
 }
-export function validPoint(lat: unknown, lng: unknown) {
+export function validPoint(lat: number, lng: number, area: string) {
+  const a = catalog.areas.find((x) => x.name === area)!
+  const rad = (x: number) => (Math.PI * x) / 180
   return (
-    typeof lat === 'number' &&
-    typeof lng === 'number' &&
-    lat >= 10.74 &&
-    lat <= 10.86 &&
-    lng >= 106.65 &&
-    lng <= 106.755
+    12742 *
+      Math.asin(
+        Math.sqrt(
+          Math.sin(rad(lat - a.lat) / 2) ** 2 +
+            Math.cos(rad(lat)) * Math.cos(rad(a.lat)) * Math.sin(rad(lng - a.lng) / 2) ** 2,
+        ),
+      ) <=
+    a.radius
   )
 }
 export function available(search: Search, now: number) {
   const { mode, area, service, duration, day, hour } = search
   if (
+    catalog?.accepting === false ||
+    services[service]?.active === false ||
     !['home', 'spa'].includes(mode) ||
     !areas.includes(area) ||
     !Number.isInteger(service) ||
@@ -99,8 +171,9 @@ export function available(search: Search, now: number) {
     return false
   const start = timestamp(day, hour)
   return (
-    start >= now + (mode === 'home' ? 60 : 15) * minuteMs &&
-    start + duration * minuteMs <= timestamp(day, '22:00')
+    start >=
+      now + (mode === 'home' ? (catalog?.homeLead ?? 60) : (catalog?.spaLead ?? 15)) * minuteMs &&
+    start + duration * minuteMs <= timestamp(day, catalog?.close ?? '22:00')
   )
 }
 export function slots(search: Search, now: number) {
@@ -113,7 +186,8 @@ export function firstDay(search: Search, now: number) {
 }
 export function cancelCost(booking: Booking, now: number) {
   const left = (timestamp(booking.day, booking.hour) - now) / minuteMs
+  const p = booking.policy ?? { early: 120, late: 30, fee: 20, lateFee: 50 }
   return booking.status === 'confirmed'
-    ? booking.price * (left > 120 ? 0 : left >= 30 ? 0.2 : 0.5)
+    ? Math.round((booking.price * (left > p.early ? 0 : left >= p.late ? p.fee : p.lateFee)) / 100)
     : 0
 }

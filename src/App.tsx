@@ -11,6 +11,8 @@ import {
   ReceiptText,
 } from 'lucide-react'
 import {
+  areas,
+  catalog,
   dateOptions,
   dayLabel,
   firstDay,
@@ -38,17 +40,27 @@ const headings = {
   all: 'Tất cả dịch vụ',
 }
 type View = keyof typeof headings
-const initial: Search = {
-  mode: 'home',
-  area: 'Quận 1',
-  service: 0,
-  duration: 60,
-  day: '',
-  hour: '',
+function initial(): Search {
+  const service = services.findIndex((s) => s.active)
+  return {
+    mode: 'home',
+    area: areas[0],
+    service,
+    duration: services[service].minutes[0],
+    day: '',
+    hour: '',
+  }
 }
 function changed(query: Search, patch: Partial<Search>) {
   const next = { ...query, ...patch }
-  if (!services[next.service].minutes.includes(next.duration)) next.duration = 60
+  if (!services[next.service]?.active) next.service = initial().service
+  if (!areas.includes(next.area)) next.area = areas[0]
+  if (next.mode !== query.mode || next.area !== query.area || next.service !== query.service)
+    delete next.spaId
+  delete next.techId
+  delete next.techName
+  if (!services[next.service].minutes.includes(next.duration))
+    next.duration = services[next.service].minutes[0]
   return next
 }
 function readList<T>(key: string): T[] {
@@ -64,7 +76,7 @@ function Brand() {
   return (
     <a className="brand" href="#top">
       <img src={import.meta.env.BASE_URL + 'lotus.svg'} alt="" />
-      FamilyBox
+      {catalog.brand}
     </a>
   )
 }
@@ -83,6 +95,26 @@ export default function App() {
   const [refresh, setRefresh] = useState(0)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  useEffect(() => {
+    if (view) return
+    let active = true
+    const update = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const data = await api<{ version: number }>('/catalog', null)
+        if (active && data.version !== catalog.version) window.location.reload()
+      } catch {
+        /* Keep the existing catalog while offline. Server validates each request. */
+      }
+    }
+    const timer = setInterval(update, 30000)
+    window.addEventListener('focus', update)
+    return () => {
+      active = false
+      clearInterval(timer)
+      window.removeEventListener('focus', update)
+    }
+  }, [view])
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000)
     const sync = () => {
@@ -180,7 +212,8 @@ export default function App() {
   function showResults(value = query) {
     const time = Date.now()
     setNow(time)
-    setQuery({ ...value, day: value.day || firstDay(value, time) })
+    const search = changed(value, {})
+    setQuery({ ...search, day: search.day || firstDay(search, time) })
     setView('results')
   }
   async function save(payload?: object) {
@@ -266,9 +299,9 @@ export default function App() {
                 <em>theo cách của bạn</em>
               </h1>
               <p>
-                Đặt tại nhà hoặc đến spa tại TP.HCM.
+                Đặt tại nhà hoặc đến spa tại {catalog.city}.
                 <br />
-                Xem giá dự kiến, tip tùy chọn.
+                Thu tiền trực tiếp, tip tùy chọn.
               </p>
               <Switch {...settings} />
             </div>
@@ -283,35 +316,41 @@ export default function App() {
             </button>
           </div>
           <div className="cards">
-            {services.map((item, id) => (
-              <article key={item.name} className="card">
-                <button
-                  className="card-main"
-                  onClick={() => showResults(changed(query, { service: id }))}
-                >
-                  <span className={'picture p' + id} />
-                  <span className="card-body">
-                    <b>{item.name}</b>
-                    <span>
-                      <Clock3 />
-                      {item.minutes[0]}–{item.minutes.at(-1)} phút
-                    </span>
-                    <span>
-                      Từ <strong>{money(price(id, query.mode, 60))}</strong>
-                      <ArrowRight />
-                    </span>
-                  </span>
-                </button>
-                <button
-                  className="heart"
-                  aria-label={'Yêu thích ' + item.name}
-                  aria-pressed={favorite.includes(id)}
-                  onClick={() => toggle(id)}
-                >
-                  <Heart fill={favorite.includes(id) ? 'currentColor' : 'none'} />
-                </button>
-              </article>
-            ))}
+            {services.map(
+              (item, id) =>
+                item.active && (
+                  <article key={item.name} className="card">
+                    <button
+                      className="card-main"
+                      onClick={() => showResults(changed(query, { service: id }))}
+                    >
+                      <span className={'picture p' + item.photo} />
+                      <span className="card-body">
+                        <b>{item.name}</b>
+                        <span>
+                          <Clock3 />
+                          {item.minutes.length === 1
+                            ? item.minutes[0]
+                            : item.minutes[0] + '–' + item.minutes.at(-1)}{' '}
+                          phút
+                        </span>
+                        <span>
+                          Từ <strong>{money(Math.min(...item[query.mode]))}</strong>
+                          <ArrowRight />
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      className="heart"
+                      aria-label={'Yêu thích ' + item.name}
+                      aria-pressed={favorite.includes(id)}
+                      onClick={() => toggle(id)}
+                    >
+                      <Heart fill={favorite.includes(id) ? 'currentColor' : 'none'} />
+                    </button>
+                  </article>
+                ),
+            )}
           </div>
         </section>
         <section className="wrap benefits" aria-label="Tiện ích">
@@ -333,7 +372,7 @@ export default function App() {
             <CalendarCheck />
             <div>
               <b>Hủy miễn phí</b>
-              <small>Trước giờ hẹn hơn 2 tiếng</small>
+              <small>Trước giờ hẹn hơn {catalog.early} phút</small>
             </div>
           </div>
         </section>
@@ -341,7 +380,11 @@ export default function App() {
       <footer>
         <div className="wrap">
           <Brand />
-          <span>TP.HCM · Lịch hẹn cần được FamilyBox xác nhận</span>
+          <span>
+            {catalog.city} ·{' '}
+            {catalog.phone && <a href={'tel:' + catalog.phone}>{catalog.phone} · </a>}Lịch cần được
+            xác nhận
+          </span>
           <button className="link" onClick={() => setView('guide')}>
             Cách đặt lịch <ChevronRight />
           </button>
@@ -405,7 +448,7 @@ export default function App() {
                   </b>
                   <span>
                     {dayLabel(query.day, dates[0])} · {query.hour} ·{' '}
-                    {money(price(query.service, query.mode, query.duration))}
+                    {money(price(query.service, query.mode, query.duration, query.spaId))}
                   </span>
                 </div>
               )}
@@ -459,6 +502,8 @@ export default function App() {
                     setView('cancel')
                     setError('')
                   }}
+                  session={session}
+                  refresh={() => setRefresh((n) => n + 1)}
                   rebook={showResults}
                   search={() => showResults()}
                 />
@@ -467,7 +512,7 @@ export default function App() {
           )}
           {(view === 'all' || view === 'favorites') && (
             <>
-              {view === 'favorites' && !favorite.length ? (
+              {view === 'favorites' && !favorite.some((id) => services[id]?.active) ? (
                 <div className="empty">
                   <Heart />
                   <h3>Chưa có dịch vụ yêu thích</h3>
@@ -481,10 +526,11 @@ export default function App() {
                   <Switch {...settings} />
                   {services.map(
                     (s, id) =>
+                      s.active &&
                       (view === 'all' || favorite.includes(id)) && (
                         <div key={id} className="catalog">
                           <div className="service-title">
-                            <span className={'picture p' + id} />
+                            <span className={'picture p' + s.photo} />
                             <b>{s.name}</b>
                             <button
                               className="icon"

@@ -5,6 +5,8 @@ export function database(path = ':memory:') {
   const db = new DatabaseSync(path)
   if (!db.prepare("SELECT name FROM sqlite_master WHERE name='customers'").get())
     db.exec(readFileSync(new URL('../backend/drizzle/0001_booking.sql', import.meta.url), 'utf8'))
+  if (!db.prepare("SELECT name FROM sqlite_master WHERE name='business'").get())
+    db.exec(readFileSync(new URL('../backend/drizzle/0002_business.sql', import.meta.url), 'utf8'))
   const DB = {
     prepare(sql) {
       const stmt = db.prepare(sql)

@@ -1,0 +1,275 @@
+import { services, areas } from '../src/booking.ts'
+import { check } from './auth.js'
+
+const defaults = {
+  version: 0,
+  brand: 'FamilyBox',
+  city: 'TP.HCM',
+  phone: '',
+  open: '08:00',
+  close: '22:00',
+  step: 120,
+  days: 7,
+  homeLead: 60,
+  spaLead: 15,
+  travel: 45,
+  setup: 15,
+  share: 70,
+  early: 120,
+  late: 30,
+  fee: 20,
+  lateFee: 50,
+  accepting: true,
+  areas: areas.map((name, id) => ({
+    name,
+    id,
+    active: true,
+    lat: [10.7758, 10.7834, 10.8067][id],
+    lng: [106.7009, 106.6857, 106.7133][id],
+    radius: 12,
+  })),
+  services: services.map((s, id) => ({
+    ...s,
+    id,
+    active: true,
+    photo: id,
+    home: s.home.map((v) => v * 1000),
+    spa: s.spa.map((v) => v * 1000),
+  })),
+  spas: [],
+  staff: [],
+}
+export async function settings(env) {
+  const row = await env.DB.prepare('SELECT version,config FROM business WHERE id=1').first()
+  return row ? { ...JSON.parse(row.config), version: row.version } : structuredClone(defaults)
+}
+export function publicConfig(c) {
+  const {
+    version,
+    brand,
+    city,
+    phone,
+    open,
+    close,
+    step,
+    days,
+    homeLead,
+    spaLead,
+    early,
+    late,
+    fee,
+    lateFee,
+    accepting,
+  } = c
+  return {
+    version,
+    brand,
+    city,
+    phone,
+    open,
+    close,
+    step,
+    days,
+    homeLead,
+    spaLead,
+    early,
+    late,
+    fee,
+    lateFee,
+    accepting,
+    areas: c.areas.filter((a) => a.active),
+    services: c.services.map((s) => (s.active ? s : { id: s.id, active: false })),
+    managedSpas: c.spas.length > 0,
+    managedStaff: c.staff.length > 0,
+    spas: c.spas
+      .filter((s) => s.active)
+      .map(({ id, name, address, area, services, open, close, prices }) => ({
+        id,
+        name,
+        address,
+        area,
+        services,
+        open,
+        close,
+        prices,
+      })),
+  }
+}
+export function field(input, min, max, label) {
+  const value = typeof input === 'string' ? input.normalize('NFC').trim().replace(/\s+/g, ' ') : ''
+  check(
+    value.length >= min && value.length <= max && !/[\u0000-\u001f]/.test(value),
+    400,
+    'Kiểm tra ' + label + '.',
+  )
+  return value
+}
+const valid = (ok, message = 'Dữ liệu cấu hình chưa hợp lệ.') => check(ok, 400, message)
+export const toMinutes = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3))
+const clock = (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
+const num = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
+function windowOK(s) {
+  valid(
+    clock(s.open) && clock(s.close) && s.close > s.open,
+    'Giờ kết thúc phải sau giờ bắt đầu trong ngày.',
+  )
+}
+function calendar(s) {
+  windowOK(s)
+  valid(
+    Array.isArray(s.week) && s.week.length && s.week.every((n) => num(n, 0, 6)),
+    'Chọn ngày làm việc.',
+  )
+  valid(
+    Array.isArray(s.off) &&
+      s.off.length <= 366 &&
+      s.off.every((d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)),
+    'Kiểm tra ngày nghỉ.',
+  )
+}
+function coords(x) {
+  valid(
+    Number.isFinite(x.lat) &&
+      Number.isFinite(x.lng) &&
+      Math.abs(x.lat) <= 85 &&
+      Math.abs(x.lng) <= 180,
+    'Cần tọa độ hợp lệ.',
+  )
+}
+function refs(x, source) {
+  valid(
+    Array.isArray(x) && x.length && x.every((k) => num(k, 0, source.length - 1)),
+    'Kiểm tra dịch vụ hoặc khu vực phụ trách.',
+  )
+}
+function validate(c, old) {
+  valid(c && typeof c === 'object')
+  for (const key of ['brand', 'city']) c[key] = field(c[key], 1, 60, key)
+  c.phone = field(c.phone, 0, 24, 'điện thoại')
+  windowOK(c)
+  valid(
+    num(c.step, 10, 240) && num(c.days, 1, 31) && typeof c.accepting === 'boolean',
+    'Kiểm tra bước giờ và số ngày mở lịch.',
+  )
+  for (const k of ['homeLead', 'spaLead', 'travel', 'setup', 'early', 'late'])
+    valid(num(c[k], 0, 1440), 'Số phút phải từ 0 đến 1.440.')
+  valid(
+    c.early > c.late && [c.share, c.fee, c.lateFee].every((v) => num(v, 0, 100)),
+    'Kiểm tra mốc hủy và các tỷ lệ phần trăm.',
+  )
+  for (const key of ['areas', 'services', 'spas', 'staff']) {
+    const list = c[key]
+    valid(
+      Array.isArray(list) && list.length >= old[key].length && list.length <= 500,
+      'Hãy tạm ngừng mục cũ thay vì xóa.',
+    )
+    const names = new Set()
+    for (const [id, v] of list.entries()) {
+      valid(v && v.id === id && typeof v.active === 'boolean')
+      v.name = field(v.name, 1, 80, 'tên')
+      const lower = v.name.toLowerCase()
+      valid(!names.has(lower), 'Tên bị trùng. Dùng tên phân biệt cho từng mục.')
+      names.add(lower)
+    }
+  }
+  valid(
+    c.areas.some((x) => x.active) && c.services.some((x) => x.active),
+    'Cần ít nhất một dịch vụ và một khu vực đang mở.',
+  )
+  for (const a of c.areas) {
+    coords(a)
+    valid(num(a.radius, 1, 500), 'Bán kính từ 1 đến 500 km.')
+  }
+  for (const s of c.services) {
+    s.description = field(s.description, 0, 450, 'mô tả')
+    valid(
+      num(s.photo, 0, 3) &&
+        Array.isArray(s.minutes) &&
+        s.minutes.length > 0 &&
+        s.minutes.length <= 20,
+    )
+    valid(
+      s.minutes.every((n, i) => num(n, 10, 480) && (!i || n > s.minutes[i - 1])),
+      'Thời lượng từ 10 đến 480 phút, theo thứ tự tăng dần.',
+    )
+    for (const mode of ['home', 'spa'])
+      valid(
+        Array.isArray(s[mode]) &&
+          s[mode].length === s.minutes.length &&
+          s[mode].every((n) => num(n, 1000, 100000000)),
+        'Giá mỗi gói phải từ 1.000đ đến 100.000.000đ.',
+      )
+  }
+  for (const s of [...c.spas, ...c.staff]) {
+    calendar(s)
+    refs(s.services, c.services)
+    s.phone = field(s.phone, 0, 24, 'số điện thoại')
+  }
+  for (const s of c.spas) {
+    s.prices ??= []
+    valid(Array.isArray(s.prices) && s.prices.length <= 300, 'Kiểm tra bảng giá spa.')
+    const seen = new Set()
+    s.prices = s.prices.filter(
+      (p) => s.services.includes(p.service) && c.services[p.service]?.minutes.includes(p.duration),
+    )
+    for (const p of s.prices) {
+      const key = p.service + '-' + p.duration
+      valid(
+        !seen.has(key) && num(p.price, 1000, 100000000),
+        'Gói giá riêng bị trùng hoặc số tiền không hợp lệ.',
+      )
+      seen.add(key)
+    }
+    s.address = field(s.address, 6, 160, 'địa chỉ tiệm')
+    valid(
+      num(s.area, 0, c.areas.length - 1) && num(s.rooms, 1, 100) && num(s.share, 0, 100),
+      'Kiểm tra khu vực, số phòng và tỷ lệ của spa.',
+    )
+  }
+  for (const t of c.staff) {
+    coords(t)
+    refs(t.areas, c.areas)
+    valid(
+      num(t.years, 0, 65) &&
+        (t.share === null || num(t.share, 0, 100)) &&
+        typeof t.home === 'boolean',
+    )
+    valid(
+      Array.isArray(t.spas) &&
+        t.spas.every((n) => num(n, 0, c.spas.length - 1)) &&
+        (t.home || t.spas.length),
+      'Chọn nhận tại nhà hoặc ít nhất một tiệm.',
+    )
+    t.bio = field(t.bio, 0, 300, 'giới thiệu')
+    valid(Array.isArray(t.shifts) && t.shifts.length <= 100, 'Kiểm tra ca bổ sung.')
+    for (const shift of t.shifts) {
+      windowOK(shift)
+      valid(
+        typeof shift.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(shift.day),
+        'Kiểm tra ngày đổi ca.',
+      )
+    }
+    for (const spa of t.spas)
+      valid(
+        (t.share ?? c.share) + c.spas[spa].share <= 100,
+        'Tổng tỷ lệ của ' + t.name + ' và ' + c.spas[spa].name + ' vượt 100%.',
+      )
+  }
+  valid(
+    c.spas.every((s) => s.share + c.share <= 100),
+    'Tỷ lệ mặc định và tỷ lệ spa vượt 100%.',
+  )
+}
+export async function saveSettings(env, c) {
+  const old = await settings(env)
+  check(c.version === old.version, 409, 'Cấu hình đã thay đổi. Hãy tải lại trang.')
+  validate(c, old)
+  const row = await env.DB.prepare(
+    `INSERT INTO business(id,version,config) VALUES(1,1,?)
+ ON CONFLICT(id) DO UPDATE SET version=business.version+1,config=excluded.config WHERE business.version=? RETURNING version`,
+  )
+    .bind(JSON.stringify(c), old.version)
+    .first()
+  check(row, 409, 'Có thay đổi từ cửa sổ khác. Hãy tải lại trang.')
+  return { ...c, version: row.version }
+}

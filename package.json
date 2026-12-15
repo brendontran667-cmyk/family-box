@@ -7,10 +7,10 @@
     "dev": "vite --host 127.0.0.1 --port 5188 --strictPort",
     "dev:api": "node --experimental-sqlite --experimental-strip-types tests/local-api.mjs",
     "build": "tsc --noEmit && vite build",
-    "build:api": "esbuild backend/worker.js --bundle --format=esm --platform=browser --target=es2022 --outfile=.tmp/familybox-api/worker/index.js",
+    "build:api": "node backend/build.mjs",
     "preview": "vite preview",
     "test": "node --experimental-sqlite --experimental-strip-types --test tests/*.test.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "node --experimental-sqlite node_modules/@playwright/test/cli.js test"
   },
   "dependencies": {
     "@fontsource-variable/lora": "^5.2.0",
