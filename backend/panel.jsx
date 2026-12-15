@@ -1,3 +1,5 @@
+import { TripMap } from '../src/TripMap'
+import { Support } from '../src/Support.tsx'
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -221,6 +223,9 @@ function Card({ b, c, action, busy }) {
       <h2>
         {b.hour} · {b.label} · {b.duration} phút
       </h2>
+      {b.status === 'confirmed' && b.progress && !['offered', 'finished'].includes(b.progress) && (
+        <TripMap request={() => api('trip/' + b.id)} />
+      )}
       {b.progress && (
         <p className="note">
           {
@@ -970,6 +975,7 @@ function Panel() {
         )}
       </aside>
       <main>
+        {auth && <Support owner request={api} />}
         <header>
           <div>
             <div className="meta">{c?.brand} · QUẢN TRỊ</div>
@@ -1019,6 +1025,7 @@ function Panel() {
             />
           ) : editing ? (
             <Editor
+              locate={(address) => api('locate', { address })}
               key={type}
               {...{
                 c,

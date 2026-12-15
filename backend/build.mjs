@@ -4,6 +4,7 @@ import { build } from 'esbuild'
 import { pathToFileURL } from 'node:url'
 export async function bundleAdmin(team = false) {
   const result = await build({
+    loader: { '.css': 'empty' },
     entryPoints: [team ? 'backend/team.jsx' : 'backend/panel.jsx'],
     bundle: true,
     format: 'iife',
@@ -36,6 +37,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
             data.toString('base64'),
           ]),
         ]),
+      ),
+      __MAP_CSS__: JSON.stringify(
+        (await readFile('node_modules/leaflet/dist/leaflet.css', 'utf8')) +
+          '.trip-map{height:300px}',
       ),
       __TEAM__: JSON.stringify(await bundleAdmin(true)),
       __TEAM_CSS__: JSON.stringify(await readFile('backend/team.css', 'utf8')),

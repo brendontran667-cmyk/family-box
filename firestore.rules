@@ -128,6 +128,15 @@ service cloud.firestore {
         d.actor is string && d.actor.size()<=320 && d.event is string && d.event.size()<=180 &&
         d.ref is string && d.ref.size()<=64;
     }
+    match /supportThreads/{uid} {
+      allow read: if isOwner();
+      allow create,update: if isOwner() && request.resource.data.id==uid &&
+        request.resource.data.messages is list && request.resource.data.messages.size()<=100;
+    }
+    match /tripPoints/{id} {
+      allow get: if isOwner();
+      allow create,update: if isOwner() && request.resource.data.keys().hasOnly(['lat','lng','at','started','tech']);
+    }
     match /audit/{id} {
       allow read: if isOwner();
       allow create: if isOwner() && validAudit();

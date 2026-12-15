@@ -1,3 +1,4 @@
+import { Support } from './Support'
 import { useEffect, useState, useRef } from 'react'
 import {
   ArrowRight,
@@ -475,6 +476,11 @@ export default function App() {
           Cài ứng dụng & thông báo <ChevronRight size={17} />
         </button>
       </div>
+      {session?.email && (
+        <div className="wrap">
+          <Support key={session.id} request={(path, body) => api(path, session, body)} />
+        </div>
+      )}
       <footer>
         <div className="wrap">
           <Brand />
