@@ -85,16 +85,14 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
       },
     }
     Object.defineProperty(Notification, 'requestPermission', { value: async () => 'granted' })
-    Object.defineProperty(navigator.serviceWorker, 'ready', {
-      value: Promise.resolve({
+    Object.defineProperty(navigator.serviceWorker, 'register', {
+      value: async () => ({
+        active: {},
         pushManager: {
           getSubscription: async () => current,
           subscribe: async () => (current = sub),
         },
       }),
-    })
-    Object.defineProperty(navigator.serviceWorker, 'getRegistration', {
-      value: async () => ({ pushManager: { getSubscription: async () => current } }),
     })
   })
   await page.route('**/push', (r) => {
@@ -246,4 +244,68 @@ test('owner signs in through the email form and protected API before viewing ser
   await expect(page.getByText('Cài lên màn hình chính')).toBeVisible()
   await click(page, 'Nhật ký quản trị')
   await expect(page.getByText(/Thao tác thử/)).toBeVisible()
+})
+
+test('KTV mobile login, accept a shift and open directions, calendar, income, notification settings', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  const login = await stub(page)
+  login.verify()
+  const host = 'https://staff.example.test'
+  const html = adminPage(true, await bundleAdmin(true), 'TN Spa', null, web, true)
+  const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
+  const order = {
+    id: crypto.randomUUID(),
+    day,
+    hour: '10:00',
+    stage: 'offered',
+    mode: 'home',
+    service: 'Massage',
+    duration: 60,
+    price: 480000,
+    area: 'Trung tâm',
+    end: Date.now() + 3600000,
+    revision: 1,
+  }
+  await page.route(host + '/ktv/', async (r) =>
+    r.fulfill({ body: await html.text(), headers: Object.fromEntries(html.headers) }),
+  )
+  await page.route(host + '/team', async (r) => {
+    if (r.request().method() === 'POST') {
+      expect(r.request().postDataJSON()).toEqual({ action: 'accepted', id: order.id, revision: 1 })
+      Object.assign(order, {
+        stage: 'accepted',
+        phone: '0900000000',
+        place: 'Đường thử',
+        revision: 2,
+      })
+      return r.fulfill({ json: { ok: true } })
+    }
+    return r.fulfill({
+      json: {
+        name: 'An',
+        ready: true,
+        orders: [order],
+        calendar: { off: [], shifts: [], week: [1], open: '09:00', close: '16:00' },
+        income: [],
+      },
+    })
+  })
+  await page.route(host + '/team/push', (r) => r.fulfill({ json: {} }))
+  await page.goto(host + '/ktv/')
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('ExampleTestOnly')
+  await click(page, 'Đăng nhập')
+  await click(page, 'Nhận ca')
+  await expect(page.getByRole('link', { name: 'Chỉ đường' })).toHaveAttribute(
+    'href',
+    /google.com\/maps\/dir/,
+  )
+  await click(page, 'Lịch tuần')
+  await expect(page.getByText('Lưu lịch làm việc')).toBeVisible()
+  await click(page, 'Thu nhập')
+  await expect(page.getByText('Thu nhập của tôi')).toBeVisible()
+  await click(page, 'Thông báo')
+  await expect(page.getByText(/Cài lên màn hình chính/).first()).toBeVisible()
 })

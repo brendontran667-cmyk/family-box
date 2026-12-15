@@ -1,17 +1,25 @@
 import { style } from './panel-style.js'
-export function adminPage(allowed, script, brand, view, firebase) {
+export function adminPage(allowed, script, brand, view, firebase, team = false) {
   const nonce = crypto.randomUUID()
   const label = brand.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const back = encodeURIComponent(
     '/admin' + (['appearance', 'staff', 'services', 'spas'].includes(view) ? '?view=' + view : ''),
   )
+  const prefix = team ? '/ktv/' : '/admin-'
+  const styles = team
+    ? typeof __TEAM_CSS__ !== 'undefined'
+      ? __TEAM_CSS__ + __MAIL_CSS__
+      : ''
+    : style
   const js = script ?? (typeof __PANEL__ !== 'undefined' ? __PANEL__ : '')
   return new Response(
     `<!doctype html><html lang="vi"><head><meta charset="utf-8">
- <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="/admin-app.webmanifest"><link rel="apple-touch-icon" href="/admin-lotus-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="TN Quản trị"><meta name="theme-color" content="#144b40"><title>${label} · Quản trị</title>
- <style nonce="${nonce}">${style}</style></head><body><div id="root"${firebase ? ' data-config="' + encodeURIComponent(JSON.stringify(firebase)) + '" data-brand="' + encodeURIComponent(brand) + '"' : ''}>${
+ <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="manifest" href="${prefix}app.webmanifest"><link rel="apple-touch-icon" href="${prefix}lotus-180.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="${team ? 'TN KTV' : 'TN Quản trị'}"><meta name="theme-color" content="${team ? '#2c405d' : '#144b40'}"><title>${label} · ${team ? 'Kỹ thuật viên' : 'Quản trị'}</title>
+ <style nonce="${nonce}">${styles}</style></head><body><div id="root"${firebase ? ' data-config="' + encodeURIComponent(JSON.stringify(firebase)) + '" data-brand="' + encodeURIComponent(brand) + '"' : ''}>${
    allowed
-     ? '<p>Đang mở trang quản trị…</p>'
+     ? team
+       ? '<p>Đang mở ca làm…</p>'
+       : '<p>Đang mở trang quản trị…</p>'
      : '<section class="login"><b>' +
        label +
        '</b><h1>Quản trị kinh doanh</h1><p>Chỉ dành cho chủ sở hữu.</p><a class="button" href="/signin-with-chatgpt?return_to=' +

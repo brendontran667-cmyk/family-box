@@ -121,6 +121,7 @@ function forGuest(row) {
   })
   return {
     ...safe,
+    progress: row.progress,
     change: row.change ? { day: row.change.day, hour: row.change.hour } : null,
     moveNotice: row.moveNotice,
   }
@@ -299,6 +300,7 @@ export async function cancel(env, customer, id, now) {
     check(
       row &&
         row.customer === customer &&
+        !['started', 'finished'].includes(row.progress) &&
         ['pending', 'confirmed'].includes(row.status) &&
         row.start_at > now,
       409,
@@ -399,6 +401,10 @@ export async function decide(env, id, body, now) {
       row,
       {
         status: 'confirmed',
+        progress: tech?.loginEmail ? 'offered' : null,
+        progressTimes: {},
+        refusal: null,
+        remindedStart: null,
         technician,
         venue,
         technician_key: normalize(technician),

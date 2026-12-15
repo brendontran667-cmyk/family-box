@@ -28,11 +28,24 @@ export function startPhone(admin = false) {
   if (!('serviceWorker' in navigator)) return
   registration = navigator.serviceWorker
     .register(admin ? '/admin-sw.js' : './sw.js', { updateViaCache: 'none' })
-    .then(() => navigator.serviceWorker.ready)
+    .then(async (reg) => {
+      if (reg.active) return reg
+      const worker = reg.installing || reg.waiting
+      if (!worker) return null
+      return new Promise<ServiceWorkerRegistration | null>((resolve) => {
+        const check = () => {
+          if (!['activated', 'redundant'].includes(worker.state)) return
+          worker.removeEventListener('statechange', check)
+          resolve(reg.active ? reg : null)
+        }
+        worker.addEventListener('statechange', check)
+        check()
+      })
+    })
     .catch(() => null)
 }
 export async function stopPhone(call: Call) {
-  const reg = await navigator.serviceWorker?.getRegistration()
+  const reg = await registration
   const sub = await reg?.pushManager?.getSubscription()
   if (!sub) return
   const data = sub.toJSON()
@@ -42,10 +55,12 @@ export async function stopPhone(call: Call) {
 
 export function Phone({
   call,
+  team = false,
   admin = false,
   login,
 }: {
   call?: Call
+  team?: boolean
   admin?: boolean
   login?: () => void
 }) {
@@ -175,9 +190,11 @@ export function Phone({
           <Bell size={20} /> {active ? 'Đã bật thông báo' : 'Thông báo lịch hẹn'}
         </h3>
         <p>
-          {admin
-            ? 'Nhận tin khi khách đặt, đổi hoặc hủy lịch.'
-            : 'Nhận tin khi spa xử lý yêu cầu, đổi giờ, hủy lịch hoặc ghi thu.'}{' '}
+          {team
+            ? 'Nhận ca được phân, thay đổi và lời nhắc trước giờ hẹn.'
+            : admin
+              ? 'Nhận tin khi khách đặt, đổi hoặc hủy lịch.'
+              : 'Nhận tin khi spa xử lý yêu cầu, đổi giờ, hủy lịch hoặc ghi thu.'}{' '}
           Chỉ bật trên thiết bị cá nhân. Khi bật, ứng dụng lưu mã nhận tin của trình duyệt trong
           Firestore. Bạn có thể tắt tại đây hoặc đăng xuất.
         </p>

@@ -12,7 +12,7 @@ function chunk(type, data) {
 // Render a centered lotus inside the maskable icon safe area at build time.
 function icon(size, admin) {
   const raw = Buffer.alloc((size * 3 + 1) * size)
-  const base = admin ? [20, 75, 64] : [148, 62, 41],
+  const base = admin === 'team' ? [44, 64, 93] : admin ? [20, 75, 64] : [148, 62, 41],
     cream = [255, 241, 216],
     gold = [244, 187, 116]
   const petals = [-1.19, -0.61, 0, 0.61, 1.19].map((a) => [
@@ -59,8 +59,9 @@ function icon(size, admin) {
   ])
 }
 export function assets(admin = false) {
-  const prefix = admin ? 'admin-' : ''
-  const name = admin ? 'TN Spa · Quản trị' : 'TN Spa & Beauty'
+  const team = admin === 'team'
+  const prefix = team ? '' : admin ? 'admin-' : ''
+  const name = team ? 'TN Spa · Kỹ thuật viên' : admin ? 'TN Spa · Quản trị' : 'TN Spa & Beauty'
   const sizes = [180, 192, 512]
   const files = {}
   const icons = sizes.map((n) => {
@@ -68,18 +69,18 @@ export function assets(admin = false) {
     files[src] = icon(n, admin)
     return { src, sizes: n + 'x' + n, type: 'image/png', purpose: 'any maskable' }
   })
-  const start = admin ? './admin' : './'
+  const start = team ? './' : admin ? './admin' : './'
   files[prefix + 'app.webmanifest'] = Buffer.from(
     JSON.stringify({
       id: start,
       name,
-      short_name: admin ? 'TN Quản trị' : 'TN Spa',
+      short_name: team ? 'TN KTV' : admin ? 'TN Quản trị' : 'TN Spa',
       lang: 'vi',
       scope: './',
       start_url: start,
       display: 'standalone',
       background_color: '#fff4e9',
-      theme_color: admin ? '#144b40' : '#944029',
+      theme_color: team ? '#2c405d' : admin ? '#144b40' : '#944029',
       icons,
     }),
   )

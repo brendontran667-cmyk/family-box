@@ -147,6 +147,7 @@ export type Search = {
 }
 export type Point = { lat: number; lng: number }
 export type Booking = Search & {
+  progress?: string
   change?: { day: string; hour: string }
   moveNotice?: string
   id: string

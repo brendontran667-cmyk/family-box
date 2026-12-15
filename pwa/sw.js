@@ -1,4 +1,5 @@
 // Same worker source for two origins. Never cache account, admin or booking responses.
+const team = self.location.pathname.endsWith('/ktv/sw.js')
 const admin = self.location.pathname.endsWith('/admin-sw.js')
 const scope = self.registration.scope
 self.addEventListener('install', (event) => event.waitUntil(self.skipWaiting()))
@@ -30,18 +31,21 @@ self.addEventListener('push', (event) => {
     if (typeof data.body === 'string') body = data.body
   } catch {}
   event.waitUntil(
-    self.registration.showNotification(admin ? 'TN Spa · Quản trị' : 'TN Spa & Beauty', {
-      body,
-      lang: 'vi',
-      icon: new URL((admin ? 'admin-' : '') + 'lotus-192.png', scope).href,
-    }),
+    self.registration.showNotification(
+      team ? 'TN Spa · Ca làm' : admin ? 'TN Spa · Quản trị' : 'TN Spa & Beauty',
+      {
+        body,
+        lang: 'vi',
+        icon: new URL((admin ? 'admin-' : '') + 'lotus-192.png', scope).href,
+      },
+    ),
   )
 })
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   event.waitUntil(
     (async () => {
-      const target = new URL(admin ? 'admin' : './?history=1', scope)
+      const target = new URL(team ? './' : admin ? 'admin' : './?history=1', scope)
       for (const page of await self.clients.matchAll({ type: 'window' })) {
         const url = new URL(page.url)
         if (url.origin === target.origin && url.pathname === target.pathname) {

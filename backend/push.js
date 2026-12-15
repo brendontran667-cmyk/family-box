@@ -1,5 +1,5 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push'
-import { check, limit } from './auth.js'
+import { check, limit, derive } from './auth.js'
 
 function keys(env) {
   const { privateKey, publicKey } = JSON.parse(env.PUSH_VAPID || '{}')
@@ -92,7 +92,8 @@ export async function pushSettings(env, user, admin, body, now) {
     400,
     'Kiểm tra thao tác thông báo.',
   )
-  const key = 'pushDevices/' + (admin ? 'owner' : 'u-' + user.id)
+  const key =
+    'pushDevices/' + (typeof admin === 'string' ? admin : admin ? 'owner' : 'u-' + user.id)
   await limit(env, 'push:' + action + ':' + user.id, action === 'test' ? 5 : 60, 600000, now)
   const device = await validate(subscription)
   const snapshot = await env.store.snapshot(key)
@@ -123,7 +124,18 @@ export async function pushSettings(env, user, admin, body, now) {
   return { active: action === 'enable' }
 }
 
-async function deliver(env, id, message) {
+export async function technicianChannel(env, t) {
+  const hash = await derive(env, 'tn-spa-tech:' + t.id + ':' + t.loginEmail)
+  return 'tech-' + Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('')
+}
+export async function alertTechnician(env, row, message) {
+  const id = row.detail?.techId
+  if (id == null) return
+  const c = await env.store.get('system/business')
+  const t = c?.staff.find((x) => x.id === id && x.active && x.loginEmail)
+  if (t) return deliver(env, await technicianChannel(env, t), message)
+}
+export async function deliver(env, id, message) {
   const key = 'pushDevices/' + id
   const snap = await env.store.snapshot(key)
   if (!snap) return
@@ -139,6 +151,20 @@ export async function broadcast(env, row, event, actor) {
   if (!env.PUSH_VAPID) return
   // Customer and operator subscriptions are separate even on the owner's own account.
   const tasks = [deliver(env, 'u-' + row.customer, event + '. Mở ứng dụng để xem lịch.')]
+  if (row.detail?.techId != null && !row.paidAt)
+    tasks.push(
+      alertTechnician(
+        env,
+        row,
+        row.status === 'cancelled'
+          ? 'Lịch được phân đã bị hủy.'
+          : row.change
+            ? 'Khách đề nghị đổi giờ.'
+            : event === 'Đã xác nhận lịch'
+              ? 'Bạn có ca mới. Mở ứng dụng để phản hồi.'
+              : event,
+      ),
+    )
   if (!actor)
     tasks.push(
       deliver(

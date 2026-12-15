@@ -6,21 +6,22 @@ Ngày rà soát 15/12/2026, Buôn Ma Thuột, Đắk Lắk. Cấu hình kinh doa
 
 ## Cài trên điện thoại và nhận thông báo
 
-Mở đúng đường dẫn theo vai trò. Khách và quản trị có hai biểu tượng và hai quyền thông báo riêng.
+Mở đúng đường dẫn theo vai trò. Khách, quản trị và KTV có biểu tượng riêng. Bật thông báo trong từng ứng dụng.
 
 1. Trên iPhone dùng Safari với iOS 16.4 trở lên, chọn Chia sẻ → Thêm vào Màn hình chính → Thêm. Nếu có tùy chọn mở dưới dạng ứng dụng web, hãy bật. Trên Android dùng Chrome, chọn ⋮ → Thêm vào màn hình chính → Cài đặt. Tên mục có thể khác tùy trình duyệt.
-2. Mở biểu tượng mới và đăng nhập bằng email đã xác minh. Chủ spa chọn **Cài app & thông báo** trong quản trị. Khách chọn **Cài ứng dụng & thông báo** trong menu, tài khoản hoặc cuối trang.
+2. Mở biểu tượng mới và đăng nhập bằng email đã xác minh. KTV chọn **Thông báo**. Chủ spa chọn **Cài app & thông báo** trong quản trị. Khách chọn **Cài ứng dụng & thông báo** trong menu, tài khoản hoặc cuối trang.
 3. Nhấn **Bật thông báo**, chọn **Cho phép**, sau đó **Gửi thông báo thử**. Kiểm tra trung tâm thông báo của máy. Việc máy chủ nhận yêu cầu chưa bảo đảm điện thoại đã hiển thị tin.
 4. Để ngừng nhận, chọn **Tắt trên máy này** hoặc đăng xuất. Nếu đã từ chối quyền, mở cài đặt thông báo của hệ điều hành hoặc trình duyệt rồi cho phép lại. Chỉ bật trên thiết bị riêng.
 
-Ứng dụng dùng Web Push và lưu tối đa 5 đăng ký gần nhất cho mỗi tài khoản khách và 5 cho quản trị. Cần mạng để xem và thay đổi lịch. Nếu đóng hẳn trình duyệt, bật chế độ tập trung hoặc tiết kiệm pin, thông báo có thể bị trì hoãn. Mở ứng dụng để xem trạng thái hiện tại. Khi phiên hết hạn, đăng nhập lại trước khi xem chi tiết.
+Ứng dụng dùng Web Push và lưu tối đa 5 đăng ký gần nhất cho mỗi tài khoản khách và 5 cho mỗi hồ sơ KTV hoặc quản trị. Cần mạng để xem và thay đổi lịch. Nếu đóng hẳn trình duyệt, bật chế độ tập trung hoặc tiết kiệm pin, thông báo có thể bị trì hoãn. Mở ứng dụng để xem trạng thái hiện tại. Khi phiên hết hạn, đăng nhập lại trước khi xem chi tiết.
 
 | Người nhận | Sự kiện gửi thông báo |
 |---|---|
-| Quản trị | Khách tạo, yêu cầu đổi hoặc hủy lịch |
+| Quản trị | Khách tạo, yêu cầu đổi hoặc hủy lịch, KTV phản hồi hoặc cập nhật tiến độ |
+| KTV | Phân công, thay đổi, hủy và nhắc ca sắp tới |
 | Khách | Đã nhận yêu cầu, duyệt hoặc từ chối, yêu cầu đổi giờ và kết quả, hủy, ghi nhận thu tiền |
 
-Thông báo hiển thị trạng thái chung. Chạm vào thông báo để mở lịch hoặc điều phối. Khi đang chỉnh sửa, ứng dụng giữ nguyên biểu mẫu để tránh mất dữ liệu. Chưa có nhắc hẹn hẹn giờ, SMS hay Zalo. Email đăng nhập do Firebase xử lý riêng.
+Thông báo hiển thị trạng thái chung. Chạm vào thông báo để mở lịch hoặc điều phối. Khi đang chỉnh sửa, ứng dụng giữ nguyên biểu mẫu để tránh mất dữ liệu. Chưa có SMS hay Zalo. Email đăng nhập do Firebase xử lý riêng.
 
 ## Khách hàng
 
@@ -56,9 +57,22 @@ Thông báo hiển thị trạng thái chung. Chạm vào thông báo để mở
 | Nhật ký | Tối đa 200 thao tác gần nhất trong 30 ngày. Chỉ chủ spa xem qua API. |
 | Email lịch hẹn | Đã tích hợp Resend. Chờ cấu hình RESEND_API_KEY và RESEND_FROM trên Sites. Không ảnh hưởng email xác minh, đặt lại mật khẩu hay Web Push. |
 
+## Ứng dụng kỹ thuật viên
+
+1. Chủ spa mở [Quản trị → Kỹ thuật viên](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin?view=staff), đối chiếu và điền email riêng vào đúng hồ sơ đang hoạt động, lưu lại. KTV mở [TN KTV](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/ktv/), đăng ký và xác minh email hoặc đăng nhập bằng tài khoản đã xác minh. Xóa email để thu hồi quyền. Khi thay nhân sự hãy tạo hồ sơ mới để tách lịch và tiền.
+2. Bật hoặc tắt **Sẵn sàng nhận ca** để thay đổi việc ghép lịch mới. Ca đã phân vẫn giữ nguyên.
+3. Cài trên điện thoại rồi bật thông báo phân công. Thử gửi thông báo ngay trong ứng dụng.
+4. Nhận ca hoặc nhập lý do từ chối để trả về danh sách chờ điều phối. Chủ spa cần phân lại hoặc báo khách.
+5. Sau khi nhận ca, dùng **Gọi khách** và **Chỉ đường**. Địa chỉ nhà và số điện thoại được ẩn khi hoàn thành hoặc sau giờ kết thúc một giờ.
+6. Cập nhật di chuyển, đến nơi và bắt đầu. Ca tại spa bỏ qua bước di chuyển.
+7. Sau giờ kết thúc, xác nhận tiền dịch vụ và tip hoặc chọn để quầy ghi thu. Chủ spa xử lý trường hợp sai giá hoặc kết thúc sớm.
+8. Xem hoa hồng, tip theo tháng thu, tiền phải nộp và chờ nhận của mọi tháng. Chủ spa xác nhận đối soát.
+9. Đăng ký ca riêng, nghỉ hoặc trở về lịch tuần trong 60 ngày tới. Thay đổi có hiệu lực khi lưu, hệ thống chặn ca xung đột với lịch đã phân.
+10. Hệ thống kiểm tra ca sắp đến trong vòng một giờ, khi chưa bắt đầu đi. Lời nhắc phụ thuộc tác vụ định kỳ, kết nối mạng và quyền thông báo, có thể đến trễ. Luôn kiểm tra mục **Ca làm**.
+
 ## Phạm vi hiện tại
 
-Chỉ khách hàng và quản trị viên có tài khoản riêng. Chưa có cổng cho KTV, điều phối viên hoặc chủ tiệm đối tác. Chưa có đặt nhóm, thẻ thành viên, tích điểm, voucher, thanh toán trực tuyến hay theo dõi hành trình trực tiếp.
+Chưa có cổng riêng cho điều phối viên hoặc chủ tiệm đối tác. Chưa có đặt nhóm, thẻ thành viên, tích điểm, voucher, thanh toán trực tuyến hay theo dõi hành trình trực tiếp.
 
 ## Tài liệu cài đặt
 

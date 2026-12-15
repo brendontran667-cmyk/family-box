@@ -558,6 +558,23 @@ export function History({
               · #{b.id.slice(0, 8).toUpperCase()}
             </div>
             <Summary booking={b} today={today} />
+            {active && !b.paidAt && b.progress && (
+              <p className="notice">
+                {
+                  (
+                    {
+                      offered: 'Chờ kỹ thuật viên nhận ca',
+                      accepted: 'Kỹ thuật viên đã nhận lịch',
+                      travel: 'Kỹ thuật viên đang di chuyển',
+                      arrived: 'Kỹ thuật viên đã đến',
+                      started: 'Đang thực hiện dịch vụ',
+                      finished: 'Đã thực hiện dịch vụ',
+                      refused: 'Spa đang phân công lại',
+                    } as Record<string, string>
+                  )[b.progress]
+                }
+              </p>
+            )}
             {active && !past && b.moveNotice && (
               <p className="notice">
                 {b.moveNotice}{' '}

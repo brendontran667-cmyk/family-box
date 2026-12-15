@@ -221,6 +221,22 @@ function Card({ b, c, action, busy }) {
       <h2>
         {b.hour} · {b.label} · {b.duration} phút
       </h2>
+      {b.progress && (
+        <p className="note">
+          {
+            {
+              offered: 'Chờ KTV nhận',
+              accepted: 'Đã nhận ca',
+              travel: 'Đang di chuyển',
+              arrived: 'Đã đến',
+              started: 'Đang thực hiện',
+              finished: b.deskCollection && !b.paidAt ? 'Hoàn thành · Chờ quầy thu' : 'Hoàn thành',
+              refused: 'Cần phân lại',
+            }[b.progress]
+          }
+          {b.refusal && ' · ' + b.refusal.name + ' từ chối vì ' + b.refusal.reason}
+        </p>
+      )}
       {b.change && b.start_at > Date.now() && ['pending', 'confirmed'].includes(b.status) && (
         <section className="note">
           <b>
@@ -1146,6 +1162,11 @@ function Panel() {
                         )}
                       {view === 'staff' && (
                         <p>
+                          <strong>
+                            {v.loginEmail || 'Chưa liên kết email'} ·{' '}
+                            {v.paused ? 'Tạm dừng nhận ca' : v.active ? 'Đang nhận ca' : 'Tạm khóa'}
+                          </strong>
+                          <br />
                           {v.areas.map((a) => areaNames.get(a)).join(', ')} · {v.share ?? c.share}%
                           · {v.years ? v.years + ' năm kinh nghiệm' : 'Chưa nhập kinh nghiệm'}
                           {!v.bio ? ' · Thiếu giới thiệu' : ''}

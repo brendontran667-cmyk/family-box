@@ -66,7 +66,7 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
     <label className="check">
       <input
         type="checkbox"
-        checked={v[key]}
+        checked={!!v[key]}
         onChange={(e) => patch({ [key]: e.target.checked })}
       />
       {title}
@@ -380,6 +380,22 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
           )}
           {type === 'staff' && (
             <>
+              <h3>Tài khoản ứng dụng KTV</h3>
+              {input('loginEmail', 'Email đăng nhập của KTV', 'email', {
+                required: false,
+                maxLength: 254,
+                autoComplete: 'off',
+              })}
+              <small>
+                Chỉ nhập email đã đối chiếu với nhân viên. Họ dùng email này để đăng ký và xác minh
+                tại{' '}
+                <a href="/ktv/" target="_blank" rel="noreferrer">
+                  ứng dụng KTV
+                </a>
+                . Xóa email để thu hồi quyền. Tạo hồ sơ mới khi thay người để tách thu nhập và lịch
+                cũ.
+              </small>
+              {toggle('paused', 'Tạm dừng nhận ca mới')}
               <div className="grid">
                 {phone}
                 {number('years', 'Năm kinh nghiệm', 0, 65)}

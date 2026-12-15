@@ -36,6 +36,8 @@ async function input(request, max = 8192) {
   return body
 }
 import { pushSettings } from './push.js'
+import { authorizeClock, reminders } from './reminders.js'
+import { technician } from './technician.js'
 import { move, observe, mailReady } from './phase4.js'
 export default {
   async fetch(request, env) {
@@ -75,6 +77,21 @@ export default {
         const store = firestore(env)
         env = { ...env, DB: undefined, BUCKET: photos(store), store }
       }
+      if (firebase && method === 'POST' && path === '/internal/ktv-reminders') {
+        await authorizeClock(request)
+        return reply(await reminders(env, now))
+      }
+      if (firebase && method === 'GET' && path === '/ktv')
+        return Response.redirect(host + '/ktv/', 302)
+      if (firebase && method === 'GET' && path === '/ktv/')
+        return adminPage(
+          true,
+          typeof __TEAM__ !== 'undefined' ? __TEAM__ : '',
+          (await settings(env)).brand,
+          null,
+          webConfig(env),
+          true,
+        )
       if (admin) {
         if (firebase && path === '/admin' && method === 'GET')
           return adminPage(true, env.ADMIN_JS, (await settings(env)).brand, null, webConfig(env))
@@ -197,6 +214,16 @@ export default {
       const user = firebase
         ? await authenticated(env, request, now)
         : await identify(env, request, now)
+      if (firebase && ['/team', '/team/push'].includes(path) && ['GET', 'POST'].includes(method)) {
+        check(
+          !origin || origin === host || origin === env.LOCAL_ORIGIN,
+          403,
+          'Hãy mở ứng dụng kỹ thuật viên.',
+        )
+        return reply(
+          await technician(env, user, path, method === 'POST' ? await input(request) : null, now),
+        )
+      }
       if (firebase && path === '/push' && ['GET', 'POST'].includes(method))
         return reply(
           await pushSettings(env, user, false, method === 'GET' ? null : await input(request), now),

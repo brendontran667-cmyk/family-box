@@ -1,5 +1,7 @@
 # FamilyBox
 
+[Ứng dụng KTV](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/ktv/) dùng phiên Firebase riêng và kiểm tra email đã xác minh với hồ sơ đang hoạt động ở mỗi yêu cầu. Máy chủ Sites kiểm tra danh tính GitHub Actions qua OIDC cho tác vụ nhắc ca trên nhánh main. Khi đổi tên kho hoặc miền Sites cần cập nhật cả tác vụ và cấu hình xác thực trong backend/reminders.js.
+
 [Xem tình trạng tính năng và hướng dẫn cài trên điện thoại](docs/tinh-nang.md)
 
 Web Push dùng biến bí mật `PUSH_VAPID` trên Sites, gồm JSON chứa `publicKey` và `privateKey` P-256 dạng base64url. Giữ nguyên qua các bản phát hành để thiết bị đã đăng ký tiếp tục nhận thông báo. Khóa riêng chỉ nằm trên máy chủ. `pushDevices` trong Firestore lưu đăng ký trình duyệt theo vai trò và tài khoản.

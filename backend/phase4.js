@@ -13,6 +13,7 @@ export async function move(env, id, customer, body, now) {
       (owner || row.customer === customer) &&
       ['pending', 'confirmed'].includes(row.status) &&
       !row.paidAt &&
+      !['travel', 'arrived', 'started', 'finished'].includes(row.progress) &&
       row.start_at > now,
     409,
     'Lịch không còn có thể đổi.',
@@ -74,6 +75,9 @@ export async function move(env, id, customer, body, now) {
         start_at: start,
         end_at: end,
         change: null,
+        remindedStart: null,
+        progress: row.status === 'confirmed' && row.progress ? 'offered' : row.progress,
+        progressTimes: {},
         moveNotice: 'Đã đổi giờ từ ' + row.hour + ' ngày ' + row.day + '.',
       })
     } else {

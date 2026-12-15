@@ -291,7 +291,16 @@ function validate(c, old) {
       'Kiểm tra khu vực, số phòng và tỷ lệ của spa.',
     )
   }
+  const emails = new Set()
   for (const t of c.staff) {
+    t.loginEmail = field(t.loginEmail ?? '', 0, 254, 'email KTV').toLowerCase()
+    valid(
+      !t.loginEmail ||
+        (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t.loginEmail) && !emails.has(t.loginEmail)),
+      'Email KTV không hợp lệ hoặc đã dùng cho người khác.',
+    )
+    if (t.loginEmail) emails.add(t.loginEmail)
+    t.paused = t.paused === true
     coords(t)
     refs(t.areas, areaIds)
     valid(

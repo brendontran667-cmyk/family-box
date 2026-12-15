@@ -12,9 +12,11 @@ import { emailAuth, emailError, signOutEmail } from './email'
 type Stage = 'login' | 'register' | 'forgot' | 'verify'
 export function EmailForm({
   done,
+  team = false,
   admin = false,
 }: {
   done: (user: User) => Promise<void>
+  team?: boolean
   admin?: boolean
 }) {
   const auth = emailAuth()
@@ -145,9 +147,11 @@ export function EmailForm({
             </>
           ) : (
             <p>
-              {admin
-                ? 'Đăng nhập bằng email đã xác minh của chủ spa.'
-                : 'Đăng nhập để đặt lịch và theo dõi các lịch hẹn của bạn.'}
+              {team
+                ? 'Dùng email đã được chủ spa liên kết với hồ sơ của bạn.'
+                : admin
+                  ? 'Đăng nhập bằng email đã xác minh của chủ spa.'
+                  : 'Đăng nhập để đặt lịch và theo dõi các lịch hẹn của bạn.'}
             </p>
           )}
           <label>

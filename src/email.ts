@@ -8,9 +8,11 @@ import {
 } from 'firebase/auth'
 
 let auth: Auth | undefined
-export function setupEmail(options: FirebaseOptions) {
+export function setupEmail(options: FirebaseOptions, appName?: string) {
   if (!auth) {
-    auth = initializeAuth(initializeApp(options), { persistence: browserSessionPersistence })
+    auth = initializeAuth(initializeApp(options, appName), {
+      persistence: browserSessionPersistence,
+    })
     auth.languageCode = 'vi'
   }
   return auth

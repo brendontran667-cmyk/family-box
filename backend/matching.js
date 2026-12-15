@@ -86,6 +86,7 @@ export function candidates(c, b, busy, point, areaId) {
     }
     for (const t of c.staff) {
       if (
+        t.paused ||
         !t.areas.includes(areaId) ||
         !t.services.includes(b.service) ||
         !working(t, b.day, b.hour, end) ||
