@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { locationLabel } from '../src/booking.ts'
 const allWeek = [1, 2, 3, 4, 5, 6, 0]
 export function fresh(type, c) {
   const id = c[type].length
@@ -184,6 +185,7 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
     </>
   )
   const number = (k, t, min = 0, max = 1440) => input(k, t, 'number', { min, max })
+  const city = input('city', 'Địa danh hiển thị trên website', 'text', { maxLength: 60 })
   const phone = input('phone', 'Điện thoại liên hệ', 'tel', { required: false, maxLength: 24 })
   const rates = ['minutes', 'home', 'spa']
   return (
@@ -199,7 +201,7 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
           <h2>Thông tin kinh doanh</h2>
           <div className="grid">
             {input('brand', 'Tên thương hiệu')}
-            {input('city', 'Thành phố')}
+            {city}
             {phone}
             {toggle('accepting', 'Mở nhận yêu cầu đặt lịch')}
           </div>
@@ -246,8 +248,16 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
           </div>
           {type === 'areas' && (
             <>
+              {city}
+              <small>
+                Dùng chung cho trang chủ và mọi khu vực. Bạn cũng có thể sửa trong Cấu hình chung.
+              </small>
+              <p className="note">
+                Khách sẽ thấy <b>{locationLabel(v.name.trim(), v.city.trim())}</b> khi chọn khu vực
+                này.
+              </p>
               <p className="muted">
-                Tọa độ tâm khu vực dùng để mở bản đồ và kiểm tra ghim khách hàng.
+                Khi đổi địa bàn, hãy kiểm tra cả tọa độ tâm và bán kính phục vụ trên bản đồ.
               </p>
               {coordinates}
               {number('radius', 'Bán kính phục vụ (km)', 1, 500)}

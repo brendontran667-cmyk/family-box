@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   cancelCost,
   price,
+  locationLabel,
   dateOptions,
   firstDay,
   available,
@@ -14,13 +15,22 @@ const booking = {
   mode: 'home',
   service: 0,
   day: '2026-12-15',
-  area: 'Quận 1',
+  area: 'TP. Buôn Ma Thuột',
   duration: 90,
   hour: '10:00',
   status: 'confirmed',
   price: 640000,
 }
 const morning = timestamp(booking.day, '07:00')
+
+test('shows the place once and preserves historical addresses without a city', () => {
+  const city = 'Buôn Ma Thuột, Đắk Lắk'
+  assert.equal(locationLabel(booking.area, city), city)
+  assert.equal(locationLabel('Buôn Ma Thuột', city), city)
+  assert.equal(locationLabel('Tân Lợi', city), 'Tân Lợi, ' + city)
+  assert.equal(locationLabel('Quận 1'), 'Quận 1')
+  assert.equal(locationLabel('Quận 3', 'TP.HCM'), 'Quận 3, TP.HCM')
+})
 
 test('Vietnam calendar rolls over at midnight, including New Year', () => {
   assert.equal(dateOptions(Date.parse('2026-12-31T16:59:00Z'))[0], '2026-12-31')

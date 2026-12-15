@@ -177,6 +177,10 @@ button:disabled {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.finder button.area-choice span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .spa-picker label {
   font-size: 14px;
   font-weight: 600;

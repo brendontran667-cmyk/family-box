@@ -8,7 +8,7 @@ Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ
 
 Đăng nhập [trang quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin) bằng tài khoản ChatGPT của chủ sở hữu. Dùng **Cấu hình chung** để sửa thương hiệu, điện thoại, thành phố, giờ bắt đầu và kết thúc, khoảng cách giữa giờ hẹn, số ngày mở lịch, thời gian đặt trước, dự phòng di chuyển, tỷ lệ chia và quy tắc hủy. Có thể tạm ngừng nhận đơn khi cần chỉnh sửa nhiều mục. Bấm **Lưu thay đổi** sau mỗi lần sửa.
 
-1. **Khu vực** cho phép thêm và đổi tên vùng, tọa độ tâm, bán kính phục vụ. Kiểm tra tọa độ trên bản đồ trước khi lưu. Địa chỉ nhập bằng chữ cần được điều phối kiểm tra.
+1. **Khu vực → Chỉnh sửa → Địa danh hiển thị trên website** đổi tên hiển thị chung trên trang chủ và khi đặt lịch. **Tên khu vực** là tên từng vùng trong danh sách. Hiện chỉ mở Buôn Ma Thuột, Đắk Lắk, với bán kính 5 km. Kiểm tra tọa độ tâm và bán kính trước khi lưu. Hệ thống kiểm tra ghim khi đặt và duyệt lịch. Người điều phối cần xác minh địa chỉ nhập bằng chữ trước khi duyệt.
 2. **Dịch vụ** quản lý tên, mô tả, ảnh minh họa, thời lượng và đơn giá tại nhà hoặc spa. Giá nhập bằng đồng Việt Nam.
 3. **Spa** quản lý tên, địa chỉ, điện thoại, khu vực, số phòng, dịch vụ, giá riêng, tỷ lệ chia, giờ làm và ngày nghỉ. Bỏ trống giá riêng để dùng giá chung. Xóa thời lượng hoặc bỏ dịch vụ khỏi tiệm sẽ gỡ giá riêng tương ứng.
 4. **Kỹ thuật viên** quản lý hồ sơ công khai, điện thoại nội bộ, kỹ năng, khu vực, tiệm, tỷ lệ và ca. Cần chọn cả khu vực của tiệm và tiệm tương ứng. Điểm xuất phát dùng để xếp theo khoảng cách đường thẳng đến ghim. Không theo dõi GPS trực tiếp. Sửa tên bằng cách chỉnh hồ sơ hiện tại. Với nhân sự mới, tạo hồ sơ mới.

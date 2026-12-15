@@ -299,7 +299,7 @@ export default function App() {
                 <em>theo cách của bạn</em>
               </h1>
               <p>
-                Đặt tại nhà hoặc đến spa tại {catalog.city}.
+                Đặt tại nhà hoặc đến spa <span>ở {catalog.city}.</span>
                 <br />
                 Thu tiền trực tiếp, tip tùy chọn.
               </p>

@@ -17,13 +17,20 @@ export default function Location({
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const zone = catalog.areas.find((x) => x.name === area)!
   useEffect(() => {
-    const zone = catalog.areas.find((x) => x.name === area)!
     const m = L.map(element.current!, {
       scrollWheelZoom: false,
       attributionControl: false,
     }).setView([zone.lat, zone.lng], 14)
     map.current = m
+    L.circle([zone.lat, zone.lng], {
+      radius: zone.radius * 1000,
+      color: '#226349',
+      weight: 2,
+      fillOpacity: 0.04,
+      interactive: false,
+    }).addTo(m)
     L.control.attribution({ prefix: false }).addTo(m)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -40,7 +47,7 @@ export default function Location({
       m.remove()
       map.current = null
     }
-  }, [area])
+  }, [zone])
   useEffect(() => {
     if (!point || !map.current) return
     const marker = L.marker(point, {
@@ -59,7 +66,7 @@ export default function Location({
   function put({ lat, lng }: Point) {
     if (!validPoint(lat, lng, area)) {
       setNotice(
-        'Vị trí này nằm ngoài vùng hỗ trợ. Hãy kiểm tra khu vực hoặc nhập địa chỉ thủ công.',
+        'Vị trí này ngoài bán kính phục vụ ' + zone.radius + ' km. Hãy kiểm tra lại địa chỉ.',
       )
       return false
     }
@@ -93,6 +100,9 @@ export default function Location({
           {busy ? 'Đang tìm…' : 'Vị trí của tôi'}
         </button>
       </div>
+      <small>
+        Phục vụ trong bán kính {zone.radius} km tại {area}. Thu nhỏ bản đồ để xem ranh giới.
+      </small>
       <div ref={element} className="map" aria-label={'Bản đồ ' + area} />
       {failed && (
         <p className="muted">Một phần bản đồ chưa tải được. Bạn vẫn có thể gửi địa chỉ bằng chữ.</p>

@@ -1,7 +1,22 @@
 export type Mode = 'home' | 'spa'
 export const modes = { home: 'Tại nhà', spa: 'Tại spa' }
-export let areas: string[] = ['Quận 1', 'Quận 3', 'Bình Thạnh']
+export const defaultArea = 'TP. Buôn Ma Thuột'
+export let areas: string[] = [defaultArea]
 export type Area = (typeof areas)[number]
+
+export function locationLabel(area: string, city?: string) {
+  if (!city) return area
+  const name = (s: string) =>
+    s
+      .trim()
+      .toLowerCase()
+      .replace(/^(tp\.?|thành phố)\s+/, '')
+  const zone = name(area)
+  const place = name(city)
+  if (zone === place || place.startsWith(zone + ',')) return city
+  if (zone.endsWith(', ' + place)) return area
+  return area + ', ' + city
+}
 type Service = {
   name: string
   description: string

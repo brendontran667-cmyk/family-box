@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import {
   catalog,
-  areas,
+  locationLabel,
   dayLabel,
   hours,
   modes,
@@ -117,11 +117,11 @@ export function Finder({
         </span>
         <ChevronDown />
       </button>
-      <button onClick={() => choose('area')}>
+      <button className="area-choice" onClick={() => choose('area')}>
         <MapPin />
         <span>
           <b>Khu vực</b>
-          {query.area}, {catalog.city}
+          {locationLabel(query.area, catalog.city)}
         </span>
         <ChevronDown />
       </button>
@@ -222,11 +222,14 @@ export function Picker({
   if (field === 'area')
     return (
       <>
-        <p className="muted">Khu vực nhận yêu cầu tại {catalog.city}</p>
-        {areas.map((area) => (
+        <p className="muted">Khu vực phục vụ tại {catalog.city}</p>
+        {catalog.areas.map(({ name: area, radius }) => (
           <button className="choice" key={area} onClick={() => done({ area })}>
             <MapPin />
-            {area}
+            <span>
+              {area}
+              <small>Bán kính phục vụ {radius} km</small>
+            </span>
             {query.area === area && <Check />}
           </button>
         ))}

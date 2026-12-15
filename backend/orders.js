@@ -4,6 +4,7 @@ import { settings, field } from './business.js'
 import {
   availableTimes,
   candidates,
+  distance,
   normalize,
   schedule,
   venueName,
@@ -16,6 +17,12 @@ function unpack(row) {
   const { detail, ...b } = row
   const d = JSON.parse(detail || '{}')
   return { ...b, ...d, label: d.label || services[b.service]?.name || 'Dịch vụ' }
+}
+function serviceArea(c, b) {
+  const zone = c.areas.find(
+    (a) => a.active && a.name === b.area && (b.areaId == null || b.areaId === a.id),
+  )
+  if (zone && (b.lat == null || distance(zone, b) <= zone.radius)) return zone
 }
 export async function list(env, customer, now, all = false) {
   await env.DB.prepare('DELETE FROM bookings WHERE end_at<?')
@@ -47,7 +54,7 @@ export async function list(env, customer, now, all = false) {
   return result.results.map((row) => {
     const b = unpack(row)
     if (b.status === 'pending' && b.start_at > now) {
-      const area = c.areas[b.areaId] ?? c.areas.find((a) => a.name === b.area)
+      const area = serviceArea(c, b)
       b.options =
         area?.active && c.services[b.service]?.active
           ? candidates(c, b, busy, b.lat == null ? null : b, area.id)
@@ -208,8 +215,12 @@ export async function decide(env, id, body, now) {
   }
   const c = await settings(env)
   const b = unpack(row)
-  const zone = c.areas[b.areaId] ?? c.areas.find((a) => a.name === b.area)
-  check(zone?.active && c.services[b.service]?.active, 409, 'Khu vực hoặc dịch vụ đang tạm ngừng.')
+  const zone = serviceArea(c, b)
+  check(
+    zone && c.services[b.service]?.active,
+    409,
+    'Địa chỉ ngoài khu vực phục vụ hoặc dịch vụ đang tạm ngừng.',
+  )
   const options = candidates(
     c,
     b,

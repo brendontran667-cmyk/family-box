@@ -14,7 +14,7 @@ const owner = {
 const order = (patch = {}) => ({
   requestKey: crypto.randomUUID(),
   mode: 'home',
-  area: 'Quận 1',
+  area: 'TP. Buôn Ma Thuột',
   service: 0,
   duration: 90,
   price: 640000,
@@ -23,8 +23,8 @@ const order = (patch = {}) => ({
   name: 'Khách thử',
   phone: '0900000000',
   address: 'Địa chỉ thử nghiệm',
-  lat: 10.78,
-  lng: 106.7,
+  lat: 12.684,
+  lng: 108.05,
   ...patch,
 })
 const confirmed = { status: 'confirmed', technician: 'An', venue: 'Spa thử nghiệm, phòng 1' }
@@ -85,7 +85,7 @@ test('requires OTP, checks input on server, deduplicates and isolates accounts',
   assert.equal((await call('/bookings', order())).status, 401)
   for (const patch of [
     { lat: 0 },
-    { lng: '106.7' },
+    { lng: '108.05' },
     { name: '' },
     { address: null },
     { phone: '09000' },
@@ -162,8 +162,8 @@ async function configured() {
     home: true,
     areas: [0],
     share: 68,
-    lat: 10.78,
-    lng: id ? 106.701 : 106.743,
+    lat: 12.684,
+    lng: id ? 108.051 : 108.08,
     spas: [0],
     shifts: [],
     phone: 'Riêng tư',
@@ -187,6 +187,66 @@ test('business settings are private, versioned and update public prices', async 
   const newer = await admin('config', c)
   assert.equal(newer.body.version, 2)
   assert.equal((await call('/catalog')).body.services[0].home[0], 550000)
+})
+test('relocates the renamed zone once and preserves partner data, prices and future owner edits', async () => {
+  const { call, admin, c, env } = await configured()
+  delete c.locationVersion
+  c.city = 'TP.HCM'
+  const original = { lat: 10.7758, lng: 106.7009 }
+  Object.assign(c.areas[0], original, { radius: 6 })
+  c.areas.push({ ...original, id: 1, name: 'Quận 3', active: false, radius: 12 })
+  Object.assign(c.staff[0], original)
+  c.services[0].home[0] = 555000
+  env.DB.prepare('UPDATE business SET version=8,config=? WHERE id=1').bind(JSON.stringify(c)).run()
+  const [first, second] = await Promise.all([call('/catalog'), admin('config')])
+  const data = first.body
+  const current = second.body
+  assert.equal(data.version, 9)
+  assert.equal(current.version, 9)
+  assert.equal(data.city, 'Buôn Ma Thuột, Đắk Lắk')
+  assert.deepEqual(data.areas, [
+    { id: 0, name: 'TP. Buôn Ma Thuột', active: true, lat: 12.68449, lng: 108.05087, radius: 6 },
+  ])
+  assert.equal(current.areas[1].active, false)
+  assert.equal(current.staff[0].lng, data.areas[0].lng)
+  assert.deepEqual(current.staff[1], c.staff[1])
+  assert.deepEqual(current.spas, c.spas)
+  assert.deepEqual(current.services, c.services)
+  assert.equal((await admin('config', { ...c, version: 8 })).status, 409)
+  current.city = 'Đắk Lắk'
+  current.areas[0].lat = 12.681
+  assert.equal((await admin('config', current)).status, 200)
+  const after = (await call('/catalog')).body
+  assert.equal(after.version, 10)
+  assert.equal(after.city, current.city)
+  assert.equal(after.areas[0].lat, 12.681)
+})
+test('only serves Buôn Ma Thuột and rechecks the radius before approving a pending pin', async () => {
+  const { call, login } = app()
+  const { token } = await login()
+  const admin = (path, data) => call('/ops/' + path, data, undefined, owner)
+  const c = (await admin('config')).body
+  assert.equal(c.areas.length, 1)
+  assert.equal(c.areas[0].radius, 5)
+  for (const mode of ['home', 'spa']) {
+    const outside = order({ mode, area: 'Quận 1' })
+    assert.equal((await call('/availability', outside)).status, 400)
+    assert.equal((await call('/bookings', outside, token)).status, 400)
+  }
+  for (const point of [
+    { lat: 10.7758, lng: 106.7009 },
+    { lat: 12.735, lng: 108.05 },
+  ])
+    assert.equal((await call('/bookings', order(point), token)).status, 400)
+  const booking = (await call('/bookings', order({ lat: 12.71 }), token)).body
+  assert.equal(booking.status, 'pending')
+  assert.equal(booking.city, 'Buôn Ma Thuột, Đắk Lắk')
+  c.areas[0].radius = 1
+  c.city = 'Đắk Lắk'
+  assert.equal((await admin('config', c)).status, 200)
+  assert.deepEqual((await admin('orders')).body[0].options, [])
+  assert.equal((await admin(booking.id, confirmed)).status, 409)
+  assert.equal((await call('/bookings', undefined, token)).body[0].city, booking.city)
 })
 test('nearest eligible technician, days off, shift overrides and pending price snapshots', async () => {
   const { call, admin, c, login } = await configured()

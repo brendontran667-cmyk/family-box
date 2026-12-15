@@ -144,7 +144,11 @@ function Card({ b, c, action, busy }) {
           onSubmit={(e) => {
             e.preventDefault()
             const data = new FormData(e.currentTarget)
-            if (confirm('Bạn đã xác minh ca làm, giá và liên hệ khách?'))
+            if (
+              confirm(
+                'Bạn đã kiểm tra địa chỉ thuộc khu vực phục vụ, xác minh ca làm, giá và liên hệ khách?',
+              )
+            )
               action(b.id, {
                 status: 'confirmed',
                 techId: o.techId,
@@ -630,16 +634,17 @@ function Panel() {
   const setting = view === 'settings'
   const items = Array.isArray(c?.[view]) ? c[view] : null
   const start = (v) => {
-    edit(v)
+    edit(type === 'areas' ? { ...v, city: c.city } : v)
     fail('')
     tell('')
     window.scrollTo(0, 0)
   }
   function save(v) {
     if (setting) return action('config', v)
+    const { city = c.city, ...item } = v
     const list = [...c[type]]
-    list[v.id] = v
-    action('config', { ...c, [type]: list })
+    list[v.id] = item
+    action('config', { ...c, city, [type]: list })
   }
   return (
     <>
@@ -728,6 +733,14 @@ function Panel() {
               )}
               {items && (
                 <>
+                  {view === 'areas' && (
+                    <p className="note">
+                      Địa danh hiển thị trên website · <b>{c.city}</b>
+                      <br />
+                      Chọn Chỉnh sửa ở khu vực đang phục vụ để đổi địa danh, tâm bản đồ hoặc bán
+                      kính.
+                    </p>
+                  )}
                   <div className="spread filters">
                     <b>{items.filter((x) => x.active).length} đang hoạt động</b>
                     <button onClick={() => start(fresh(view, c))}>

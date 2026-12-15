@@ -1,10 +1,12 @@
-import { services, areas } from '../src/booking.ts'
+import { services, defaultArea } from '../src/booking.ts'
 import { check } from './auth.js'
 
+const center = { lat: 12.68449, lng: 108.05087 }
 const defaults = {
   version: 0,
   brand: 'FamilyBox',
-  city: 'TP.HCM',
+  city: 'Buôn Ma Thuột, Đắk Lắk',
+  locationVersion: 1,
   phone: '',
   open: '08:00',
   close: '22:00',
@@ -20,14 +22,7 @@ const defaults = {
   fee: 20,
   lateFee: 50,
   accepting: true,
-  areas: areas.map((name, id) => ({
-    name,
-    id,
-    active: true,
-    lat: [10.7758, 10.7834, 10.8067][id],
-    lng: [106.7009, 106.6857, 106.7133][id],
-    radius: 12,
-  })),
+  areas: [{ name: defaultArea, id: 0, active: true, ...center, radius: 5 }],
   services: services.map((s, id) => ({
     ...s,
     id,
@@ -41,7 +36,29 @@ const defaults = {
 }
 export async function settings(env) {
   const row = await env.DB.prepare('SELECT version,config FROM business WHERE id=1').first()
-  return row ? { ...JSON.parse(row.config), version: row.version } : structuredClone(defaults)
+  if (!row) return structuredClone(defaults)
+  const c = { ...JSON.parse(row.config), version: row.version }
+  if (c.locationVersion) return c
+
+  // The owner renamed the original zone. Keep its ID, radius and partner links.
+  const area = c.areas.find((a) => a.active && a.name === defaultArea)
+  if (!area || c.city !== 'TP.HCM') return c
+  c.city = defaults.city
+  c.locationVersion = defaults.locationVersion
+  for (const a of c.areas) a.active = a.id === area.id
+  const inheritedCenter = (p) => p.lat === 10.7758 && p.lng === 106.7009
+  if (inheritedCenter(area)) Object.assign(area, center)
+  for (const t of c.staff) {
+    if (t.areas.length === 1 && t.areas[0] === area.id && inheritedCenter(t))
+      Object.assign(t, { lat: area.lat, lng: area.lng })
+  }
+  // A simultaneous edit or upgrade wins. Reload it instead of overwriting it.
+  const updated = await env.DB.prepare(
+    'UPDATE business SET config=?, version=version+1 WHERE id=1 AND version=? RETURNING version',
+  )
+    .bind(JSON.stringify(c), row.version)
+    .first()
+  return updated ? { ...c, version: updated.version } : settings(env)
 }
 export function publicConfig(c) {
   const {
@@ -82,7 +99,7 @@ export function publicConfig(c) {
     managedSpas: c.spas.length > 0,
     managedStaff: c.staff.length > 0,
     spas: c.spas
-      .filter((s) => s.active)
+      .filter((s) => s.active && c.areas[s.area]?.active)
       .map(({ id, name, address, area, services, open, close, prices }) => ({
         id,
         name,
@@ -263,6 +280,7 @@ function validate(c, old) {
 export async function saveSettings(env, c) {
   const old = await settings(env)
   check(c.version === old.version, 409, 'Cấu hình đã thay đổi. Hãy tải lại trang.')
+  c.locationVersion = defaults.locationVersion
   validate(c, old)
   const row = await env.DB.prepare(
     `INSERT INTO business(id,version,config) VALUES(1,1,?)

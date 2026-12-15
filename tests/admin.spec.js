@@ -12,7 +12,7 @@ async function admin(page, withOrder = false) {
     env.DB.prepare("INSERT INTO customers(id,created_at) VALUES ('test',0)").run()
     env.DB.prepare(
       `INSERT INTO bookings(id,customer,request_key,mode,area,service,duration,day,hour,start_at,end_at,price,name,phone,created_at,updated_at)
- VALUES (?,'test','sample','spa','Quận 3',1,60,?,'12:00',?,?,460000,'Khách thử','0900000000',0,0)`,
+ VALUES (?,'test','sample','spa','TP. Buôn Ma Thuột',1,60,?,'12:00',?,?,460000,'Khách thử','0900000000',0,0)`,
     )
       .bind(
         crypto.randomUUID(),
@@ -56,7 +56,7 @@ test('owner can review, approve a spa request and see its assigned technician', 
   await admin(page, true)
   await expect(page.getByText('Khách thử', { exact: false })).toBeVisible()
   await page.getByLabel('Kỹ thuật viên').fill('Kỹ thuật viên thử')
-  await page.getByLabel('Tên và địa chỉ spa').fill('Tiệm thử, Quận 3')
+  await page.getByLabel('Tên và địa chỉ spa').fill('Tiệm thử, Buôn Ma Thuột')
   await page.getByRole('button', { name: 'Duyệt lịch' }).click()
   await expect(page.locator('article').getByText('Đã xác nhận')).toBeVisible()
   await expect(page.getByText('Kỹ thuật viên · Kỹ thuật viên thử')).toBeVisible()
@@ -72,8 +72,18 @@ test('owner configures business, area, spa, staff and price on mobile', async ({
     await expect(page.locator('.editor')).toHaveCount(0)
   }
   await click('Khu vực')
+  const city = 'Địa danh hiển thị trên website'
+  await click('Sửa TP. Buôn Ma Thuột')
+  await expect(field(city)).toHaveValue('Buôn Ma Thuột, Đắk Lắk')
+  await field(city).fill('Đắk Lắk')
+  await expect(page.locator('.editor .note')).toContainText('TP. Buôn Ma Thuột, Đắk Lắk')
+  if (process.env.SNAPSHOTS) await page.screenshot({ path: '.tmp/area-edit.png' })
+  await save()
+  await page.reload()
+  await click('Khu vực')
+  await expect(page.locator('main .note b')).toHaveText('Đắk Lắk')
   await click('Thêm khu vực')
-  await field('Tên khu vực').fill('Phú Nhuận')
+  await field('Tên khu vực').fill('Tân Lợi')
   await save()
   await click('Spa')
   await click('Thêm spa')
@@ -96,6 +106,7 @@ test('owner configures business, area, spa, staff and price on mobile', async ({
   await save()
   await click('Cấu hình chung')
   await click('Chỉnh sửa cấu hình')
+  await expect(field(city)).toHaveValue('Đắk Lắk')
   await field('Tên thương hiệu').fill('FamilyBox Demo')
   await save()
   const data = await (await worker.fetch(new Request(url + '/catalog'), env)).json()
@@ -105,7 +116,9 @@ test('owner configures business, area, spa, staff and price on mobile', async ({
   expect(data.spas[0].prices[0].price).toBe(455000)
   if (process.env.SNAPSHOTS) await page.screenshot({ path: '.tmp/config.png' })
   expect(data.managedStaff).toBe(true)
-  expect(data.areas.at(-1).name).toBe('Phú Nhuận')
+  expect(data.areas.at(-1).name).toBe('Tân Lợi')
+  expect(data.city).toBe('Đắk Lắk')
+  expect(data.areas[0]).not.toHaveProperty('city')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   await click('Doanh thu')
   await expect(page.getByText('Tổng thu trực tiếp')).toBeVisible()
@@ -161,8 +174,8 @@ test('customer picks an actual spa and shift, owner collects cash and reads one 
       shifts: [],
       home: true,
       share: 68,
-      lat: 10.77,
-      lng: 106.7,
+      lat: 12.684,
+      lng: 108.05,
     },
   ]
   const put = await worker.fetch(

@@ -6,6 +6,7 @@ import {
   cancelCost,
   dayLabel,
   firstDay,
+  locationLabel,
   modes,
   money,
   price,
@@ -279,7 +280,7 @@ export function Summary({ booking: b, today }: { booking: Search | Booking; toda
           saved?.address ||
           saved?.requestedVenue ||
           (spa ? spa.name + ' · ' + spa.address : modes[b.mode])}
-        , {b.area}, {saved?.city || catalog.city}
+        , {locationLabel(b.area, saved ? saved.city : catalog.city)}
       </p>
       {!saved?.technician && (b.techName || saved?.suggested) && (
         <p>
