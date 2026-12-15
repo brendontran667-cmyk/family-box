@@ -686,6 +686,12 @@ select {
 .result .pills {
   margin-bottom: 0;
 }
+.availability-hint {
+  margin-top: 6px !important;
+}
+.appointment .availability-label {
+  margin-top: 10px;
+}
 .empty {
   text-align: center;
   padding-block: 24px;

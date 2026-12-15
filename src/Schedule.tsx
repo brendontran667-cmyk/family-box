@@ -207,17 +207,31 @@ export function Results({
         </p>
       ) : times.length > 0 ? (
         <>
-          <h3>{managed ? 'Tự động chọn kỹ thuật viên' : 'Giờ mong muốn'}</h3>
-          {managed && query.mode === 'home' && (
-            <small>Thêm ghim ở bước tiếp theo để ưu tiên người gần bạn.</small>
+          <h3>
+            {managed && people.size > 0
+              ? 'Chọn kỹ thuật viên và giờ'
+              : managed
+                ? 'Chọn giờ hẹn'
+                : 'Giờ mong muốn'}
+          </h3>
+          {managed && people.size > 0 ? (
+            <p className="muted availability-hint">
+              Chọn giờ ngay trong hồ sơ của người bạn muốn đặt.
+            </p>
+          ) : (
+            <>
+              {managed && query.mode === 'home' && (
+                <small>Thêm ghim ở bước tiếp theo để ưu tiên người gần bạn.</small>
+              )}
+              <div className="pills">
+                {times.map((hour) => (
+                  <button key={hour} aria-label={'Chọn lúc ' + hour} onClick={() => choose(hour)}>
+                    {hour}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
-          <div className="pills">
-            {times.map((hour) => (
-              <button key={hour} aria-label={'Chọn lúc ' + hour} onClick={() => choose(hour)}>
-                {hour}
-              </button>
-            ))}
-          </div>
           {Array.from(people.values()).map((o) => (
             <article key={o.techId} className="appointment">
               <div className="tech">
@@ -241,6 +255,7 @@ export function Results({
                 </div>
               </div>
               {o.bio && <p>{o.bio}</p>}
+              <small className="availability-label">Giờ còn trống</small>
               <div className="pills">
                 {current?.slots.map((slot) => {
                   const choice = slot.options.find((x) => x.techId === o.techId)
@@ -412,7 +427,9 @@ export function Checkout({
         </>
       ) : (
         <p className="notice">
-          {catalog.brand} sẽ liên hệ để xác nhận tiệm và giờ hẹn tại {booking.area}.
+          {booking.spaId != null
+            ? `Yêu cầu đang gửi tới ${catalog.spas.find((spa) => spa.id === booking.spaId)?.name ?? 'tiệm đã chọn'}. ${catalog.brand} sẽ liên hệ xác nhận giờ trước khi chốt lịch.`
+            : `${catalog.brand} sẽ liên hệ xác nhận tiệm phù hợp và giờ hẹn tại ${booking.area}.`}
         </p>
       )}
       <p className="muted">
