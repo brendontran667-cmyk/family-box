@@ -14,7 +14,7 @@ export function distance(a, b) {
 export const venueName = (s) => s.name + ' · ' + s.address
 export function validateSearch(c, b, now) {
   const area = c.areas.find((a) => a.active && a.name === b.area)
-  const service = c.services[b.service]
+  const service = c.services.find((s) => s.id === b.service)
   check(c.accepting, 409, 'Đang tạm ngừng nhận lịch.')
   check(
     area &&
@@ -39,6 +39,12 @@ export function working(p, day, hour, end) {
   )
 }
 export async function schedule(env, from, to) {
+  if (env.store) {
+    const rows = await env.store.query('bookings', 'end_at', 'GREATER_THAN', from - 86400000)
+    return rows
+      .filter((b) => b.status === 'confirmed' && b.start_at < to + 86400000)
+      .map((b) => ({ ...b, ...b.detail }))
+  }
   return (
     await env.DB.prepare(
       `SELECT day,mode,start_at,end_at,technician_key,venue_key,
@@ -129,12 +135,14 @@ export async function availableTimes(env, c, b, now, point) {
 }
 export async function availability(env, c, b, now) {
   const result = await availableTimes(env, c, b, now)
-  const ratings = (
-    await env.DB.prepare(
-      `SELECT tech_id,COUNT(*) AS count,ROUND(AVG(stars),1) AS stars
+  const ratings = env.store
+    ? await ratingsFor(env.store)
+    : (
+        await env.DB.prepare(
+          `SELECT tech_id,COUNT(*) AS count,ROUND(AVG(stars),1) AS stars
  FROM receipts JOIN reviews USING(booking) WHERE tech_id IS NOT NULL GROUP BY tech_id`,
-    ).all()
-  ).results
+        ).all()
+      ).results
   const lookup = new Map(ratings.map((r) => [r.tech_id, r]))
   for (const slot of result)
     for (const option of slot.options) {
@@ -142,4 +150,16 @@ export async function availability(env, c, b, now) {
       if (rating) Object.assign(option, { rating: rating.stars, count: rating.count })
     }
   return { version: c.version, slots: result }
+}
+
+async function ratingsFor(store) {
+  const map = new Map()
+  for (const r of await store.query('receipts', 'stars', 'GREATER_THAN', 0)) {
+    if (r.tech_id == null) continue
+    const x = map.get(r.tech_id) ?? { tech_id: r.tech_id, count: 0, stars: 0 }
+    x.count++
+    x.stars += r.stars
+    map.set(r.tech_id, x)
+  }
+  return [...map.values()].map((r) => ({ ...r, stars: Math.round((r.stars * 10) / r.count) / 10 }))
 }

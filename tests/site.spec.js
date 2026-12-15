@@ -61,6 +61,10 @@ for (const width of [1440, 390]) {
     await snap(page, width + '-results')
     if (width === 1440) await button(modal, /Tại nhà/).click()
     await button(modal, /Chọn lúc 18:00/).click()
+    if (process.env.LIVE_CHECK) {
+      await expect(modal.getByLabel('Email', { exact: true })).toBeVisible()
+      return
+    }
     await expect(modal).toContainText('Authenticator')
     if (!process.env.SUBMIT_TEST && new URL(page.url()).hostname !== '127.0.0.1') return
     await button(modal, /Tạo tài khoản/).click()

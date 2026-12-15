@@ -1,0 +1,109 @@
+// TN SPA. Only the dedicated Worker identity may access these documents.
+// system/business contains the versioned catalog, areas, personnel and theme.
+// system/guard holds a monotone revision for atomic multi-document writes.
+// customers/{uid} holds a verified email and creation date. legacy/{id}
+// retains the old OTP counter and an optional, one-time new account link.
+// bookings/{id} holds customer, appointment, price, status, contact, and detail.
+// receipts/{id} holds the immutable cash split and optional settlement/review.
+// images/{key}-0 or -1 stores one binary chunk. limits/{hash} holds counters.
+// No browser, including a signed-in admin, receives the Worker identity.
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+    function isAuthenticated() { return request.auth != null; }
+    function isOwner() {
+      return isAuthenticated() && request.auth.uid == 'o0Elew4L5xZAn9CPgwNx1P882eU2'
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+    function uidUnchanged() { return resource.data.id == request.resource.data.id; }
+    function uidNotModified(uid) { return uid == request.resource.data.id; }
+    function isValidUser(uid) {
+      let d=request.resource.data;
+      return uidNotModified(uid) && d.keys().hasOnly(['id','email','created_at'])
+        && d.email is string && d.email.size() <= 320 && d.created_at is int;
+    }
+    function validSettings() {
+      let d=request.resource.data;
+      return d.version is int && d.version >= 0 && d.brand is string && d.areas is list
+        && d.services is list && d.spas is list && d.staff is list && d.theme is map
+        && d.accepting is bool && d.services.size() > 0 && d.areas.size() > 0;
+    }
+    function validGuard() {
+      let d=request.resource.data;
+      return d.keys().hasOnly(['revision']) && d.revision is int && d.revision>=0;
+    }
+    function validBooking(id) {
+      let d=request.resource.data;
+      return uidNotModified(id) && d.customer is string && d.price is int && d.price>0 &&
+        d.start_at is int && d.end_at is int && d.end_at>d.start_at && d.mode in ['home','spa'] &&
+        d['service'] is int && d.duration is int && d.detail is map &&
+        d.status in ['pending','confirmed','declined','cancelled'];
+    }
+    function validReceipt(id) {
+      let d=request.resource.data;
+      return d.booking==id && d.amount is int && d.tip is int && d.amount>0 && d.tip>=0
+        && d.amount+d.tip == d.platform+d.tech_amount+d.spa_amount
+        && (!('stars' in d) || (d.stars is int && d.stars>=1 && d.stars<=5));
+    }
+    function validLegacy(id) {
+      let d=request.resource.data;
+      return uidNotModified(id) && d.keys().hasOnly(['id','created_at','last_step','linked'])
+        && d.created_at is int && d.last_step is int;
+    }
+    function validLimit() {
+      let d=request.resource.data;
+      return d.keys().hasOnly(['hits','expires_at']) && d.hits is int && d.hits>0 && d.expires_at is int;
+    }
+    function validImage() {
+      let d=request.resource.data;
+      return d.keys().hasOnly(['parts','bytes']) && d.parts in [1,2] &&
+        d['bytes'] is bytes && d['bytes'].size()>0 && d['bytes'].size()<=700000;
+    }
+    match /system/business {
+      allow get: if isOwner();
+      allow create: if isOwner() && validSettings();
+      allow update: if isOwner() && validSettings() && request.resource.data.version == resource.data.version+1;
+    }
+    match /system/guard {
+      allow get: if isOwner();
+      allow create: if isOwner() && validGuard() && request.resource.data.revision==0;
+      allow update: if isOwner() && validGuard() && request.resource.data.revision==resource.data.revision+1;
+    }
+    match /customers/{uid} {
+      allow get: if isOwner();
+      allow create: if isOwner() && isValidUser(uid);
+      allow update: if isOwner() && isValidUser(uid) && uidUnchanged() && request.resource.data.created_at==resource.data.created_at;
+    }
+    match /legacy/{id} {
+      allow get: if isOwner();
+      allow create: if isOwner() && validLegacy(id) && !('linked' in request.resource.data);
+      allow update: if isOwner() && validLegacy(id) && uidUnchanged() && !('linked' in resource.data)
+        && request.resource.data.linked is string && request.resource.data.last_step>resource.data.last_step;
+    }
+    match /bookings/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validBooking(id);
+      allow update: if isOwner() && validBooking(id) && uidUnchanged() &&
+        request.resource.data.price==resource.data.price && request.resource.data['service']==resource.data['service'] &&
+        (request.resource.data.customer==resource.data.customer ||
+          getAfter(/databases/$(database)/documents/legacy/$(resource.data.customer)).data.linked==request.resource.data.customer);
+    }
+    match /receipts/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validReceipt(id);
+      allow update: if isOwner() && validReceipt(id) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['settled_at','stars','comment','reviewed_at']);
+    }
+    match /images/{id} {
+      allow get,delete: if isOwner();
+      allow create: if isOwner() && validImage();
+    }
+    match /limits/{hash} {
+      allow get: if isOwner();
+      allow create,update: if isOwner() && validLimit();
+    }
+    match /{document=**} {
+      allow read,write: if false;
+    }
+ }
+}

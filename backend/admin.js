@@ -1,5 +1,5 @@
 import { style } from './panel-style.js'
-export function adminPage(allowed, script, brand, view) {
+export function adminPage(allowed, script, brand, view, firebase) {
   const nonce = crypto.randomUUID()
   const label = brand.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
   const back = encodeURIComponent(
@@ -9,7 +9,7 @@ export function adminPage(allowed, script, brand, view) {
   return new Response(
     `<!doctype html><html lang="vi"><head><meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1"><title>${label} · Quản trị</title>
- <style nonce="${nonce}">${style}</style></head><body><div id="root">${
+ <style nonce="${nonce}">${style}</style></head><body><div id="root"${firebase ? ' data-config="' + encodeURIComponent(JSON.stringify(firebase)) + '" data-brand="' + encodeURIComponent(brand) + '"' : ''}>${
    allowed
      ? '<p>Đang mở trang quản trị…</p>'
      : '<section class="login"><b>' +
@@ -23,7 +23,7 @@ export function adminPage(allowed, script, brand, view) {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'private, no-store',
-        'Content-Security-Policy': `default-src 'none'; frame-ancestors 'none'; connect-src 'self'; img-src 'self' data: blob: https://brendontran667-cmyk.github.io; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'`,
+        'Content-Security-Policy': `default-src 'none'; frame-ancestors 'none'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src 'self' data: blob: https://brendontran667-cmyk.github.io; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; base-uri 'none'; form-action 'none'`,
         'Referrer-Policy': 'no-referrer',
         'X-Frame-Options': 'DENY',
       },

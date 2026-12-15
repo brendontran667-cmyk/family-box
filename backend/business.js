@@ -1,6 +1,6 @@
 import { services, defaultArea } from '../src/booking.ts'
 import { check } from './auth.js'
-import { nextId, areaDeletionBlock } from './records.js'
+import { nextId, areaDeletionBlock, serviceDeletionBlock } from './records.js'
 import { defaultTheme, textLimits, hexColor } from '../src/theme.ts'
 import { withImages } from './media.js'
 
@@ -39,6 +39,11 @@ const defaults = {
   staff: [],
 }
 export async function settings(env) {
+  if (env.store) {
+    const config = await env.store.get('system/business')
+    check(config, 503, 'Chưa có dữ liệu kinh doanh.')
+    return config
+  }
   const row = await env.DB.prepare('SELECT version,config FROM business WHERE id=1').first()
   if (!row) return structuredClone(defaults)
   const c = { ...JSON.parse(row.config), version: row.version }
@@ -66,6 +71,13 @@ export async function settings(env) {
   return updated ? { ...c, version: updated.version } : settings(env)
 }
 export function publicConfig(c) {
+  // Older public clients use array indices as IDs. Never expose a deleted name
+  // or shift a remaining service into a previously booked slot.
+  const catalog = []
+  for (const s of c.services) {
+    while (catalog.length < s.id) catalog.push({ id: catalog.length, active: false })
+    catalog.push(s.active ? s : { id: s.id, active: false })
+  }
   const areas = c.areas.filter((a) => a.active)
   const activeAreas = new Set(areas.map((a) => a.id))
   const {
@@ -103,7 +115,7 @@ export function publicConfig(c) {
     lateFee,
     accepting,
     areas,
-    services: c.services.map((s) => (s.active ? s : { id: s.id, active: false })),
+    services: catalog,
     managedSpas: c.spas.length > 0,
     managedStaff: c.staff.length > 0,
     spas: c.spas
@@ -260,7 +272,9 @@ function validate(c, old) {
     valid(Array.isArray(s.prices) && s.prices.length <= 300, 'Kiểm tra bảng giá spa.')
     const seen = new Set()
     s.prices = s.prices.filter(
-      (p) => s.services.includes(p.service) && c.services[p.service]?.minutes.includes(p.duration),
+      (p) =>
+        s.services.includes(p.service) &&
+        c.services.find((v) => v.id === p.service)?.minutes.includes(p.duration),
     )
     for (const p of s.prices) {
       const key = p.service + '-' + p.duration
@@ -329,13 +343,20 @@ export async function saveSettings(env, c) {
 }
 
 export async function deleteRecord(env, { type, id, version }, now) {
-  valid((type === 'staff' || type === 'areas') && Number.isSafeInteger(id) && id >= 0)
+  valid(['staff', 'areas', 'services'].includes(type) && Number.isSafeInteger(id) && id >= 0)
   const c = await settings(env)
   const stale = 'Cấu hình đã thay đổi. Hãy tải lại trang.'
   check(version === c.version, 409, stale)
   const item = c[type].find((entry) => entry.id === id)
   check(item, 404, 'Không tìm thấy hồ sơ. Hãy tải lại trang.')
   const isArea = type === 'areas'
+  const isService = type === 'services'
+  if (isService) {
+    const block = serviceDeletionBlock(c, id)
+    check(!block, 409, block)
+    for (const p of [...c.spas, ...c.staff]) p.services = p.services.filter((n) => n !== id)
+    for (const spa of c.spas) spa.prices = (spa.prices ?? []).filter((p) => p.service !== id)
+  }
   if (isArea) {
     const block = areaDeletionBlock(c, id)
     check(!block, 409, block)
@@ -346,22 +367,48 @@ export async function deleteRecord(env, { type, id, version }, now) {
 
   // The version and booking checks must be part of this same write. A booking
   // can arrive or be confirmed after the owner opens the confirmation dialog.
-  const linked = isArea
-    ? `json_extract(detail,'$.areaId')=? OR (json_extract(detail,'$.areaId') IS NULL AND area=?)`
-    : `(CASE WHEN status='pending' THEN json_extract(detail,'$.preferred')
+  if (env.store) {
+    const upcoming = await env.store.query('bookings', 'end_at', 'GREATER_THAN', now)
+    const linked = upcoming.some((b) => {
+      const d = b.detail ?? {}
+      if (b.status !== 'confirmed' && !(b.status === 'pending' && b.start_at > now)) return false
+      if (isService) return b.service === id
+      if (isArea) return d.areaId == null ? b.area === item.name : d.areaId === id
+      if (b.status === 'pending') return d.preferred === id
+      return d.techId == null
+        ? b.technician_key === item.name.toLowerCase() || b.technician === item.name
+        : d.techId === id
+    })
+    check(
+      !linked,
+      409,
+      'Còn lịch chờ duyệt hoặc lịch đã xác nhận chưa kết thúc. Hãy kiểm tra mục Điều phối lịch hẹn trước khi xóa.',
+    )
+    return withImages(env, c, old)
+  }
+  const linked = isService
+    ? 'service=?'
+    : isArea
+      ? `json_extract(detail,'$.areaId')=? OR (json_extract(detail,'$.areaId') IS NULL AND area=?)`
+      : `(CASE WHEN status='pending' THEN json_extract(detail,'$.preferred')
              ELSE json_extract(detail,'$.techId') END)=?
        OR (status='confirmed' AND json_extract(detail,'$.techId') IS NULL
            AND (technician_key=? OR technician=?))`
-  const params = isArea ? [id, item.name] : [id, item.name.toLowerCase(), item.name]
+  const params = isService
+    ? [id]
+    : isArea
+      ? [id, item.name]
+      : [id, item.name.toLowerCase(), item.name]
   return withImages(env, c, old, async (json) => {
     const row = await env.DB.prepare(
-      `UPDATE business SET config=?, version=version+1 WHERE id=1 AND version=?
+      `INSERT INTO business(id,version,config) SELECT 1,?+1,?
+     WHERE COALESCE((SELECT version FROM business WHERE id=1),0)=?
      AND NOT EXISTS (
        SELECT 1 FROM bookings WHERE ((status='pending' AND start_at>?) OR (status='confirmed' AND end_at>?))
        AND (${linked})
-     ) RETURNING version`,
+     ) ON CONFLICT(id) DO UPDATE SET config=excluded.config, version=excluded.version RETURNING version`,
     )
-      .bind(json, version, now, now, ...params)
+      .bind(version, json, version, now, now, ...params)
       .first()
     if (!row) {
       check((await settings(env)).version === version, 409, stale)

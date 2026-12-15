@@ -1,3 +1,7 @@
+import { authenticated, webConfig, saveCustomer } from './firebase.js'
+import { firestore, photos } from './firestore.js'
+import { importLegacy, verifyImport } from './migrate.js'
+import { linkLegacy } from './auth.js'
 import { check, identify, register, verify } from './auth.js'
 import {
   cancel,
@@ -46,11 +50,29 @@ export default {
     const reply = (data, status = 200) => Response.json(data, { status, headers: header })
     try {
       const now = Date.now()
+      const firebase = !!env.FIREBASE_WEB
+      check(firebase || env.LOCAL_ORIGIN, 503, 'Chưa cấu hình Firebase.')
+      if (firebase && method !== 'OPTIONS' && path !== '/') {
+        check(env.AUTH_KEY?.length >= 64, 503, 'Máy chủ chưa sẵn sàng.')
+        const store = firestore(env)
+        if (env.IMPORT_LEGACY === 'yes') await importLegacy(env, store)
+        if (path === '/health' && method === 'GET' && env.IMPORT_LEGACY === 'yes') {
+          const verified = await verifyImport(env, store)
+          return reply({ ok: true, images: true, storage: 'firestore', auth: 'firebase', verified })
+        }
+        env = { ...env, DB: undefined, BUCKET: photos(store), store }
+      }
       if (admin) {
+        if (firebase && path === '/admin' && method === 'GET')
+          return adminPage(true, env.ADMIN_JS, (await settings(env)).brand, null, webConfig(env))
+        const emailUser = firebase ? await authenticated(env, request, now) : null
         const owner = !!(
           env.OWNER_EMAIL &&
-          request.headers.get('oai-authenticated-user-id') &&
-          request.headers.get('oai-authenticated-user-email')?.toLowerCase() === env.OWNER_EMAIL
+          (firebase
+            ? emailUser.email === env.OWNER_EMAIL.trim().toLowerCase()
+            : request.headers.get('oai-authenticated-user-id') &&
+              request.headers.get('oai-authenticated-user-email')?.toLowerCase() ===
+                env.OWNER_EMAIL)
         )
         if (path === '/admin' && method === 'GET')
           return adminPage(
@@ -64,6 +86,9 @@ export default {
           403,
           'Chỉ chủ sở hữu được thực hiện thao tác này.',
         )
+        if (firebase && method === 'POST') await env.store.begin()
+        if (firebase && path === '/ops/identity' && method === 'GET')
+          return reply({ email: emailUser.email })
         if (path === '/ops/config' && method === 'GET') return reply(await settings(env))
         if (path.startsWith('/ops/media/') && method === 'GET')
           return await readImage(
@@ -107,27 +132,52 @@ export default {
           'Access-Control-Max-Age': '600',
         })
       if (method === 'OPTIONS') return new Response(null, { status: 204, headers: header })
-      check(env.DB && env.AUTH_KEY?.length >= 64, 503, 'Dịch vụ chưa sẵn sàng.')
+      check((firebase || env.DB) && env.AUTH_KEY?.length >= 64, 503, 'Dịch vụ chưa sẵn sàng.')
       if (path === '/health' && method === 'GET') {
+        if (firebase) {
+          await settings(env)
+          const lock = await env.store.get('system/guard')
+          check(lock, 503, 'Chưa hoàn tất chuyển dữ liệu.')
+          return reply({ ok: true, images: true, storage: 'firestore', auth: 'firebase' })
+        }
         await env.DB.prepare('SELECT 1 FROM bookings LIMIT 1').first()
         return reply({ ok: true, images: Boolean(env.BUCKET) })
       }
-      if (path === '/catalog' && method === 'GET') return reply(publicConfig(await settings(env)))
+      if (path === '/catalog' && method === 'GET') {
+        const data = publicConfig(await settings(env))
+        if (firebase) data.firebase = webConfig(env)
+        return reply(data)
+      }
       if (path.startsWith('/media/') && method === 'GET')
         return await readImage(env, await settings(env), path.slice('/media/'.length), header)
       if (path === '/availability' && method === 'POST')
         return reply(await availability(env, await settings(env), await input(request), now))
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown'
-      if (method === 'POST' && path === '/register') {
+      if (!firebase && method === 'POST' && path === '/register') {
         await input(request)
         return reply(await register(env, ip, now), 201)
       }
-      if (method === 'POST' && path === '/verify')
+      if (!firebase && method === 'POST' && path === '/verify')
         return reply(await verify(env, ip, await input(request), now))
-      const user = await identify(env, request, now)
+      const user = firebase
+        ? await authenticated(env, request, now)
+        : await identify(env, request, now)
+      if (
+        firebase &&
+        method === 'POST' &&
+        (path === '/link-legacy' || path.startsWith('/bookings'))
+      )
+        await env.store.begin()
+      if (firebase && method === 'POST' && path === '/identity')
+        return reply(await saveCustomer(env.store, user, now))
+      if (firebase && method === 'POST' && path === '/link-legacy')
+        return reply(await linkLegacy(env, ip, await input(request), now, user.id))
+      if (firebase && method === 'POST' && path === '/bookings')
+        await saveCustomer(env.store, user, now)
       if (method === 'POST' && /^\/bookings\/[0-9a-f-]{36}\/review$/.test(path))
         return reply(await review(env, path.split('/')[2], user.id, await input(request), now))
       if (path === '/logout' && method === 'POST') {
+        if (firebase) return reply({ ok: true })
         await env.DB.prepare(
           'UPDATE customers SET session_hash=NULL,expires_at=NULL WHERE session_hash=?',
         )
@@ -144,6 +194,7 @@ export default {
     } catch (e) {
       if (Number.isInteger(e.status) && e.status >= 400 && e.status < 500)
         return reply({ error: e.message }, e.status)
+      console.error('TN SPA API', e.name, e.code ?? e.http ?? 'unknown')
       return reply({ error: 'Chưa thể xử lý yêu cầu. Hãy kiểm tra lịch và thử lại.' }, 500)
     }
   },

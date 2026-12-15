@@ -452,3 +452,18 @@ test('customer picks an actual spa and shift, owner collects cash and reads one 
   await op('Đánh giá')
   await expect(page.getByText('Dịch vụ tốt')).toBeVisible()
 })
+
+test('mobile owner can cancel then confirm deletion of a service and reload', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await admin(page)
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  await click('Dịch vụ')
+  await click('Xóa Massage cổ vai gáy')
+  await click('Hủy')
+  await click('Xóa Massage cổ vai gáy')
+  await click('Xác nhận xóa')
+  await expect(page.getByText(/Đã xóa dịch vụ/)).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Sửa Massage chân' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Xóa Massage cổ vai gáy' })).toHaveCount(0)
+})

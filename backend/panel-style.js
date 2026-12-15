@@ -49,4 +49,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:10px;text
 @media(max-width:900px){aside{position:static;width:100%;padding:12px 16px;display:grid;grid-template-columns:1fr auto;align-items:center}.brand{font-size:24px;padding:0}aside a{grid-area:1/2;padding:6px}nav{display:flex;overflow:auto;grid-column:1/-1;margin-top:10px}nav button{padding:9px 12px;font-size:14px}main{margin:0;padding:20px 16px}h1{font-size:27px}.metric{padding:16px}}
 @media(max-width:540px){.grid{grid-template-columns:1fr;gap:12px}article,form.editor{padding:15px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric strong{font-size:18px}.filters select,.filters input{max-width:none}fieldset{min-width:0}.row>label{flex-basis:120px}}
 ${appearanceStyle}
+${typeof __MAIL_CSS__ !== 'undefined' ? __MAIL_CSS__ : ''}
+.login .notice{color:#155441}.login .link{color:#155441}
+@media(max-width:900px){.owner-exit{grid-area:1/2;padding:6px}.login{margin:5vh auto;padding:22px}}
 `

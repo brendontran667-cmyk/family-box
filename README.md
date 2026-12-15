@@ -16,7 +16,7 @@ Vào [Quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site
 
 ### Quản lý kinh doanh
 
-Đăng nhập [trang quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin) bằng tài khoản ChatGPT của chủ sở hữu. Dùng **Cấu hình chung** để sửa thương hiệu, điện thoại, thành phố, giờ bắt đầu và kết thúc, khoảng cách giữa giờ hẹn, số ngày mở lịch, thời gian đặt trước, dự phòng di chuyển, tỷ lệ chia và quy tắc hủy. Có thể tạm ngừng nhận đơn khi cần chỉnh sửa nhiều mục. Bấm **Lưu thay đổi** sau mỗi lần sửa.
+Đăng nhập [trang quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin) bằng email đã xác minh của chủ spa và mật khẩu Firebase. Lần đầu, mở thư đặt mật khẩu hoặc chọn **Quên mật khẩu?** để yêu cầu liên kết mới. Dùng **Cấu hình chung** để sửa thương hiệu, điện thoại, thành phố, giờ bắt đầu và kết thúc, khoảng cách giữa giờ hẹn, số ngày mở lịch, thời gian đặt trước, dự phòng di chuyển, tỷ lệ chia và quy tắc hủy. Có thể tạm ngừng nhận đơn khi cần chỉnh sửa nhiều mục. Bấm **Lưu thay đổi** sau mỗi lần sửa.
 
 1. **Khu vực → Chỉnh sửa → Địa danh hiển thị trên website** đổi tên hiển thị chung trên trang chủ và khi đặt lịch. **Tên khu vực** là tên từng vùng trong danh sách. Hiện chỉ mở Buôn Ma Thuột, Đắk Lắk, với bán kính 5 km. Kiểm tra tọa độ tâm và bán kính trước khi lưu. Hệ thống kiểm tra ghim khi đặt và duyệt lịch. Người điều phối cần xác minh địa chỉ nhập bằng chữ trước khi duyệt.
 2. **Dịch vụ** quản lý tên, mô tả, ảnh minh họa, thời lượng và đơn giá tại nhà hoặc spa. Giá nhập bằng đồng Việt Nam.
@@ -27,11 +27,12 @@ Vào [Quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site
 7. **Doanh thu** tổng hợp theo tháng thu tiền, có bộ lọc kỹ thuật viên và spa, xuất CSV, đối soát từng phiếu. Khi buổi đã kết thúc và thực thu tiền, nhập tip nếu có và xác nhận số tiền tại mục điều phối. Mỗi đơn chỉ ghi thu một lần. Đánh dấu đối soát khi đã thanh toán cho các bên. Nếu khách không sử dụng dịch vụ, chọn **Không thực hiện dịch vụ**.
 8. **Đánh giá** hiển thị nhận xét và điểm của khách theo tháng thu, tiệm và kỹ thuật viên. Mỗi tài khoản chỉ được đánh giá một lần cho mỗi đơn của mình đã ghi thu trong 30 ngày sau buổi. Khách khác chỉ xem điểm trung bình và số lượt của kỹ thuật viên khi chọn lịch.
 
-### Xóa kỹ thuật viên hoặc khu vực
+### Xóa dịch vụ, kỹ thuật viên hoặc khu vực
 
-Trong **Kỹ thuật viên** hoặc **Khu vực**, chọn **Xóa** bên cạnh **Chỉnh sửa**, kiểm tra tên rồi chọn **Xác nhận xóa**. Thao tác xóa hồ sơ và ca làm không thể hoàn tác. Lịch hẹn cũ, phiếu thu và đánh giá được giữ nguyên. Để tạm ngừng, chọn **Chỉnh sửa** và bỏ chọn **Đang hoạt động**.
+Trong **Dịch vụ**, **Kỹ thuật viên** hoặc **Khu vực**, chọn **Xóa** bên cạnh **Chỉnh sửa**, kiểm tra tên rồi chọn **Xác nhận xóa**. Thao tác xóa hồ sơ và ca làm không thể hoàn tác. Lịch hẹn cũ, phiếu thu và đánh giá được giữ nguyên. Để tạm ngừng, chọn **Chỉnh sửa** và bỏ chọn **Đang hoạt động**.
 
 - Nếu còn đơn chờ duyệt chưa đến giờ hoặc lịch đã xác nhận chưa kết thúc, kiểm tra **Điều phối lịch hẹn** trước khi xóa. Có thể phân công người khác khi duyệt đơn chờ.
+- Xóa dịch vụ sẽ gỡ luôn ảnh, giá riêng và phân công liên quan. Cần giữ một dịch vụ đang hoạt động và chọn dịch vụ thay thế nếu kỹ thuật viên hoặc spa chỉ phụ trách dịch vụ này. Mã đã xóa không được cấp lại.
 - Để xóa một khu vực, chuyển các spa và kỹ thuật viên liên quan sang khu vực phù hợp. Luôn giữ ít nhất một khu vực đang mở.
 - Khi xóa kỹ thuật viên cuối cùng, khách vẫn có thể gửi yêu cầu chờ duyệt. Người điều phối nhập tên người phục vụ khi duyệt. Để dừng nhận lịch, vào **Cấu hình chung** và tắt **Mở nhận yêu cầu đặt lịch**.
 
@@ -42,23 +43,24 @@ Chưa có hồ sơ đối tác thì điều phối nhập tên người phục v
 ## Đặt lịch
 
 1. Chọn hình thức, dịch vụ, khu vực, ngày giờ và tiệm nếu có. Khung giờ hiển thị theo giờ Việt Nam. Chọn kỹ thuật viên cụ thể hoặc chọn giờ để hệ thống gợi ý. Ca trống được kiểm tra định kỳ mỗi 20 giây và kiểm tra lại trước khi duyệt.
-2. Lần đầu chọn **Tạo tài khoản**. Quét QR trong vòng 10 phút bằng ứng dụng Authenticator. Nếu dùng cùng điện thoại, nhập khóa thiết lập theo thời gian và đặt tên tài khoản theo mã FamilyBox. Không chia sẻ mã QR hay khóa. Chưa có chức năng khôi phục nếu mất ứng dụng.
-3. Nhập OTP 6 số. Khi đăng nhập lại, lấy mã tài khoản 16 ký tự trong Authenticator và nhập OTP mới.
+2. Chọn **Lần đầu? Tạo tài khoản**. Điền email và mật khẩu ít nhất 8 ký tự. Mở liên kết Firebase gửi, rồi quay lại chọn **Tôi đã xác nhận email**. Kiểm tra thư rác hoặc bấm **Gửi lại email xác nhận** nếu cần.
+3. Khi quay lại, dùng email và mật khẩu. Nếu từng dùng Authenticator, đăng nhập bằng email đã xác minh rồi vào **Lịch hẹn của tôi → Liên kết lịch cũ từ Authenticator**. Nhập mã tài khoản 16 ký tự và OTP để chuyển lịch một lần sang email này.
 4. Nhập họ tên và số điện thoại liên hệ. Nếu đặt tại nhà, nhập địa chỉ và tùy chọn ghim bản đồ. Định vị chỉ chạy khi bấm nút. Các ô bản đồ khu vực đang xem do [OpenStreetMap](https://www.openstreetmap.org/copyright) cung cấp.
 5. Mở **Lịch hẹn của tôi** để tải lại trạng thái, hủy hoặc đặt lại. Đơn chờ duyệt được hủy miễn phí. Với lịch đã xác nhận, phí hủy hiển thị chỉ là dự kiến, hệ thống không trừ tiền.
 
 ## Mã nguồn và vận hành
 
-- Ảnh tải lên dùng R2 với binding `BUCKET` trong manifest Sites (`"r2": "BUCKET"`), bên cạnh D1 `DB`. Không đưa ảnh khách hàng hoặc đối tác vào Git. Cấu hình trong D1 chỉ lưu mã ảnh. Trang công khai đọc ảnh từ `/media/` và quản trị viên xem cả ảnh tạm ngừng qua `/ops/media/`. Kiểm tra trường `images` tại `/health` sau khi phát hành để xác nhận kết nối binding.
-
-- [Giao diện React](src/App.tsx) và [API](backend/worker.js) dùng [cấu hình kinh doanh](backend/business.js) và [bộ lọc ca trống](backend/matching.js). Máy chủ tính giá và kiểm tra thời gian, giới hạn ba yêu cầu chờ duyệt còn hiệu lực mỗi tài khoản, chống gửi trùng và từ chối các lịch chồng nhau của cùng khách.
-- [Xác thực](backend/auth.js) dùng TOTP 30 giây, chặn dùng lại và giới hạn số lần thử. Mỗi lần đăng nhập thay thế phiên cũ. Phiên có hạn 12 giờ, phía trình duyệt dùng sessionStorage. Chỉ danh sách yêu thích dùng localStorage. Khi đọc danh sách, máy chủ dọn đơn đã kết thúc hơn 30 ngày. Phiếu thu và phản hồi được lưu riêng, không sao chép số điện thoại và tọa độ của khách vào báo cáo. Không gửi dữ liệu khách vào Git.
-- GitHub Actions kiểm thử, đóng gói API và xuất bản riêng giao diện từ `dist/` khi đẩy lên `main`. Máy chủ triển khai riêng trên Sites. Chạy `npm run build:api` đóng gói cả giao diện quản trị và tạo Worker ESM trong `.tmp/familybox-api/worker/index.js`. Khi phát hành, dùng thư mục `drizzle/` từ [backend](backend/drizzle), binding D1 `DB`, và cấu hình bí mật `AUTH_KEY` (32 byte ngẫu nhiên dạng hex), `OWNER_EMAIL` trên Sites. Giữ nguyên khóa khi nâng cấp vì thay đổi khóa sẽ vô hiệu hóa toàn bộ OTP. Dùng xác thực ChatGPT của Sites cho quyền chủ sở hữu. Không đưa bí mật vào biến Vite. Chỉ thêm migration mới cho cơ sở dữ liệu đang chạy. Đóng gói `dist/server/index.js`, `dist/drizzle/` và manifest Sites của dự án rồi phát hành bằng Sites.
+- [Firebase Authentication](https://console.firebase.google.com/project/tn-spa-bmt-667/authentication/users) quản lý tài khoản. Máy chủ kiểm chữ ký Google, dự án, hạn dùng, trạng thái tài khoản và email đã xác minh. Mọi thao tác quản trị còn phải khớp với `OWNER_EMAIL` ở máy chủ. Khách chỉ thao tác trên lịch của họ. Mục yêu thích vẫn là tuỳ chọn riêng của trình duyệt.
+- [Firestore Standard tại Singapore](https://console.firebase.google.com/project/tn-spa-bmt-667/firestore/databases/-default-/data) lưu danh mục trong `system/business`, phiên bản đồng bộ trong `system/guard`, hồ sơ email trong `customers`, mã định danh Authenticator cũ trong `legacy`, đơn trong `bookings`, phiếu thu và đánh giá trong `receipts`, bộ đếm trong `limits` và ảnh nén trong `images` (mỗi phần tối đa 700.000 byte). Danh sách lịch hiển thị tới 30 ngày sau buổi. Bản ghi Firestore được giữ lại. Sửa dữ liệu kinh doanh qua trang quản trị để cập nhật đồng bộ giá, ca làm, ảnh và lịch hẹn.
+- Trình duyệt không có quyền truy cập Firestore trực tiếp. [Quy tắc Firestore](firestore.rules) chỉ nhận danh tính nội bộ của Worker. Tài khoản kỹ thuật có đuôi `@tn-spa.invalid` trong Firebase Auth là tài khoản máy chủ, không dùng để đăng nhập trang quản trị. Giữ nguyên tài khoản này và khoá `AUTH_KEY` trên Sites. Không đưa khóa, dữ liệu khách hay tập tin xác thực vào Git. Giá trị `FIREBASE_WEB` là JSON cấu hình Web SDK của Firebase, chỉ các trường cấu hình công khai được gửi tới trình duyệt.
+- Mỗi yêu cầu đặt và duyệt đều kiểm tra thông tin dịch vụ, giá và lịch làm. Một giao dịch Firestore ghi đồng thời dữ liệu và phiên bản để phát hiện thay đổi cạnh tranh. Nếu báo xung đột hãy tải lại trước khi thử lại.
+- GitHub Actions xây dựng và phát hành trang khách trên GitHub Pages khi cập nhật main. `npm run build:api` đóng gói Worker và trang quản trị vào `.tmp/familybox-api/worker/index.js` để phát hành bằng Sites. Khai báo `FIREBASE_WEB`, `OWNER_EMAIL` và `AUTH_KEY` trong môi trường Sites. Kiểm tra và phát hành quy tắc riêng bằng `npx -y firebase-tools@latest deploy --only firestore:rules --project tn-spa-bmt-667`.
+- Trong lần chuyển đầu tiên, `IMPORT_LEGACY=yes` sao chép dữ liệu D1 và ảnh R2 vào cơ sở dữ liệu trống trong một lần ghi có điều kiện. Không sao chép phiên đăng nhập. Đối chiếu trường `verified` tại `/health` trước khi có thay đổi mới, sau đó gỡ biến và phát hành lại. Dữ liệu cũ chỉ để đối chiếu. Không chuyển về máy chủ D1 sau khi nhận đơn mới trên Firebase.
 - Máy chủ sản xuất cho phép giao diện từ origin GitHub Pages của chủ dự án. Giữ origin này dành cho mã đáng tin cậy. Không đặt `LOCAL_ORIGIN` khi triển khai. [Kiểm tra API](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/health).
 
 ## Chạy cục bộ bằng Node.js 24
 
-Sau `npm ci`, chạy hai lệnh sau ở hai cửa sổ riêng. API thử nghiệm dùng SQLite trong bộ nhớ, mất dữ liệu khi dừng. Máy chủ thử nghiệm không cấp quyền điều phối.
+Sau `npm ci`, chạy hai lệnh sau ở hai cửa sổ riêng. API thử nghiệm dùng SQLite trong bộ nhớ, mất dữ liệu khi dừng. Máy chủ thử nghiệm giữ chế độ OTP cũ để kiểm tra chuyển đổi và không cấp quyền điều phối. Các bài thử Firebase dùng dữ liệu mô phỏng và mã thông báo ký bằng khoá thử riêng.
 
 ```sh
 npm run dev:api

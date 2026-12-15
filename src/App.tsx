@@ -25,6 +25,8 @@ import {
 import { Finder, Modal, Picker, Switch, titles, type Field } from './Controls'
 import { Guide, History, Results, Checkout, Cancel, Receipt } from './Schedule'
 import { Auth } from './Auth'
+import { EmailForm } from './EmailForm'
+import { LinkHistory } from './LinkHistory'
 import { imageUrl, ServiceImage } from './Media'
 import { api, currentSession, persist, LoginRequired, type Session } from './api'
 
@@ -112,7 +114,11 @@ export default function App() {
       if (document.visibilityState !== 'visible') return
       try {
         const data = await api<{ version: number }>('/catalog', null)
-        if (active && data.version !== catalog.version) window.location.reload()
+        if (
+          active &&
+          (data.version !== catalog.version || 'firebase' in data !== !!catalog.firebase)
+        )
+          window.location.reload()
       } catch {
         /* Keep the existing catalog while offline. Server validates each request. */
       }
@@ -419,7 +425,9 @@ export default function App() {
         <Modal
           title={
             !session && (view === 'history' || view === 'review')
-              ? 'Đăng nhập bằng OTP'
+              ? catalog.firebase
+                ? 'Tài khoản của bạn'
+                : 'Đăng nhập bằng OTP'
               : headings[view]
           }
           close={close}
@@ -476,7 +484,21 @@ export default function App() {
                   </span>
                 </div>
               )}
-              <Auth done={signIn} />
+              {catalog.firebase ? (
+                <EmailForm
+                  done={async (user) => {
+                    const next = {
+                      id: user.uid,
+                      email: user.email!,
+                      expires: Date.now() + 12 * 3600000,
+                    }
+                    await api('/identity', next, {})
+                    signIn(next)
+                  }}
+                />
+              ) : (
+                <Auth done={signIn} />
+              )}
             </>
           )}
           {session && view === 'review' && (
@@ -498,7 +520,7 @@ export default function App() {
           {session && view === 'history' && (
             <>
               <div className="account">
-                <span>{session.id}</span>
+                <span>{session.email ?? session.id}</span>
                 <button
                   className="link"
                   onClick={() => setRefresh((n) => n + 1)}
@@ -510,6 +532,9 @@ export default function App() {
                   Đăng xuất
                 </button>
               </div>
+              {session.email && (
+                <LinkHistory session={session} refresh={() => setRefresh((n) => n + 1)} />
+              )}
               {loading ? (
                 <p role="status">Đang tải lịch…</p>
               ) : error ? (

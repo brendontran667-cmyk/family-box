@@ -8,7 +8,7 @@ async function sign(key, data, hash = 'SHA-256') {
   const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash }, false, ['sign'])
   return new Uint8Array(await crypto.subtle.sign('HMAC', k, data))
 }
-const derive = (env, label) => sign(utf8.encode(env.AUTH_KEY), utf8.encode(label))
+export const derive = (env, label) => sign(utf8.encode(env.AUTH_KEY), utf8.encode(label))
 const seed = async (env, id) => (await derive(env, 'totp:v1:' + id)).slice(0, 20)
 const digest = async (env, token) => hex(await derive(env, 'session:' + token))
 function base32(bytes) {
@@ -36,6 +36,7 @@ export async function totp(secret, step) {
 }
 export async function limit(env, key, maximum, windowMs, now) {
   const bucket = hex(await derive(env, 'rate:' + key))
+  if (env.store) return env.store.rate(bucket, maximum, windowMs, now)
   const row = await env.DB.prepare(
     `INSERT INTO limits (bucket,hits,expires_at) VALUES (?,1,?)
     ON CONFLICT(bucket) DO UPDATE SET hits=CASE WHEN expires_at<=? THEN 1 ELSE hits+1 END,
@@ -58,7 +59,7 @@ export async function register(env, ip, now) {
   ])
   return { id, secret: base32(await seed(env, id)) }
 }
-export async function verify(env, ip, body, now) {
+async function verifyCode(env, ip, body, now) {
   const { id, code } = body
   check(
     typeof id === 'string' &&
@@ -76,7 +77,23 @@ export async function verify(env, ip, body, now) {
   const codes = await Promise.all(steps.map((t) => totp(key, t)))
   const step = steps[codes.indexOf(code)]
   const invalid = 'Mã không đúng, đã dùng hoặc đã hết hạn. Hãy dùng mã mới trên Authenticator.'
-  check(step !== undefined, 401, invalid)
+  check(step !== undefined, env.store ? 400 : 401, invalid)
+  return { id, step, invalid }
+}
+export async function linkLegacy(env, ip, body, now, customer) {
+  const { id, step, invalid } = await verifyCode(env, ip, body, now)
+  const doc = 'legacy/' + id
+  const legacy = await env.store.get(doc)
+  check(legacy && legacy.last_step >= 0 && legacy.last_step < step && !legacy.linked, 400, invalid)
+  const rows = await env.store.query('bookings', 'customer', 'EQUAL', id)
+  await env.store.save(
+    [doc, { ...legacy, linked: customer, last_step: step }],
+    ...rows.map((b) => ['bookings/' + b.id, { ...b, customer }]),
+  )
+  return { count: rows.length }
+}
+export async function verify(env, ip, body, now) {
+  const { id, step, invalid } = await verifyCode(env, ip, body, now)
   const token = hex(random(32))
   const expires = now + 12 * 3600000
   // Claim a time step and replace the old session atomically.

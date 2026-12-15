@@ -17,8 +17,14 @@ import {
 } from 'lucide-react'
 import { Editor, fresh } from './editor.jsx'
 import { Appearance } from './appearance.jsx'
-import { photoUrl } from './photos.jsx'
-import { areaDeletionBlock } from './records.js'
+import { PrivatePhoto } from './photos.jsx'
+import { EmailForm } from '../src/EmailForm.tsx'
+import { setupEmail, signOutEmail, tokenFor } from '../src/email.ts'
+const root = document.getElementById('root')
+const auth = root.dataset.config
+  ? setupEmail(JSON.parse(decodeURIComponent(root.dataset.config)))
+  : null
+import { areaDeletionBlock, serviceDeletionBlock } from './records.js'
 const money = (n) => n.toLocaleString('vi-VN') + 'đ'
 const localDate = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
 const short = (s) => s.slice(0, 8).toUpperCase()
@@ -64,16 +70,14 @@ const state = (b) =>
         ? 'due'
         : b.status
 async function api(path, body) {
-  const res = await fetch(
-    '/ops/' + path,
-    body
-      ? {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
-        }
-      : {},
-  )
+  const headers = {}
+  if (auth) headers['X-FamilyBox-Session'] = await tokenFor()
+  if (body) headers['Content-Type'] = 'application/json'
+  const res = await fetch('/ops/' + path, {
+    headers,
+    method: body ? 'POST' : 'GET',
+    body: body ? JSON.stringify(body) : undefined,
+  })
   const value = await res.json().catch(() => {
     throw new Error('Hãy đăng nhập lại.')
   })
@@ -565,7 +569,8 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
 function DeleteDialog({ c, type, item, busy, close, remove }) {
   const ref = useRef(null)
   const area = type === 'areas'
-  const block = area && areaDeletionBlock(c, item.id)
+  const service = type === 'services'
+  const block = area ? areaDeletionBlock(c, item.id) : service && serviceDeletionBlock(c, item.id)
   useEffect(() => {
     const dialog = ref.current
     dialog.showModal()
@@ -592,10 +597,12 @@ function DeleteDialog({ c, type, item, busy, close, remove }) {
             <p>
               {area
                 ? 'Khu vực sẽ bị xóa khỏi danh sách phục vụ.'
-                : 'Hồ sơ và ca làm của kỹ thuật viên sẽ bị xóa.'}{' '}
+                : service
+                  ? 'Dịch vụ, ảnh và giá riêng sẽ được gỡ khỏi bảng giá, các spa và hồ sơ kỹ thuật viên.'
+                  : 'Hồ sơ và ca làm của kỹ thuật viên sẽ bị xóa.'}{' '}
               Lịch hẹn cũ, đánh giá và doanh thu vẫn được giữ lại.
             </p>
-            {!area && c.staff.length === 1 && (
+            {type === 'staff' && c.staff.length === 1 && (
               <p className="note">
                 Đây là kỹ thuật viên cuối cùng. Khi có đơn mới, bạn sẽ cần nhập tên người phục vụ
                 lúc duyệt.
@@ -739,7 +746,7 @@ function Panel() {
     <>
       <aside>
         <div className="brand">
-          {c?.theme?.logo ? <img src={photoUrl(c.theme.logo)} alt="" /> : <Flower2 size={30} />}
+          {c?.theme?.logo ? <PrivatePhoto image={c.theme.logo} /> : <Flower2 size={30} />}
           <span>{c?.brand || 'FamilyBox'}</span>
         </div>
         <nav>
@@ -753,9 +760,21 @@ function Panel() {
             )
           })}
         </nav>
-        <a href="/signout-with-chatgpt?return_to=%2Fadmin" target="_top">
-          Đăng xuất
-        </a>
+        {auth ? (
+          <button
+            className="owner-exit"
+            onClick={async () => {
+              await signOutEmail()
+              location.reload()
+            }}
+          >
+            Đăng xuất
+          </button>
+        ) : (
+          <a href="/signout-with-chatgpt?return_to=%2Fadmin" target="_top">
+            Đăng xuất
+          </a>
+        )}
       </aside>
       <main>
         <header>
@@ -867,9 +886,7 @@ function Panel() {
                     <article key={v.id}>
                       <div className="spread">
                         <h2 className="record-heading">
-                          {v.image && (
-                            <img className={view} src={photoUrl(v.image)} alt="" loading="lazy" />
-                          )}
+                          {v.image && <PrivatePhoto className={view} image={v.image} />}
                           {v.name}
                         </h2>
                         <div className="row record-actions">
@@ -881,7 +898,7 @@ function Panel() {
                           >
                             Chỉnh sửa
                           </button>
-                          {(view === 'areas' || view === 'staff') && (
+                          {['areas', 'staff', 'services'].includes(view) && (
                             <button
                               className="red"
                               disabled={busy}
@@ -960,4 +977,45 @@ function Panel() {
     </>
   )
 }
-createRoot(document.getElementById('root')).render(<Panel />)
+function Gate() {
+  const [ready, set] = useState('loading')
+  const [error, fail] = useState('')
+  const verify = async () => {
+    await api('identity')
+    set('panel')
+  }
+  useEffect(() => {
+    auth
+      .authStateReady()
+      .then(async () => {
+        if (auth.currentUser?.emailVerified) await verify()
+        else set('login')
+      })
+      .catch(async (e) => {
+        await signOutEmail()
+        fail(e.message)
+        set('login')
+      })
+  }, [])
+  if (ready === 'panel') return <Panel />
+  const brand = decodeURIComponent(root.dataset.brand)
+  return (
+    <section className="login">
+      <div className="meta">{brand}</div>
+      <h1>Quản trị kinh doanh</h1>
+      {error && <p role="alert">{error}</p>}
+      {ready === 'loading' ? (
+        <p>Đang kiểm tra tài khoản…</p>
+      ) : (
+        <EmailForm
+          admin
+          done={() => {
+            fail('')
+            return verify()
+          }}
+        />
+      )}
+    </section>
+  )
+}
+createRoot(root).render(auth ? <Gate /> : <Panel />)

@@ -14,12 +14,15 @@ import './style.css'
 import './responsive.css'
 import './checkout.css'
 import './appearance.css'
+import './email.css'
+import { setupEmail } from './email'
 
 const root = createRoot(document.getElementById('root')!)
 async function start() {
   try {
     const data = await api<Catalog>('/catalog', null)
     data.theme = { ...defaultTheme, ...data.theme }
+    if (data.firebase) await setupEmail(data.firebase).authStateReady()
     install(data)
     const { theme } = data
     for (const [key, value] of Object.entries(themeVars(theme)))

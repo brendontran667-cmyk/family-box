@@ -1,3 +1,4 @@
+import { photoWrites } from './firestore.js'
 import { check } from './auth.js'
 import { mediaKey } from '../src/theme.ts'
 
@@ -22,7 +23,7 @@ function slots(c, visibleOnly = false) {
   }
   return result
 }
-function keys(c, visibleOnly = false) {
+export function keys(c, visibleOnly = false) {
   return new Set(
     slots(c, visibleOnly)
       .map(([o, k]) => o[k])
@@ -106,6 +107,16 @@ export async function withImages(env, c, old, commit) {
     'Cấu hình vượt quá dung lượng cho phép.',
   )
   check(!uploads.length || env.BUCKET, 503, 'Kho ảnh chưa sẵn sàng. Vui lòng thử lại.')
+  if (env.store) {
+    const changes = uploads.flatMap(({ key, bytes }) => photoWrites(key, bytes))
+    const current = keys(c)
+    for (const key of previous)
+      if (!current.has(key))
+        changes.push(['images/' + key + '-0', null], ['images/' + key + '-1', null])
+    const config = { ...c, version: old.version + 1 }
+    await env.store.save(['system/business', config], ...changes)
+    return config
+  }
   const written = []
   try {
     for (const { key, bytes } of uploads) {

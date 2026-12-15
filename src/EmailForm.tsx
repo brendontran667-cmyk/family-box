@@ -1,0 +1,224 @@
+import { useState, useEffect } from 'react'
+import { MailCheck, Eye, EyeOff } from 'lucide-react'
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  type User,
+} from 'firebase/auth'
+import { emailAuth, emailError, signOutEmail } from './email'
+
+type Stage = 'login' | 'register' | 'forgot' | 'verify'
+export function EmailForm({
+  done,
+  admin = false,
+}: {
+  done: (user: User) => Promise<void>
+  admin?: boolean
+}) {
+  const auth = emailAuth()
+  const [email, address] = useState(auth.currentUser?.email ?? '')
+  const [pass, password] = useState('')
+  const [stage, go] = useState<Stage>(
+    auth.currentUser && !auth.currentUser.emailVerified ? 'verify' : 'login',
+  )
+  const [visible, reveal] = useState(false)
+  const [error, fail] = useState('')
+  const [message, note] = useState('')
+  const [busy, lock] = useState(false)
+  const [seconds, wait] = useState(0)
+  useEffect(() => {
+    if (!seconds) return
+    const timer = setTimeout(() => wait(seconds - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [seconds])
+  function change(next: Stage) {
+    fail('')
+    note('')
+    password('')
+    reveal(false)
+    go(next)
+  }
+  async function send(user: User) {
+    await sendEmailVerification(user)
+    wait(60)
+    note('Đã gửi thư xác nhận. Nếu chưa thấy, hãy kiểm tra thư rác.')
+  }
+  async function run(action: Stage | 'resend' | 'back') {
+    if (busy) return
+    lock(true)
+    fail('')
+    note('')
+    try {
+      if (action === 'back') {
+        await signOutEmail()
+        change('login')
+        return
+      }
+      if (action === 'forgot') {
+        try {
+          await sendPasswordResetEmail(auth, email.trim())
+        } catch (e) {
+          if ((e as { code?: string }).code !== 'auth/user-not-found') throw e
+        }
+        change('login')
+        note('Nếu email đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu.')
+        return
+      }
+      let user = auth.currentUser
+      if (action === 'login' || action === 'register') {
+        const method =
+          action === 'register' ? createUserWithEmailAndPassword : signInWithEmailAndPassword
+        user = (await method(auth, email.trim(), pass)).user
+        password('')
+        reveal(false)
+        if (!user.emailVerified) {
+          address(user.email ?? email)
+          go('verify')
+          if (action === 'register') await send(user)
+          return
+        }
+      }
+      if (!user) {
+        change('login')
+        throw new Error('Hãy đăng nhập lại để tiếp tục.')
+      }
+      if (action === 'resend') {
+        await send(user)
+        return
+      }
+      if (action === 'verify') {
+        await user.reload()
+        if (!user.emailVerified)
+          throw new Error('Chưa thấy xác nhận. Hãy mở liên kết trong thư rồi thử lại.')
+        await user.getIdToken(true)
+      }
+      try {
+        await done(user)
+      } catch (e) {
+        await signOutEmail()
+        change('login')
+        throw e
+      }
+    } catch (e) {
+      fail(emailError(e))
+    } finally {
+      lock(false)
+    }
+  }
+  const register = stage === 'register',
+    forgot = stage === 'forgot',
+    verify = stage === 'verify'
+  const link = (text: string, onClick: () => void, disabled = false) => (
+    <button type="button" className="link" disabled={disabled || busy} onClick={onClick}>
+      {text}
+    </button>
+  )
+  return (
+    <form
+      className="entry mail-form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void run(stage)
+      }}
+    >
+      {verify ? (
+        <section className="mail-confirm">
+          <MailCheck size={34} />
+          <h3>Xác nhận email</h3>
+          <p>
+            Mở liên kết trong thư gửi tới <b>{email}</b>, rồi quay lại đây để tiếp tục.
+          </p>
+        </section>
+      ) : (
+        <>
+          {register ? (
+            <>
+              <h3>Tạo tài khoản</h3>
+              <p>Chúng tôi sẽ gửi liên kết xác nhận đến email của bạn.</p>
+            </>
+          ) : forgot ? (
+            <>
+              <h3>Đặt lại mật khẩu</h3>
+              <p>Nhập email bạn đã đăng ký để nhận liên kết đặt lại mật khẩu.</p>
+            </>
+          ) : (
+            <p>
+              {admin
+                ? 'Đăng nhập bằng email đã xác minh của chủ spa.'
+                : 'Đăng nhập để đặt lịch và theo dõi các lịch hẹn của bạn.'}
+            </p>
+          )}
+          <label>
+            Email
+            <input
+              required
+              type="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              placeholder="ban@example.com"
+              maxLength={320}
+              value={email}
+              onChange={(e) => address(e.target.value)}
+            />
+          </label>
+          {!forgot && (
+            <div className="mail-pass">
+              <label>
+                Mật khẩu
+                <input
+                  required
+                  type={visible ? 'text' : 'password'}
+                  autoComplete={register ? 'new-password' : 'current-password'}
+                  minLength={register ? 8 : 1}
+                  placeholder={register ? 'Ít nhất 8 ký tự' : 'Nhập mật khẩu'}
+                  value={pass}
+                  onChange={(e) => password(e.target.value)}
+                />
+              </label>
+              <button
+                type="button"
+                aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                onClick={() => reveal(!visible)}
+              >
+                {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+              </button>
+            </div>
+          )}
+          {stage === 'login' && link('Quên mật khẩu?', () => change('forgot'))}
+        </>
+      )}
+      {message && (
+        <p className="notice" role="status">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="warning">
+          {error}
+        </p>
+      )}
+      <button className="primary full" disabled={busy}>
+        {busy
+          ? 'Đang xử lý…'
+          : verify
+            ? 'Tôi đã xác nhận email'
+            : forgot
+              ? 'Gửi liên kết đặt lại'
+              : register
+                ? 'Đăng ký và gửi email xác nhận'
+                : 'Đăng nhập'}
+      </button>
+      {verify &&
+        link(
+          seconds ? 'Gửi lại sau ' + seconds + ' giây' : 'Gửi lại email xác nhận',
+          () => void run('resend'),
+          seconds > 0,
+        )}
+      {stage === 'login'
+        ? !admin && link('Lần đầu? Tạo tài khoản', () => change('register'))
+        : link(verify ? 'Dùng email khác' : 'Quay lại đăng nhập', () => void run('back'))}
+    </form>
+  )
+}

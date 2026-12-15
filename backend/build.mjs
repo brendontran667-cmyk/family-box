@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { pathToFileURL } from 'node:url'
 export async function bundleAdmin() {
@@ -22,6 +23,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     format: 'esm',
     target: 'es2022',
     outfile: '.tmp/familybox-api/worker/index.js',
-    define: { __PANEL__: JSON.stringify(await bundleAdmin()) },
+    define: {
+      __PANEL__: JSON.stringify(await bundleAdmin()),
+      __MAIL_CSS__: JSON.stringify(await readFile('src/email.css', 'utf8')),
+    },
   })
 }

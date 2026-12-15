@@ -1,9 +1,44 @@
+import { tokenFor } from '../src/email.ts'
 import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Upload, X } from 'lucide-react'
 import { mediaKey } from '../src/theme.ts'
 
 export const shop = 'https://brendontran667-cmyk.github.io/family-box/'
-export function photoUrl(image) {
+export function usePhoto(image) {
+  const [loaded, set] = useState(null)
+  const isPrivate = document.getElementById('root')?.dataset.config && mediaKey.test(image)
+  useEffect(() => {
+    if (!isPrivate) return
+    const controller = new AbortController()
+    let url
+    tokenFor()
+      .then((token) =>
+        fetch('/ops/media/' + image, {
+          headers: { 'X-FamilyBox-Session': token },
+          signal: controller.signal,
+        }),
+      )
+      .then(async (res) => {
+        if (!res.ok) return
+        const blob = await res.blob()
+        if (controller.signal.aborted) return
+        url = URL.createObjectURL(blob)
+        set({ image, url })
+      })
+      .catch(() => {})
+    return () => {
+      controller.abort()
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [image, isPrivate])
+  if (isPrivate) return loaded?.image === image ? loaded.url : ''
+  return photoUrl(image)
+}
+export function PrivatePhoto({ image, className }) {
+  const url = usePhoto(image)
+  return url ? <img alt="" src={url} className={className} /> : null
+}
+function photoUrl(image) {
   if (!image) return ''
   if (mediaKey.test(image)) return '/ops/media/' + image
   return /^data:image\/(png|jpeg);base64,/.test(image) ? image : ''
@@ -70,7 +105,7 @@ export function PhotoInput({ kind, value, change, busy, processing }) {
   const [error, fail] = useState('')
   const [loading, setLoading] = useState(false)
   const title = labels[kind]
-  const url = photoUrl(value)
+  const url = usePhoto(value)
   async function select(event) {
     const file = event.target.files?.[0]
     event.target.value = ''

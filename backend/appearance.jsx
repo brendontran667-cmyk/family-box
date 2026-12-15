@@ -14,7 +14,7 @@ import {
   Eye,
 } from 'lucide-react'
 import { defaultTheme, hexColor, textLimits, themeVars } from '../src/theme.ts'
-import { PhotoInput, photoUrl, shop } from './photos.jsx'
+import { PhotoInput, usePhoto, shop } from './photos.jsx'
 
 const presets = [
   ['Lá trà', '#1b5b49', '#fffefa'],
@@ -49,7 +49,7 @@ function Color({ title, value, set }) {
 function Preview({ c, theme: t }) {
   const [mobile, device] = useState(false)
   const services = c.services.filter((s) => s.active).slice(0, 4)
-  const cover = photoUrl(t.hero) || shop + 'images/spa.webp'
+  const cover = usePhoto(t.hero) || shop + 'images/spa.webp'
   return (
     <section className="preview-panel">
       <div className="spread">
@@ -77,7 +77,7 @@ function Preview({ c, theme: t }) {
       </div>
       <div className={'sample' + (mobile ? ' phone' : '')} style={themeVars(t)}>
         <div className="sample-top">
-          <img src={photoUrl(t.logo) || shop + 'lotus.svg'} alt="" />
+          <img src={usePhoto(t.logo) || shop + 'lotus.svg'} alt="" />
           <b>{c.brand}</b>
           {!mobile && <span>Trang chủ　 Dịch vụ　 Đăng nhập</span>}
           <Heart />
@@ -129,16 +129,7 @@ function Preview({ c, theme: t }) {
         <div className="sample-cards">
           {services.map((s) => (
             <div key={s.id}>
-              <div
-                style={{
-                  backgroundImage:
-                    'url("' + (photoUrl(s.image) || shop + 'images/services.webp') + '")',
-                  backgroundPosition: s.image
-                    ? 'center'
-                    : (s.photo % 2 ? '100% ' : '0 ') + (s.photo > 1 ? '99%' : '1%'),
-                  backgroundSize: s.image ? 'cover' : '201% auto',
-                }}
-              />
+              <SamplePhoto s={s} />
               <b>{s.name}</b>
             </div>
           ))}
@@ -352,5 +343,20 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
       </form>
       <Preview c={current} theme={theme} />
     </div>
+  )
+}
+
+function SamplePhoto({ s }) {
+  const url = usePhoto(s.image)
+  return (
+    <div
+      style={{
+        backgroundImage: 'url("' + (url || shop + 'images/services.webp') + '")',
+        backgroundPosition: s.image
+          ? 'center'
+          : (s.photo % 2 ? '100% ' : '0 ') + (s.photo > 1 ? '99%' : '1%'),
+        backgroundSize: s.image ? 'cover' : '201% auto',
+      }}
+    />
   )
 }

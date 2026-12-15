@@ -585,11 +585,18 @@ export function Guide() {
         So sánh giá dự kiến tại nhà và tại spa. Chọn khu vực và giờ trong {catalog.days} ngày tới
         theo giờ Việt Nam.
       </p>
-      <h3>Đăng nhập bằng Authenticator</h3>
-      <p>
-        Lần đầu, tạo tài khoản và quét mã QR bằng ứng dụng Authenticator. Lần sau, nhập mã tài khoản
-        trên ứng dụng cùng OTP 6 số.
-      </p>
+      <h3>Đăng nhập để đặt lịch</h3>
+      {catalog.firebase ? (
+        <p>
+          Tạo tài khoản bằng email và mật khẩu. Mở liên kết xác nhận trong thư, rồi quay lại để tiếp
+          tục. Nếu có lịch cũ, hãy liên kết Authenticator trong mục Lịch hẹn của tôi.
+        </p>
+      ) : (
+        <p>
+          Lần đầu, tạo tài khoản và quét mã QR bằng ứng dụng Authenticator. Lần sau, nhập mã tài
+          khoản trên ứng dụng cùng OTP 6 số.
+        </p>
+      )}
       <h3>Gửi yêu cầu và chờ duyệt</h3>
       <p>
         Nhập số điện thoại để được liên hệ. Nếu đặt tại nhà, nhập địa chỉ và ghim vị trí nếu cần.

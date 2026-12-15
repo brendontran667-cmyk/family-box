@@ -263,7 +263,7 @@ test('deletion is owner-only, checks type and version and cannot be bypassed by 
     403,
   )
   const remove = (change) => admin('config/delete', { ...request, ...change })
-  assert.equal((await remove({ type: 'services' })).status, 400)
+  assert.equal((await remove({ type: 'spas' })).status, 400)
   assert.equal((await remove({ id: '0' })).status, 400)
   assert.equal((await remove({ id: 9 })).status, 404)
   assert.equal((await remove({ version: 0 })).status, 409)
@@ -480,4 +480,54 @@ test('room capacity, cash settlement, immutable splits, verified ratings, no dup
   assert.equal((await admin(r.id + '/settle', {})).status, 409)
   const ratings = (await call('/availability', { ...b, hour: '14:00' })).body
   assert.equal(ratings.slots[0].options[0].rating, 5)
+})
+
+test('delete a service from a fresh catalog, preserve IDs and history and block live appointments', async () => {
+  const { call, login } = app()
+  const admin = (path, data) => call('/ops/' + path, data, undefined, owner)
+  const remove = (version, id) => admin('config/delete', { type: 'services', version, id })
+  const { token } = await login()
+  const b = (await call('/bookings', order(), token)).body
+  assert.equal((await remove(0, 0)).status, 409)
+  const c = (await remove(0, 1)).body
+  assert.deepEqual(
+    c.services.map((s) => s.id),
+    [0, 2, 3],
+  )
+  assert.equal((await admin(b.id, confirmed)).status, 200)
+  assert.equal((await remove(1, 0)).status, 409)
+  await admin(b.id + '/cancel', {})
+  assert.equal((await remove(1, 0)).status, 200)
+  const history = (await call('/bookings', undefined, token)).body
+  assert.equal(history[0].label, b.label)
+  assert.equal(history[0].price, b.price)
+  const catalog = (await call('/catalog')).body
+  assert.deepEqual(catalog.services[1], { id: 1, active: false })
+  assert.equal(catalog.services[2].name, 'Massage chân')
+  assert.equal((await call('/availability', order())).status, 400)
+  assert.equal(
+    (await call('/bookings', order({ service: 2, duration: 60, price: 360000, version: 2 }), token))
+      .status,
+    201,
+  )
+  const next = (await remove(2, 3)).body
+  assert.match((await remove(3, 2)).body.error, /ít nhất/)
+  next.services.push({ ...c.services[0], id: 4 })
+  assert.equal((await admin('config', next)).status, 200)
+})
+test('deleting a service unlinks spa prices and assignments without orphaning partners', async () => {
+  const { admin, c } = await configured()
+  const remove = (version) => admin('config/delete', { type: 'services', id: 0, version })
+  assert.match((await remove(1)).body.error, /Tiệm thử/)
+  for (const p of [...c.spas, ...c.staff]) p.services = [0, 2]
+  c.spas[0].prices = [
+    { service: 0, duration: 60, price: 555000 },
+    { service: 2, duration: 60, price: 345000 },
+  ]
+  await admin('config', c)
+  const next = (await remove(2)).body
+  assert.deepEqual(next.staff[1].services, [2])
+  assert.deepEqual(next.spas[0].services, [2])
+  assert.deepEqual(next.spas[0].prices, [c.spas[0].prices[1]])
+  assert.deepEqual((await admin('config', next)).body.spas[0].prices, next.spas[0].prices)
 })
