@@ -5,6 +5,7 @@ import { collect } from './orders.js'
 import { deliver, pushSettings, technicianChannel } from './push.js'
 import { dateOptions } from '../src/booking.ts'
 
+import { outstanding, parties } from './settlements.js'
 export const stages = {
   offered: 'Chờ KTV nhận',
   accepted: 'Đã nhận ca',
@@ -76,8 +77,11 @@ async function dashboard(env, c, t, now) {
         settled: r.settled_at,
         due: r.due,
         holder: r.holder,
-        payable: r.holder === 'tech' ? r.amount + r.tip - r.tech_amount : 0,
-        receivable: r.holder && r.holder !== 'tech' ? r.tech_amount : 0,
+        payable:
+          r.holder === 'tech'
+            ? Object.keys(parties).reduce((sum, p) => sum + outstanding(r, p), 0)
+            : 0,
+        receivable: r.holder && r.holder !== 'tech' ? outstanding(r, 'tech') : 0,
       })),
   }
 }

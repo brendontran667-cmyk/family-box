@@ -34,6 +34,7 @@ import { areaDeletionBlock, serviceDeletionBlock } from './records.js'
 const money = (n) => n.toLocaleString('vi-VN') + 'đ'
 const localDate = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
 const short = (s) => s.slice(0, 8).toUpperCase()
+import { Operations } from './operations.jsx'
 const names = {
   orders: 'Điều phối lịch hẹn',
   appearance: 'Giao diện',
@@ -45,7 +46,14 @@ const names = {
   revenue: 'Doanh thu',
   reviews: 'Đánh giá',
   settings: 'Cấu hình chung',
-  ...(auth ? { phone: 'Cài app & thông báo', audit: 'Nhật ký quản trị' } : {}),
+  ...(auth
+    ? {
+        phone: 'Cài app & thông báo',
+        audit: 'Nhật ký quản trị',
+        directory: 'Danh bạ khách hàng',
+        costs: 'Chi phí và lợi nhuận',
+      }
+    : {}),
 }
 const icons = [
   ListChecks,
@@ -60,6 +68,8 @@ const icons = [
   SlidersHorizontal,
   Bell,
   Clock3,
+  Users,
+  ChartColumn,
 ]
 const statusText = {
   pending: 'Chờ duyệt',
@@ -106,10 +116,8 @@ function Metrics({ items }) {
   )
 }
 const holders = { tech: 'Kỹ thuật viên', spa: 'Spa', platform: 'Nền tảng' }
-const debt = (r) =>
-  r.holder
-    ? r.amount + r.tip - { tech: r.tech_amount, spa: r.spa_amount, platform: r.platform }[r.holder]
-    : 0
+import { outstanding, parties } from './settlements.js'
+const debt = (r) => Object.keys(parties).reduce((sum, p) => sum + outstanding(r, p), 0)
 function Audit() {
   const [data, show] = useState(null)
   useEffect(() => {
@@ -717,6 +725,51 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                 {r.tech} nhận {money(r.tech_amount)} · Spa {money(r.spa_amount)} · {brand}{' '}
                 {money(r.platform)}
               </small>
+              {auth && !r.settled_at && debt(r) > 0 && (
+                <details>
+                  <summary>Ghi nhận chuyển từng phần</summary>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      const f = new FormData(e.currentTarget)
+                      if (confirm('Ghi nhận khoản tiền thực tế đã chuyển?'))
+                        action(r.booking + '/settle', {
+                          party: f.get('party'),
+                          amount: Number(f.get('amount')),
+                          reference: f.get('reference'),
+                        })
+                    }}
+                  >
+                    <label>
+                      Bên nhận
+                      <select name="party">
+                        {Object.keys(parties)
+                          .filter((p) => outstanding(r, p) > 0)
+                          .map((p) => (
+                            <option key={p} value={p}>
+                              {holders[p]} · còn {money(outstanding(r, p))}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <label>
+                      Số tiền đã chuyển
+                      <input name="amount" type="number" required min="1" max={debt(r)} />
+                    </label>
+                    <label>
+                      Chứng từ
+                      <input name="reference" required minLength={2} maxLength={100} />
+                    </label>
+                    <button disabled={busy}>Lưu khoản chuyển</button>
+                  </form>
+                </details>
+              )}
+              {r.transfers?.map((t) => (
+                <p key={t.reference}>
+                  {localDate(t.at)} · {holders[r.holder]} → {holders[t.party]} · {money(t.amount)} ·{' '}
+                  {t.reference}
+                </p>
+              ))}
               <div className="row">
                 {auth && (
                   <p>
@@ -724,7 +777,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                       ? holders[r.holder] +
                         ' thu · ' +
                         (r.settled_at ? 'Đã chuyển ' : 'Cần chuyển cho các bên còn lại ') +
-                        money(debt(r)) +
+                        money(r.settled_at ? r.amount + r.tip - r[parties[r.holder]] : debt(r)) +
                         ' · ' +
                         (!r.settled_at && r.due < Date.now() ? 'Quá hạn ' : 'Hạn ') +
                         localDate(r.due)
@@ -1043,6 +1096,9 @@ function Panel() {
           ) : (
             <>
               {view === 'phone' && <Phone admin call={phoneApi} />}
+              {['directory', 'costs'].includes(view) && (
+                <Operations key={view} view={view} api={api} />
+              )}
               {view === 'audit' && <Audit key={refresh} />}
               {view === 'orders' &&
                 c.spas.some(

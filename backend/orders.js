@@ -533,11 +533,16 @@ export async function collect(env, id, body, now) {
   check(record, 409, 'Đơn đã ghi thu.')
   return record
 }
-export async function settle(env, id, now) {
+import { transfer } from './settlements.js'
+export async function settle(env, id, now, body = {}) {
   if (env.store) {
     const r = await env.store.get('receipts/' + id)
     check(r && !r.settled_at, 409, 'Không có phiếu thu chưa đối soát.')
-    await env.store.save(['receipts/' + id, { ...r, settled_at: now }, true])
+    await env.store.save([
+      'receipts/' + id,
+      body.party !== undefined ? transfer(r, body, now) : { ...r, settled_at: now },
+      true,
+    ])
     return { booking: id }
   }
   const result = await env.DB.prepare(

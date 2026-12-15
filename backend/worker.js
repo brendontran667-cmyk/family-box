@@ -41,6 +41,7 @@ import { technician } from './technician.js'
 import { move, observe, mailReady } from './phase4.js'
 import { trip } from './trip.js'
 import { chat } from './chat.js'
+import { costs, directory } from './operations.js'
 export default {
   async fetch(request, env) {
     const { pathname: path, origin: host } = new URL(request.url)
@@ -134,6 +135,16 @@ export default {
               now,
             ),
           )
+        if (firebase && path === '/ops/directory' && method === 'GET')
+          return reply(await directory(env))
+        if (firebase && path === '/ops/costs' && ['GET', 'POST'].includes(method))
+          return reply(
+            await costs(
+              env,
+              new URL(request.url).searchParams.get('month'),
+              method === 'POST' ? await input(request) : null,
+            ),
+          )
         if (firebase && path === '/ops/locate' && method === 'POST') {
           const { address } = await input(request)
           check(
@@ -218,7 +229,7 @@ export default {
         if (method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/collect$/.test(path))
           return reply(await collect(env, path.split('/')[2], await input(request), now))
         if (method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/settle$/.test(path))
-          return reply(await settle(env, path.split('/')[2], now))
+          return reply(await settle(env, path.split('/')[2], now, await input(request)))
         if (path === '/ops' && method === 'GET') return reply(await list(env, null, now))
         if (/^\/ops\/[0-9a-f-]{36}$/.test(path) && method === 'POST')
           return reply(await decide(env, path.slice(5), await input(request), now))

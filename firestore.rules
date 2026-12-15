@@ -74,8 +74,12 @@ service cloud.firestore {
       allow get: if isOwner();
       allow update: if isOwner() && validGuard() && request.resource.data.revision==resource.data.revision+1;
     }
+    match /expenses/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && request.resource.data.id==id && request.resource.data.amount is int && request.resource.data.amount>0;
+    }
     match /customers/{uid} {
-      allow get: if isOwner();
+      allow read: if isOwner();
       allow create: if isOwner() && isValidUser(uid);
       allow update: if isOwner() && isValidUser(uid) && uidUnchanged() && request.resource.data.created_at==resource.data.created_at;
     }
@@ -101,7 +105,7 @@ service cloud.firestore {
       allow read: if isOwner();
       allow create: if isOwner() && validReceipt(id);
       allow update: if isOwner() && validReceipt(id) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['settled_at','stars','comment','reviewed_at']);
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['transfers','settled_at','stars','comment','reviewed_at']);
     }
     function validDevice(d){
       return d is map && d.keys().hasOnly(['endpoint','keys']) &&
