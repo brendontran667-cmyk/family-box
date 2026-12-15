@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { assets } from '../pwa/assets.mjs'
 import { build } from 'esbuild'
 import { pathToFileURL } from 'node:url'
 export async function bundleAdmin() {
@@ -24,6 +25,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     target: 'es2022',
     outfile: '.tmp/familybox-api/worker/index.js',
     define: {
+      __PWA__: JSON.stringify(
+        Object.fromEntries(
+          Object.entries(assets(true)).map(([name, data]) => ['/' + name, data.toString('base64')]),
+        ),
+      ),
       __PANEL__: JSON.stringify(await bundleAdmin()),
       __MAIL_CSS__: JSON.stringify(await readFile('src/email.css', 'utf8')),
     },

@@ -128,3 +128,67 @@
   margin: 2px 0;
   accent-color: var(--green);
 }
+
+.install-entry {
+  text-align: center;
+  padding: 10px 0 22px;
+}
+.install-entry button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+.phone-options {
+  display: grid;
+  gap: 16px;
+  max-width: 680px;
+  line-height: 1.6;
+  text-align: left;
+}
+.phone-options > div {
+  background: #fffdf9;
+  color: #243d34;
+  padding: 18px;
+  border: 1px solid #ddded4;
+  border-radius: 16px;
+}
+.phone-options h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  margin: 0;
+}
+.phone-options p {
+  font-size: 15px;
+  margin: 12px 0;
+  color: #42564d;
+}
+.phone-options small {
+  color: #5b645f;
+  font-size: 14px;
+}
+.phone-buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.phone-options button.phone-action {
+  border: 0;
+  border-radius: 12px;
+  background: var(--green, #144b40);
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  min-height: 46px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.phone-options button.phone-action.secondary {
+  background: #f1ece4;
+  color: #324339;
+}
+.phone-options button:disabled {
+  opacity: 0.6;
+}

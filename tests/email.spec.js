@@ -74,6 +74,35 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/catalog', (r) => r.fulfill({ json: { ...c, firebase: web } }))
   await page.route('**/logout', (r) => r.fulfill({ json: { ok: true } }))
+  const actions = []
+  await page.addInitScript(() => {
+    let current = null
+    const sub = {
+      toJSON: () => ({ endpoint: 'https://web.push.apple.com/test' }),
+      unsubscribe: async () => {
+        current = null
+        return true
+      },
+    }
+    Object.defineProperty(Notification, 'requestPermission', { value: async () => 'granted' })
+    Object.defineProperty(navigator.serviceWorker, 'ready', {
+      value: Promise.resolve({
+        pushManager: {
+          getSubscription: async () => current,
+          subscribe: async () => (current = sub),
+        },
+      }),
+    })
+    Object.defineProperty(navigator.serviceWorker, 'getRegistration', {
+      value: async () => ({ pushManager: { getSubscription: async () => current } }),
+    })
+  })
+  await page.route('**/push', (r) => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: { publicKey: 'test' } })
+    const { action } = r.request().postDataJSON()
+    actions.push(action)
+    return r.fulfill({ json: { active: action !== 'disable' } })
+  })
   let moved
   const day = new Date(Date.now() + 31 * 36e5).toISOString().slice(0, 10)
   const appointment = {
@@ -118,6 +147,15 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   auth.verify()
   await click(page, 'Tôi đã xác nhận email')
   await expect(page.locator('.account').getByText(email, { exact: true })).toBeVisible()
+  await page.getByRole('dialog').getByText('Cài ứng dụng & thông báo').click()
+  await click(page, 'Bật thông báo')
+  await click(page, 'Gửi thông báo thử')
+  await expect(page.getByText(/Đã gửi thử/)).toBeVisible()
+  await click(page, 'Tắt trên máy này')
+  await expect(page.getByText(/Đã tắt trên thiết bị/)).toBeVisible()
+  expect(actions).toEqual(['enable', 'test', 'disable'])
+  await click(page, 'Đóng')
+  await click(page, 'Lịch hẹn của tôi')
   await page.getByText('Đổi lịch', { exact: true }).click()
   await page.getByLabel('Giờ mới').selectOption('12:00')
   await click(page, 'Gửi yêu cầu đổi giờ')
@@ -179,6 +217,7 @@ test('owner signs in through the email form and protected API before viewing ser
   await page.route(host + '/ops/**', async (r) => {
     const req = r.request()
     expect(req.headers()['x-familybox-session']).toBeTruthy()
+    if (req.url().endsWith('push')) return r.fulfill({ json: { publicKey: 'test' } })
     if (req.url().endsWith('audit'))
       return r.fulfill({
         json: {
@@ -203,6 +242,8 @@ test('owner signs in through the email form and protected API before viewing ser
   await click(page, 'Lưu phân công')
   await expect(page.getByText(/1 KTV phù hợp/)).toBeVisible()
   expect(c.staff[0].spas).toEqual([0])
+  await click(page, 'Cài app & thông báo')
+  await expect(page.getByText('Cài lên màn hình chính')).toBeVisible()
   await click(page, 'Nhật ký quản trị')
   await expect(page.getByText(/Thao tác thử/)).toBeVisible()
 })

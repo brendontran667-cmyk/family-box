@@ -35,12 +35,30 @@ async function input(request, max = 8192) {
   check(body && typeof body === 'object' && !Array.isArray(body), 400, 'Dữ liệu không hợp lệ.')
   return body
 }
+import { pushSettings } from './push.js'
 import { move, observe, mailReady } from './phase4.js'
 export default {
   async fetch(request, env) {
     const { pathname: path, origin: host } = new URL(request.url)
     const method = request.method
     const origin = request.headers.get('Origin')
+    if (method === 'GET' && typeof __PWA__ !== 'undefined' && Object.hasOwn(__PWA__, path)) {
+      const mime = path.endsWith('.js')
+        ? 'application/javascript'
+        : path.endsWith('.png')
+          ? 'image/png'
+          : 'application/manifest+json'
+      return new Response(
+        Uint8Array.from(atob(__PWA__[path]), (ch) => ch.charCodeAt(0)),
+        {
+          headers: {
+            'Content-Type': mime,
+            'Cache-Control': 'no-cache',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        },
+      )
+    }
     const admin = path === '/admin' || path.startsWith('/ops')
     const header = {
       'Cache-Control': 'private, no-store',
@@ -81,6 +99,16 @@ export default {
           403,
           'Chỉ chủ sở hữu được thực hiện thao tác này.',
         )
+        if (firebase && path === '/ops/push' && ['GET', 'POST'].includes(method))
+          return reply(
+            await pushSettings(
+              env,
+              emailUser,
+              true,
+              method === 'GET' ? null : await input(request),
+              now,
+            ),
+          )
         if (firebase && path === '/ops/audit' && method === 'GET')
           return reply({
             ready: mailReady(env),
@@ -169,6 +197,10 @@ export default {
       const user = firebase
         ? await authenticated(env, request, now)
         : await identify(env, request, now)
+      if (firebase && path === '/push' && ['GET', 'POST'].includes(method))
+        return reply(
+          await pushSettings(env, user, false, method === 'GET' ? null : await input(request), now),
+        )
       if (
         firebase &&
         method === 'POST' &&

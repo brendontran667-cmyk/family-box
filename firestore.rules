@@ -7,6 +7,7 @@
 // bookings/{id} holds customer, appointment, price, status, contact, and detail.
 // receipts/{id} holds the immutable cash split and optional settlement/review.
 // images/{key}-0 or -1 stores one binary chunk. limits/{hash} holds counters.
+// pushDevices/{roleId} holds at most five browser subscriptions per verified role.
 // audit/{id} is an append-only record of operator actions and delivery failures.
 // No browser, including a signed-in admin, receives the Worker identity.
 rules_version = '2';
@@ -101,6 +102,25 @@ service cloud.firestore {
       allow create: if isOwner() && validReceipt(id);
       allow update: if isOwner() && validReceipt(id) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['settled_at','stars','comment','reviewed_at']);
+    }
+    function validDevice(d){
+      return d is map && d.keys().hasOnly(['endpoint','keys']) &&
+        d.endpoint is string && d.endpoint.size()<=2048 && d.endpoint.matches('https://.+') &&
+        d['keys'] is map && d['keys'].keys().hasOnly(['auth','p256dh']) &&
+        d['keys'].auth is string && d['keys'].auth.size()==22 &&
+        d['keys'].p256dh is string && d['keys'].p256dh.size()==87;
+    }
+    function validDevices(){
+      let d=request.resource.data;
+      let a=d.devices;
+      return d.keys().hasOnly(['devices']) && a is list && a.size()<=5 &&
+       (a.size()<1 || validDevice(a[0])) && (a.size()<2 || validDevice(a[1])) &&
+       (a.size()<3 || validDevice(a[2])) && (a.size()<4 || validDevice(a[3])) &&
+       (a.size()<5 || validDevice(a[4]));
+    }
+    match /pushDevices/{roleId} {
+      allow get: if isOwner();
+      allow create,update: if isOwner() && validDevices();
     }
     function validAudit(){
       let d=request.resource.data;

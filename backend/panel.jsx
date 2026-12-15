@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  Bell,
   Flower2,
   CalendarDays,
   MapPinned,
@@ -20,6 +21,9 @@ import { Appearance } from './appearance.jsx'
 import { PrivatePhoto } from './photos.jsx'
 import { EmailForm } from '../src/EmailForm.tsx'
 import { setupEmail, signOutEmail, tokenFor } from '../src/email.ts'
+import { Phone, startPhone, stopPhone } from '../src/Phone.tsx'
+startPhone(true)
+const phoneApi = (body) => api('push', body)
 const root = document.getElementById('root')
 const auth = root.dataset.config
   ? setupEmail(JSON.parse(decodeURIComponent(root.dataset.config)))
@@ -39,7 +43,7 @@ const names = {
   revenue: 'Doanh thu',
   reviews: 'Đánh giá',
   settings: 'Cấu hình chung',
-  ...(auth ? { audit: 'Nhật ký quản trị' } : {}),
+  ...(auth ? { phone: 'Cài app & thông báo', audit: 'Nhật ký quản trị' } : {}),
 }
 const icons = [
   ListChecks,
@@ -52,6 +56,7 @@ const icons = [
   ChartColumn,
   Star,
   SlidersHorizontal,
+  Bell,
   Clock3,
 ]
 const statusText = {
@@ -810,6 +815,16 @@ function Panel() {
   useEffect(() => {
     if (c?.brand) document.title = c.brand + ' · Quản trị'
   }, [c?.brand])
+  useEffect(() => {
+    const update = (e) => {
+      if (e.data === 'open-appointments' && !editing && !busy) {
+        navigate('orders')
+        reload((n) => n + 1)
+      }
+    }
+    navigator.serviceWorker?.addEventListener('message', update)
+    return () => navigator.serviceWorker?.removeEventListener('message', update)
+  }, [editing, busy])
   function navigate(k) {
     if (busy || (editing && !confirm('Bỏ các thay đổi chưa lưu?'))) return
     go(k)
@@ -925,6 +940,7 @@ function Panel() {
           <button
             className="owner-exit"
             onClick={async () => {
+              await stopPhone(phoneApi).catch(() => {})
               await signOutEmail()
               location.reload()
             }}
@@ -1003,6 +1019,7 @@ function Panel() {
             />
           ) : (
             <>
+              {view === 'phone' && <Phone admin call={phoneApi} />}
               {view === 'audit' && <Audit key={refresh} />}
               {view === 'orders' &&
                 c.spas.some(

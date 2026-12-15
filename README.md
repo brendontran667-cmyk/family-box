@@ -1,5 +1,9 @@
 # FamilyBox
 
+[Xem tình trạng tính năng và hướng dẫn cài trên điện thoại](docs/tinh-nang.md)
+
+Web Push dùng biến bí mật `PUSH_VAPID` trên Sites, gồm JSON chứa `publicKey` và `privateKey` P-256 dạng base64url. Giữ nguyên qua các bản phát hành để thiết bị đã đăng ký tiếp tục nhận thông báo. Khóa riêng chỉ nằm trên máy chủ. `pushDevices` trong Firestore lưu đăng ký trình duyệt theo vai trò và tài khoản.
+
 [Đặt lịch](https://brendontran667-cmyk.github.io/family-box/) · [Duyệt đơn dành cho chủ sở hữu](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin)
 
 Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ chủ sở hữu duyệt**. Khách thanh toán trực tiếp sau buổi. FamilyBox không xử lý chuyển khoản hay thanh toán thẻ, email lịch hẹn có thể bật qua Resend.

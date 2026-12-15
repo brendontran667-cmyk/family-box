@@ -1,3 +1,4 @@
+import { broadcast } from './push.js'
 import { check, limit } from './auth.js'
 import { settings } from './business.js'
 import { availableTimes } from './matching.js'
@@ -168,7 +169,9 @@ export function observe(env, path, actor, now) {
     const ref = row?.id || receipt?.booking || 'v' + config?.version
     if (actor) writes.push(['audit/' + id, { actor, at: now, event, ref }, false])
     await save(...writes)
-    if (row && event && !path.endsWith('/review') && path !== '/link-legacy' && mailReady(env)) {
+    if (!row || !event || path.endsWith('/review') || path === '/link-legacy') return
+    const mail = async () => {
+      if (!mailReady(env)) return
       try {
         await notify(env, row, event, id)
       } catch {
@@ -184,5 +187,6 @@ export function observe(env, path, actor, now) {
           .catch(() => {})
       }
     }
+    await Promise.allSettled([broadcast(env, row, event, actor), mail()])
   }
 }

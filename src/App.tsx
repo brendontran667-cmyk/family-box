@@ -31,7 +31,9 @@ import { imageUrl, ServiceImage } from './Media'
 import { api, currentSession, persist, LoginRequired, type Session } from './api'
 
 import { Policies } from './Policies'
+import { Phone, stopPhone } from './Phone'
 const headings = {
+  phone: 'Cài ứng dụng & thông báo',
   policies: 'Điều khoản và chính sách',
   ...titles,
   results: 'Chọn giờ hẹn',
@@ -97,7 +99,9 @@ export default function App() {
   const { theme } = catalog
   const [now, setNow] = useState(Date.now)
   const dates = dateOptions(now)
-  const [view, setView] = useState<View | null>(null)
+  const [view, setView] = useState<View | null>(() =>
+    new URLSearchParams(location.search).has('history') ? 'history' : null,
+  )
   const [query, setQuery] = useState(initial)
   const [draft, setDraft] = useState(initial)
   const [favorite, setFavorite] = useState<number[]>([])
@@ -109,6 +113,18 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
   const [refresh, setRefresh] = useState(0)
+  const phoneApi = (body?: object) =>
+    api<{ active?: boolean; publicKey?: string }>('/push', session, body)
+  useEffect(() => {
+    const show = (e: MessageEvent) => {
+      if (e.data === 'open-appointments' && !['review', 'cancel'].includes(view || '')) {
+        setView('history')
+        setRefresh((n) => n + 1)
+      }
+    }
+    navigator.serviceWorker?.addEventListener('message', show)
+    return () => navigator.serviceWorker?.removeEventListener('message', show)
+  }, [view])
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   useEffect(() => {
@@ -224,6 +240,7 @@ export default function App() {
     if (busy) return
     setBusy(true)
     try {
+      if (session?.email) await stopPhone(phoneApi).catch(() => {})
       await api('/logout', session, {})
     } catch {
       setMessage('Đã thoát trên thiết bị. Phiên máy chủ sẽ tự hết hạn.')
@@ -311,6 +328,9 @@ export default function App() {
       </a>
       <button onClick={() => setView('history')}>{session ? 'Tài khoản' : 'Đăng nhập'}</button>
       <button onClick={() => setView('guide')}>Cách đặt lịch</button>
+      {view === 'menu' && (
+        <button onClick={() => setView('phone')}>Cài ứng dụng & thông báo</button>
+      )}
     </>
   )
   const toast = message && (
@@ -450,6 +470,11 @@ export default function App() {
           </section>
         )}
       </main>
+      <div className="wrap install-entry">
+        <button className="link" onClick={() => setView('phone')}>
+          Cài ứng dụng & thông báo <ChevronRight size={17} />
+        </button>
+      </div>
       <footer>
         <div className="wrap">
           <Brand />
@@ -492,6 +517,9 @@ export default function App() {
         >
           {toast}
           {view === 'menu' && <nav>{nav}</nav>}
+          {view === 'phone' && (
+            <Phone call={session?.email ? phoneApi : undefined} login={() => setView('history')} />
+          )}
           {view === 'guide' && <Guide />}
           {(view === 'service' || view === 'area' || view === 'date') && (
             <Picker
@@ -578,6 +606,11 @@ export default function App() {
                   Đăng xuất
                 </button>
               </div>
+              {session.email && (
+                <button className="link" onClick={() => setView('phone')}>
+                  Cài ứng dụng & thông báo
+                </button>
+              )}
               {session.email && (
                 <LinkHistory session={session} refresh={() => setRefresh((n) => n + 1)} />
               )}
