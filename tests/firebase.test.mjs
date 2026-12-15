@@ -132,6 +132,11 @@ test('migrate once, verify Firebase tokens, link legacy, book, collect, review a
   assert.equal((await call('/identity', who, {})).status, 200)
   assert.equal((await store.get('customers/' + actor('guest'))).email, 'guest@example.test')
   assert.equal((await call('/register', null, {})).status, 401)
+  assert.deepEqual((await call('/favorites', who, { service: 2, enabled: true })).data, [2])
+  assert.deepEqual((await call('/favorites', other)).data, [])
+  assert.deepEqual((await call('/favorites', who)).data, [2])
+  assert.equal((await call('/favorites', who, { service: 100, enabled: true })).status, 409)
+  assert.deepEqual((await call('/favorites', who, { service: 2, enabled: false })).data, [])
   const link = { id: member.id, code: otp(member.secret) }
   assert.deepEqual((await call('/link-legacy', who, link)).data, { count: 1 })
   assert.equal((await call('/link-legacy', other, link)).status, 400)

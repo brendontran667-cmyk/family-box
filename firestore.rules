@@ -3,6 +3,7 @@
 // system/guard holds a monotone revision for atomic multi-document writes.
 // customers/{uid} holds a verified email and creation date. legacy/{id}
 // retains the old OTP counter and an optional, one-time new account link.
+// favorites/{uid} contains the profile ID and at most 500 service IDs.
 // bookings/{id} holds customer, appointment, price, status, contact, and detail.
 // receipts/{id} holds the immutable cash split and optional settlement/review.
 // images/{key}-0 or -1 stores one binary chunk. limits/{hash} holds counters.
@@ -21,6 +22,10 @@ service cloud.firestore {
       let d=request.resource.data;
       return uidNotModified(uid) && d.keys().hasOnly(['id','email','created_at'])
         && d.email is string && d.email.size() <= 320 && d.created_at is int;
+    }
+    function validFavorites(uid) {
+      let d=request.resource.data;
+      return uidNotModified(uid) && d.keys().hasOnly(['id','services']) && d.services is list && d.services.size()<=500;
     }
     function validSettings() {
       let d=request.resource.data;
@@ -61,12 +66,10 @@ service cloud.firestore {
     }
     match /system/business {
       allow get: if isOwner();
-      allow create: if isOwner() && validSettings();
       allow update: if isOwner() && validSettings() && request.resource.data.version == resource.data.version+1;
     }
     match /system/guard {
       allow get: if isOwner();
-      allow create: if isOwner() && validGuard() && request.resource.data.revision==0;
       allow update: if isOwner() && validGuard() && request.resource.data.revision==resource.data.revision+1;
     }
     match /customers/{uid} {
@@ -74,9 +77,13 @@ service cloud.firestore {
       allow create: if isOwner() && isValidUser(uid);
       allow update: if isOwner() && isValidUser(uid) && uidUnchanged() && request.resource.data.created_at==resource.data.created_at;
     }
+    match /favorites/{uid} {
+      allow get: if isOwner();
+      allow create: if isOwner() && validFavorites(uid);
+      allow update: if isOwner() && validFavorites(uid) && uidUnchanged();
+    }
     match /legacy/{id} {
       allow get: if isOwner();
-      allow create: if isOwner() && validLegacy(id) && !('linked' in request.resource.data);
       allow update: if isOwner() && validLegacy(id) && uidUnchanged() && !('linked' in resource.data)
         && request.resource.data.linked is string && request.resource.data.last_step>resource.data.last_step;
     }

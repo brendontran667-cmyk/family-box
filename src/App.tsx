@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import {
   ArrowRight,
   BadgeCheck,
@@ -98,7 +98,9 @@ export default function App() {
   const [view, setView] = useState<View | null>(null)
   const [query, setQuery] = useState(initial)
   const [draft, setDraft] = useState(initial)
-  const [favorite, setFavorite] = useState(() => readList<number>(saved))
+  const [favorite, setFavorite] = useState<number[]>([])
+  const [savingFavorite, setSavingFavorite] = useState(false)
+  const favoriteVersion = useRef(0)
   const [session, setSession] = useState<Session | null>(currentSession)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [selected, setSelected] = useState<Booking>()
@@ -133,15 +135,34 @@ export default function App() {
   }, [view])
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000)
-    const sync = () => {
-      setFavorite(readList<number>(saved))
-    }
-    window.addEventListener('storage', sync)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('storage', sync)
-    }
+    return () => clearInterval(timer)
   }, [])
+  useEffect(() => {
+    const current = ++favoriteVersion.current
+    const sync = () => setFavorite(readList<number>(saved).filter((id) => services[id]?.active))
+    if (!session?.email) {
+      sync()
+      setSavingFavorite(false)
+      window.addEventListener('storage', sync)
+      return () => window.removeEventListener('storage', sync)
+    }
+    setFavorite([])
+    setSavingFavorite(true)
+    api<number[]>('/favorites', session)
+      .then((ids) => {
+        if (current === favoriteVersion.current)
+          setFavorite(ids.filter((id) => services[id]?.active))
+      })
+      .catch(() => {
+        if (current === favoriteVersion.current) setMessage('Chưa tải được dịch vụ yêu thích.')
+      })
+      .finally(() => {
+        if (current === favoriteVersion.current) setSavingFavorite(false)
+      })
+    return () => {
+      favoriteVersion.current++
+    }
+  }, [session])
   useEffect(() => {
     if (message) {
       const timer = setTimeout(() => setMessage(''), 2500)
@@ -210,8 +231,27 @@ export default function App() {
       setView(null)
     }
   }
-  function toggle(index: number) {
+  async function toggle(index: number) {
+    if (savingFavorite) return
     const exists = favorite.includes(index)
+    if (session?.email) {
+      const current = favoriteVersion.current
+      setSavingFavorite(true)
+      try {
+        const next = await api<number[]>('/favorites', session, {
+          service: index,
+          enabled: !exists,
+        })
+        if (current !== favoriteVersion.current) return
+        setFavorite(next.filter((id) => services[id]?.active))
+        setMessage(exists ? 'Đã bỏ khỏi yêu thích' : 'Đã lưu vào yêu thích')
+      } catch (e) {
+        if (current === favoriteVersion.current) setMessage((e as Error).message)
+      } finally {
+        if (current === favoriteVersion.current) setSavingFavorite(false)
+      }
+      return
+    }
     const next = exists ? favorite.filter((id) => id !== index) : [...favorite, index]
     setFavorite(next)
     try {
@@ -371,6 +411,7 @@ export default function App() {
                     <button
                       className="heart"
                       aria-label={'Yêu thích ' + item.name}
+                      disabled={savingFavorite}
                       aria-pressed={favorite.includes(id)}
                       onClick={() => toggle(id)}
                     >
@@ -584,6 +625,7 @@ export default function App() {
                             <button
                               className="icon"
                               aria-label={'Yêu thích ' + s.name}
+                              disabled={savingFavorite}
                               aria-pressed={favorite.includes(id)}
                               onClick={() => toggle(id)}
                             >

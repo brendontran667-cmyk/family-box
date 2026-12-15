@@ -74,6 +74,14 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/catalog', (r) => r.fulfill({ json: { ...c, firebase: web } }))
   await page.route('**/logout', (r) => r.fulfill({ json: { ok: true } }))
+  let liked = []
+  await page.route('**/favorites', (r) => {
+    if (r.request().method() === 'POST') {
+      const data = r.request().postDataJSON()
+      liked = data.enabled ? [data.service] : []
+    }
+    return r.fulfill({ json: liked })
+  })
   await page.route('**/bookings', (r) => r.fulfill({ json: [] }))
   await page.route('**/identity', (r) => r.fulfill({ json: { id: user.localId, email } }))
   await page.goto('./')
@@ -89,7 +97,17 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   auth.verify()
   await click(page, 'Tôi đã xác nhận email')
   await expect(page.locator('.account').getByText(email, { exact: true })).toBeVisible()
+  await click(page, 'Đóng')
+  await click(page, 'Yêu thích Massage toàn thân')
+  await expect(page.getByRole('button', { name: 'Yêu thích Massage toàn thân' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await page.reload()
+  await expect(page.getByRole('button', { name: 'Yêu thích Massage toàn thân' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
   await click(page, 'Lịch hẹn của tôi')
   await click(page, 'Đăng xuất')
   await click(page, 'Lịch hẹn của tôi')

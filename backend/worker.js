@@ -1,6 +1,5 @@
 import { authenticated, webConfig, saveCustomer } from './firebase.js'
 import { firestore, photos } from './firestore.js'
-import { importLegacy, verifyImport } from './migrate.js'
 import { linkLegacy } from './auth.js'
 import { check, identify, register, verify } from './auth.js'
 import {
@@ -55,11 +54,6 @@ export default {
       if (firebase && method !== 'OPTIONS' && path !== '/') {
         check(env.AUTH_KEY?.length >= 64, 503, 'Máy chủ chưa sẵn sàng.')
         const store = firestore(env)
-        if (env.IMPORT_LEGACY === 'yes') await importLegacy(env, store)
-        if (path === '/health' && method === 'GET' && env.IMPORT_LEGACY === 'yes') {
-          const verified = await verifyImport(env, store)
-          return reply({ ok: true, images: true, storage: 'firestore', auth: 'firebase', verified })
-        }
         env = { ...env, DB: undefined, BUCKET: photos(store), store }
       }
       if (admin) {
@@ -168,6 +162,32 @@ export default {
         (path === '/link-legacy' || path.startsWith('/bookings'))
       )
         await env.store.begin()
+      if (firebase && path === '/favorites' && (method === 'GET' || method === 'POST')) {
+        const key = 'favorites/' + user.id
+        const old = await env.store.snapshot(key)
+        const ids = new Set(old?.data.services ?? [])
+        if (method === 'POST') {
+          const { service, enabled } = await input(request)
+          check(
+            Number.isSafeInteger(service) && service >= 0 && typeof enabled === 'boolean',
+            400,
+            'Dịch vụ không hợp lệ.',
+          )
+          if (enabled) {
+            const c = await settings(env)
+            check(
+              c.services.some((s) => s.id === service && s.active),
+              409,
+              'Dịch vụ không còn hoạt động.',
+            )
+            const active = new Set(c.services.map((s) => s.id))
+            for (const id of ids) if (!active.has(id)) ids.delete(id)
+            ids.add(service)
+          } else ids.delete(service)
+          await env.store.commit([[key, { id: user.id, services: [...ids] }, old?.time ?? false]])
+        }
+        return reply([...ids])
+      }
       if (firebase && method === 'POST' && path === '/identity')
         return reply(await saveCustomer(env.store, user, now))
       if (firebase && method === 'POST' && path === '/link-legacy')
