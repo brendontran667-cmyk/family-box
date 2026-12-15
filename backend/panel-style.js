@@ -1,3 +1,4 @@
+import { appearanceStyle } from './appearance-style.js'
 export const style = `
 *{box-sizing:border-box}body{margin:0;background:#f5f6f0;color:#173b31;font:16px/1.5 system-ui,sans-serif}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -47,4 +48,5 @@ fieldset section{margin:16px 0}fieldset .row+.row{margin-top:12px}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:10px;text-align:right;white-space:nowrap;border-bottom:1px solid #e5eee9}td:first-child,th:first-child{text-align:left}.scroll{overflow:auto}
 @media(max-width:900px){aside{position:static;width:100%;padding:12px 16px;display:grid;grid-template-columns:1fr auto;align-items:center}.brand{font-size:24px;padding:0}aside a{grid-area:1/2;padding:6px}nav{display:flex;overflow:auto;grid-column:1/-1;margin-top:10px}nav button{padding:9px 12px;font-size:14px}main{margin:0;padding:20px 16px}h1{font-size:27px}.metric{padding:16px}}
 @media(max-width:540px){.grid{grid-template-columns:1fr;gap:12px}article,form.editor{padding:15px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric strong{font-size:18px}.filters select,.filters input{max-width:none}fieldset{min-width:0}.row>label{flex-basis:120px}}
+${appearanceStyle}
 `

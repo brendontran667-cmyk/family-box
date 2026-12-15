@@ -1,4 +1,5 @@
 import { lazy, Suspense, useState, useEffect } from 'react'
+import { imageUrl, ServiceImage } from './Media'
 import { CalendarDays, CheckCircle2, CircleHelp, Clock3, MapPin, UserRound } from 'lucide-react'
 import {
   areas,
@@ -21,6 +22,7 @@ import {
 import { Duration, Switch, When, type Settings } from './Controls'
 import { api, type Session } from './api'
 type Option = {
+  image?: string
   spaId: number | null
   techId: number | null
   name?: string
@@ -148,9 +150,20 @@ export function Results({
           {spas
             .filter((s) => s.id === query.spaId)
             .map((s) => (
-              <small key={s.id}>
-                {s.address} · {s.open} – {s.close}
-              </small>
+              <div key={s.id} className="tech spa-details">
+                {imageUrl(s.image) && (
+                  <img
+                    src={imageUrl(s.image)}
+                    alt={s.name}
+                    onError={(e) => {
+                      e.currentTarget.hidden = true
+                    }}
+                  />
+                )}
+                <small>
+                  {s.address} · {s.open} – {s.close}
+                </small>
+              </div>
             ))}
         </div>
       )}
@@ -205,11 +218,26 @@ export function Results({
           </div>
           {Array.from(people.values()).map((o) => (
             <article key={o.techId} className="appointment">
-              <strong>{o.name}</strong>
-              <small>
-                {o.years} năm kinh nghiệm{' '}
-                {o.rating ? ' · ★ ' + o.rating + ' (' + o.count + ')' : ''}
-              </small>
+              <div className="tech">
+                {imageUrl(o.image) && (
+                  <img
+                    className="portrait"
+                    src={imageUrl(o.image)}
+                    alt={o.name}
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.hidden = true
+                    }}
+                  />
+                )}
+                <div>
+                  <strong>{o.name}</strong>
+                  <small>
+                    {o.years} năm kinh nghiệm{' '}
+                    {o.rating ? ' · ★ ' + o.rating + ' (' + o.count + ')' : ''}
+                  </small>
+                </div>
+              </div>
               {o.bio && <p>{o.bio}</p>}
               <div className="pills">
                 {current?.slots.map((slot) => {
@@ -262,7 +290,7 @@ export function Summary({ booking: b, today }: { booking: Search | Booking; toda
   return (
     <div className="summary">
       <div className="service-title">
-        <span className={'picture p' + (saved?.photo ?? services[b.service]?.photo ?? 0)} />
+        <ServiceImage id={b.service} photo={saved?.photo} />
         <div>
           <b>{saved?.label || services[b.service]?.name}</b>
           <small>
@@ -412,8 +440,8 @@ export function Receipt({
     <>
       <div className="notice">
         <CheckCircle2 />
-        Đơn #{booking.id.slice(0, 8).toUpperCase()} đang chờ duyệt. Vui lòng đợi FamilyBox liên hệ
-        trước giờ hẹn.
+        Đơn #{booking.id.slice(0, 8).toUpperCase()} đang chờ duyệt. Vui lòng đợi {catalog.brand}{' '}
+        liên hệ trước giờ hẹn.
       </div>
       <Summary booking={booking} today={today} />
       <p className="muted">Bạn có thể theo dõi trạng thái trong Lịch hẹn của tôi.</p>
@@ -444,7 +472,11 @@ export function Cancel({
       <Summary booking={booking} today={today} />
       <p className="notice">
         {fee
-          ? 'Phí hủy dự kiến ' + money(fee) + '. FamilyBox sẽ liên hệ, hệ thống không tự trừ tiền.'
+          ? 'Phí hủy dự kiến ' +
+            money(fee) +
+            '. ' +
+            catalog.brand +
+            ' sẽ liên hệ, hệ thống không tự trừ tiền.'
           : 'Bạn có thể hủy miễn phí.'}
       </p>
       {error && (

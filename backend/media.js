@@ -1,0 +1,126 @@
+import { check } from './auth.js'
+import { mediaKey } from '../src/theme.ts'
+
+function slots(c, visibleOnly = false) {
+  const result = [
+    [c.theme, 'hero'],
+    [c.theme, 'logo'],
+  ]
+  for (const type of ['services', 'spas', 'staff']) {
+    for (const row of c[type]) {
+      if (visibleOnly && !row.active) continue
+      if (visibleOnly && type === 'spas' && !c.areas.some((a) => a.active && a.id === row.area))
+        continue
+      if (
+        visibleOnly &&
+        type === 'staff' &&
+        !c.areas.some((a) => a.active && row.areas.includes(a.id))
+      )
+        continue
+      result.push([row, 'image'])
+    }
+  }
+  return result
+}
+function keys(c, visibleOnly = false) {
+  return new Set(
+    slots(c, visibleOnly)
+      .map(([o, k]) => o[k])
+      .filter(Boolean),
+  )
+}
+
+export async function readImage(env, c, key, headers, privateImage = false) {
+  const missing = 'Không tìm thấy ảnh.'
+  check(mediaKey.test(key) && keys(c, !privateImage).has(key), 404, missing)
+  const object = await env.BUCKET.get('images/' + key)
+  check(object, 404, missing)
+  return new Response(object.body, {
+    headers: {
+      ...headers,
+      'Content-Type': key.endsWith('.png') ? 'image/png' : 'image/jpeg',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
+      'Cache-Control': privateImage ? 'private, no-store' : 'public, max-age=60',
+    },
+  })
+}
+
+function decode(value) {
+  const error = 'Ảnh không hợp lệ. Hãy chọn lại tệp ảnh.'
+  const prefix = /^data:image\/(png|jpeg);base64,/.exec(value)
+  check(prefix, 400, error)
+  let binary
+  try {
+    binary = atob(value.slice(prefix[0].length))
+  } catch {
+    check(false, 400, error)
+  }
+  check(binary.length <= 1400000, 413, 'Ảnh quá lớn. Hãy chọn ảnh nhỏ hơn.')
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < bytes.length; i++) bytes[i] = binary.charCodeAt(i)
+  const png = prefix[1] === 'png'
+  const signature = png ? [137, 80, 78, 71, 13, 10, 26, 10] : [255, 216, 255]
+  check(bytes.length >= 32 && signature.every((b, i) => bytes[i] === b), 400, error)
+  if (png) {
+    const header = new DataView(bytes.buffer)
+    check(
+      header.getUint32(12) === 0x49484452 &&
+        header.getUint32(16) <= 2048 &&
+        header.getUint32(20) <= 2048,
+      400,
+      error,
+    )
+  } else check(bytes.at(-2) === 255 && bytes.at(-1) === 217, 400, error)
+  return { bytes, key: crypto.randomUUID() + (png ? '.png' : '.jpg') }
+}
+
+export async function discardImages(env, ids) {
+  if (!ids.length) return
+  // A cleanup failure must not report a failed save after the config was committed.
+  try {
+    await env.BUCKET.delete(ids.map((id) => 'images/' + id))
+  } catch {
+    console.warn('Could not clean up unused images')
+  }
+}
+
+// New files are private until the versioned D1 write publishes their random keys.
+// A competing editor cannot reattach keys that were removed from that version.
+export async function withImages(env, c, old, commit) {
+  const previous = keys(old)
+  const uploads = []
+  for (const [owner, field] of slots(c)) {
+    const value = owner[field]
+    if (value === undefined || value === '') continue
+    check(typeof value === 'string', 400, 'Dữ liệu ảnh không hợp lệ.')
+    if (mediaKey.test(value) && previous.has(value)) continue
+    check(uploads.length < 2, 400, 'Chỉ lưu tối đa hai ảnh mỗi lần.')
+    const file = decode(value)
+    owner[field] = file.key
+    uploads.push(file)
+  }
+  const json = JSON.stringify(c)
+  check(
+    new TextEncoder().encode(json).length <= 500000,
+    413,
+    'Cấu hình vượt quá dung lượng cho phép.',
+  )
+  check(!uploads.length || env.BUCKET, 503, 'Kho ảnh chưa sẵn sàng. Vui lòng thử lại.')
+  const written = []
+  try {
+    for (const { key, bytes } of uploads) {
+      await env.BUCKET.put('images/' + key, bytes)
+      written.push(key)
+    }
+    const result = await commit(json)
+    const current = keys(c)
+    await discardImages(
+      env,
+      [...previous].filter((key) => !current.has(key)),
+    )
+    return result
+  } catch (e) {
+    await discardImages(env, written)
+    throw e
+  }
+}

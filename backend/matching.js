@@ -91,6 +91,7 @@ export function candidates(c, b, busy, point, areaId) {
         spaId: spa?.id ?? null,
         techId: t.id,
         name: t.name,
+        image: t.image,
         bio: t.bio,
         years: t.years,
         km: home && point ? distance(t, point) : null,

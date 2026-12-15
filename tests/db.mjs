@@ -39,7 +39,19 @@ export function database(path = ':memory:') {
       }
     },
   }
+  const images = new Map()
   return {
+    BUCKET: {
+      async put(key, bytes) {
+        images.set(key, bytes.slice())
+      },
+      async get(key) {
+        return images.has(key) ? { body: images.get(key).slice() } : null
+      },
+      async delete(keys) {
+        for (const key of keys) images.delete(key)
+      },
+    },
     DB,
     AUTH_KEY: randomBytes(32).toString('hex'),
     OWNER_EMAIL: 'owner@example.test',

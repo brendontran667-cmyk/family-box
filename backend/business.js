@@ -1,11 +1,14 @@
 import { services, defaultArea } from '../src/booking.ts'
 import { check } from './auth.js'
 import { nextId, areaDeletionBlock } from './records.js'
+import { defaultTheme, textLimits, hexColor } from '../src/theme.ts'
+import { withImages } from './media.js'
 
 const center = { lat: 12.68449, lng: 108.05087 }
 const defaults = {
   version: 0,
   brand: 'FamilyBox',
+  theme: defaultTheme,
   city: 'Buôn Ma Thuột, Đắk Lắk',
   locationVersion: 1,
   phone: '',
@@ -39,6 +42,7 @@ export async function settings(env) {
   const row = await env.DB.prepare('SELECT version,config FROM business WHERE id=1').first()
   if (!row) return structuredClone(defaults)
   const c = { ...JSON.parse(row.config), version: row.version }
+  c.theme = { ...defaultTheme, ...c.theme }
   if (c.locationVersion) return c
 
   // The owner renamed the original zone. Keep its ID, radius and partner links.
@@ -84,6 +88,7 @@ export function publicConfig(c) {
   return {
     version,
     brand,
+    theme: c.theme,
     city,
     phone,
     open,
@@ -103,8 +108,9 @@ export function publicConfig(c) {
     managedStaff: c.staff.length > 0,
     spas: c.spas
       .filter((s) => s.active && activeAreas.has(s.area))
-      .map(({ id, name, address, area, services, open, close, prices }) => ({
+      .map(({ id, name, address, area, services, open, close, prices, image }) => ({
         id,
+        image,
         name,
         address,
         area,
@@ -164,6 +170,26 @@ function refs(x, ids) {
 }
 function validate(c, old) {
   valid(c && typeof c === 'object')
+  const theme = { ...defaultTheme, ...(c.theme ?? old.theme) }
+  for (const [key, max] of Object.entries(textLimits))
+    theme[key] = field(
+      theme[key],
+      ['headline', 'servicesTitle'].includes(key) ? 1 : 0,
+      max,
+      'nội dung trang chủ',
+    )
+  for (const key of ['primary', 'background'])
+    valid(
+      typeof theme[key] === 'string' && hexColor.test(theme[key]),
+      'Mã màu cần có dạng #1B5B49.',
+    )
+  valid(
+    ['serif', 'sans'].includes(theme.font) &&
+      typeof theme.benefits === 'boolean' &&
+      num(theme.focus, 0, 100),
+    'Kiểm tra thiết lập giao diện.',
+  )
+  c.theme = Object.fromEntries(Object.keys(defaultTheme).map((k) => [k, theme[k]]))
   for (const key of ['brand', 'city']) c[key] = field(c[key], 1, 60, key)
   c.phone = field(c.phone, 0, 24, 'điện thoại')
   windowOK(c)
@@ -290,14 +316,16 @@ export async function saveSettings(env, c) {
   c.locationVersion = defaults.locationVersion
   c.nextIds = old.nextIds
   validate(c, old)
-  const row = await env.DB.prepare(
-    `INSERT INTO business(id,version,config) VALUES(1,1,?)
+  return withImages(env, c, old, async (json) => {
+    const row = await env.DB.prepare(
+      `INSERT INTO business(id,version,config) VALUES(1,1,?)
  ON CONFLICT(id) DO UPDATE SET version=business.version+1,config=excluded.config WHERE business.version=? RETURNING version`,
-  )
-    .bind(JSON.stringify(c), old.version)
-    .first()
-  check(row, 409, 'Có thay đổi từ cửa sổ khác. Hãy tải lại trang.')
-  return { ...c, version: row.version }
+    )
+      .bind(json, old.version)
+      .first()
+    check(row, 409, 'Có thay đổi từ cửa sổ khác. Hãy tải lại trang.')
+    return { ...c, version: row.version }
+  })
 }
 
 export async function deleteRecord(env, { type, id, version }, now) {
@@ -312,6 +340,7 @@ export async function deleteRecord(env, { type, id, version }, now) {
     const block = areaDeletionBlock(c, id)
     check(!block, 409, block)
   }
+  const old = { ...c }
   c.nextIds = { ...c.nextIds, [type]: nextId(c, type) }
   c[type] = c[type].filter((entry) => entry.id !== id)
 
@@ -324,22 +353,24 @@ export async function deleteRecord(env, { type, id, version }, now) {
        OR (status='confirmed' AND json_extract(detail,'$.techId') IS NULL
            AND (technician_key=? OR technician=?))`
   const params = isArea ? [id, item.name] : [id, item.name.toLowerCase(), item.name]
-  const row = await env.DB.prepare(
-    `UPDATE business SET config=?, version=version+1 WHERE id=1 AND version=?
+  return withImages(env, c, old, async (json) => {
+    const row = await env.DB.prepare(
+      `UPDATE business SET config=?, version=version+1 WHERE id=1 AND version=?
      AND NOT EXISTS (
        SELECT 1 FROM bookings WHERE ((status='pending' AND start_at>?) OR (status='confirmed' AND end_at>?))
        AND (${linked})
      ) RETURNING version`,
-  )
-    .bind(JSON.stringify(c), version, now, now, ...params)
-    .first()
-  if (!row) {
-    check((await settings(env)).version === version, 409, stale)
-    check(
-      false,
-      409,
-      'Còn lịch chờ duyệt hoặc lịch đã xác nhận chưa kết thúc. Hãy kiểm tra mục Điều phối lịch hẹn trước khi xóa.',
     )
-  }
-  return { ...c, version: row.version }
+      .bind(json, version, now, now, ...params)
+      .first()
+    if (!row) {
+      check((await settings(env)).version === version, 409, stale)
+      check(
+        false,
+        409,
+        'Còn lịch chờ duyệt hoặc lịch đã xác nhận chưa kết thúc. Hãy kiểm tra mục Điều phối lịch hẹn trước khi xóa.',
+      )
+    }
+    return { ...c, version: row.version }
+  })
 }

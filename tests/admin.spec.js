@@ -40,7 +40,7 @@ async function admin(page, withOrder = false) {
     await route.fulfill({
       status: response.status,
       headers: Object.fromEntries(response.headers),
-      body: await response.text(),
+      body: Buffer.from(await response.arrayBuffer()),
     })
   }
   await page.route(url + '/**', intercept)
@@ -196,6 +196,135 @@ test('owner cancels, confirms and verifies deletions on a phone, then edits the 
   expect(saved.areas.map((a) => a.id)).toEqual([0, 2])
   expect(saved.areas[1].radius).toBe(8)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+test('owner previews and publishes colors, text and uploaded photos to the customer website', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  test.skip(!baseURL?.startsWith('http://127.0.0.1:5188'), 'isolated database only')
+  await page.setViewportSize({ width: 1440, height: 950 })
+  const env = await admin(page)
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const field = (name) => page.getByLabel(name, { exact: true })
+  const upload = async (name, file = 'public/images/spa.webp') => {
+    await field(name).setInputFiles(file)
+    await expect(page.getByRole('button', { name: 'Gỡ ' + name.toLowerCase() })).toBeEnabled()
+  }
+  const save = async () => {
+    await click('Lưu thay đổi')
+    await expect(page.getByText('Đã lưu thay đổi.')).toBeVisible()
+    await expect(page.getByText('Đang cập nhật…')).toHaveCount(0)
+  }
+  await click('Giao diện')
+  await expect(page.locator('.sample-top')).toContainText('FamilyBox')
+  await field('Tên thương hiệu').fill('An Nhiên Spa')
+  await click('Biển đêm')
+  await expect(page.locator('.sample')).toHaveCSS('background-color', 'rgb(16, 41, 53)')
+  await field('Mã màu nền').fill('#121212')
+  await expect(page.locator('.sample')).toHaveCSS('background-color', 'rgb(18, 18, 18)')
+  await click('Đất nung')
+  await field('Tiêu đề chính').fill('Thư giãn trọn vẹn')
+  await field('Dòng nhấn').fill('giữa lòng phố núi')
+  await field('Hiện dải tiện ích dưới danh sách dịch vụ').uncheck()
+  await field('Logo').setInputFiles({
+    name: 'test.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg/>'),
+  })
+  await expect(page.getByRole('alert')).toContainText('JPG')
+  await upload('Logo')
+  await upload('Ảnh bìa')
+  await expect(page.locator('.sample-hero')).toContainText('Thư giãn trọn vẹn')
+  await expect(page.locator('.sample')).toHaveCSS('background-color', 'rgb(255, 244, 233)')
+  if (process.env.SNAPSHOTS) await page.screenshot({ path: '.tmp/appearance.png' })
+  await click('Điện thoại')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await expect(page.locator('.sample.phone')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+  if (process.env.SNAPSHOTS) await page.screenshot({ path: '.tmp/design-mobile.png' })
+  const catalog = async () => (await worker.fetch(new Request(url + '/catalog'), env)).json()
+  expect((await catalog()).brand).toBe('FamilyBox')
+  await click('Lưu giao diện')
+  await expect(page.getByText('Đã cập nhật giao diện website.')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('main h1')).toHaveText('Giao diện')
+  await expect(field('Tên thương hiệu')).toHaveValue('An Nhiên Spa')
+  await expect(page.locator('.thumb.hero img')).toHaveJSProperty('complete', true)
+  expect(await page.locator('.thumb.hero img').evaluate((img) => img.naturalWidth)).toBeGreaterThan(
+    0,
+  )
+  await click('Dịch vụ')
+  await click('Sửa Massage toàn thân')
+  await upload('Ảnh dịch vụ', 'public/images/services.webp')
+  await save()
+  await click('Spa')
+  await click('Thêm spa')
+  await field('Tên spa').fill('Spa mẫu')
+  await field('Địa chỉ tiệm').fill('Địa chỉ thử nghiệm')
+  await upload('Ảnh spa')
+  await save()
+  await click('Kỹ thuật viên')
+  await click('Thêm kỹ thuật viên')
+  await field('Tên kỹ thuật viên').fill('Mẫu A')
+  await field('Spa mẫu').check()
+  await upload('Ảnh kỹ thuật viên')
+  await save()
+  const data = await catalog()
+  expect(data.theme.hero).toMatch(/\.jpg$/)
+  expect(data.theme.logo).toMatch(/\.png$/)
+  expect(data.staff).toBeUndefined()
+  expect(JSON.stringify(data)).not.toContain('base64')
+  const client = await context.newPage()
+  await client.route('http://127.0.0.1:8788/**', async (route) => {
+    const request = route.request()
+    const response = await worker.fetch(
+      new Request(request.url(), {
+        method: request.method(),
+        headers: request.headers(),
+        body: request.postData() || undefined,
+      }),
+      env,
+    )
+    await route.fulfill({
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: Buffer.from(await response.arrayBuffer()),
+    })
+  })
+  await client.setViewportSize({ width: 390, height: 844 })
+  await client.goto('./')
+  await expect(client.locator('h1')).toContainText('Thư giãn trọn vẹn')
+  await expect(client.locator('header .brand')).toContainText('An Nhiên Spa')
+  await expect(client.locator('.benefits')).toHaveCount(0)
+  await expect(client.locator('html')).toHaveClass('custom-cover')
+  await expect(client.locator('.finder .primary')).toHaveCSS('background-color', 'rgb(153, 72, 50)')
+  await client
+    .locator('.card-main .picture img')
+    .first()
+    .evaluate((img) => img.decode())
+  if (process.env.SNAPSHOTS) await client.screenshot({ path: '.tmp/custom.png' })
+  await client.locator('.finder .primary').click()
+  const modal = client.getByRole('dialog')
+  await modal.getByLabel('Ngày hẹn').selectOption({ index: 1 })
+  await expect(modal.locator('.portrait')).toHaveAttribute('alt', 'Mẫu A')
+  await modal.locator('.portrait').evaluate((img) => img.decode())
+  await modal.getByRole('button', { name: /Tại spa/ }).click()
+  await modal.locator('.spa-details img').evaluate((img) => img.decode())
+  await client.close()
+  await click('Giao diện')
+  await click('Khôi phục giao diện mặc định')
+  await click('Hủy thay đổi')
+  await expect(field('Tiêu đề chính')).toHaveValue('Thư giãn trọn vẹn')
+  await click('Khôi phục giao diện mặc định')
+  await click('Lưu giao diện')
+  await expect(page.getByText('Đã cập nhật giao diện website.')).toBeVisible()
+  const restored = await catalog()
+  expect(restored.brand).toBe('An Nhiên Spa')
+  expect(restored.theme.hero).toBe('')
+  expect(restored.services[0].image).toBe(data.services[0].image)
+  expect(await env.BUCKET.get('images/' + data.theme.hero)).toBeNull()
 })
 test('customer picks an actual spa and shift, owner collects cash and reads one rating', async ({
   page,

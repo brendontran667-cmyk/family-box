@@ -1,3 +1,4 @@
+import type { Theme } from './theme'
 export type Mode = 'home' | 'spa'
 export const modes = { home: 'Tại nhà', spa: 'Tại spa' }
 export const defaultArea = 'TP. Buôn Ma Thuột'
@@ -25,10 +26,12 @@ type Service = {
   spa: number[]
   active?: boolean
   photo?: number
+  image?: string
 }
 type Zone = { id: number; name: string; lat: number; lng: number; radius: number }
 type Policy = { early: number; late: number; fee: number; lateFee: number }
 type Spa = {
+  image?: string
   prices?: { service: number; duration: number; price: number }[]
   id: number
   name: string
@@ -39,6 +42,7 @@ type Spa = {
   close: string
 }
 export type Catalog = Policy & {
+  theme: Theme
   version: number
   areas: Zone[]
   services: Service[]

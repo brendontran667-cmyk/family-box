@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { ServiceImage } from './Media'
 import {
   ArrowLeft,
   Building2,
@@ -246,7 +247,7 @@ export function Picker({
               aria-pressed={service === query.service}
               onClick={() => update({ service })}
             >
-              <span className={'picture p' + item.photo} />
+              <ServiceImage id={service} />
               <span>
                 {item.name}
                 <small>Từ {money(Math.min(...item[query.mode]))}</small>

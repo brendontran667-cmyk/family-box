@@ -1,0 +1,108 @@
+header,
+footer,
+.section-title {
+  --green: var(--page-link);
+  --dark: var(--page-ink);
+  color: var(--page-ink);
+}
+header nav {
+  color: inherit;
+}
+header .outline:hover,
+header .icon:hover {
+  color: var(--dark);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+header .brand {
+  min-width: 0;
+  max-width: 24%;
+}
+.brand span {
+  overflow-wrap: anywhere;
+  line-height: 1.18;
+}
+.brand img[src$='lotus.svg'] {
+  filter: var(--default-logo);
+}
+header .brand span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+header .tools,
+.section-title .link {
+  flex-shrink: 0;
+}
+.section-title {
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.services:last-child {
+  padding-bottom: 42px;
+}
+.intro h1,
+.intro p {
+  max-width: 50%;
+  overflow-wrap: anywhere;
+}
+.custom-cover .hero:before {
+  background:
+    linear-gradient(90deg, #fffbf4fc 0%, #fffbf4e8 36%, #fffbf485 50%, transparent 69%),
+    var(--hero-image) var(--focus) center/cover no-repeat;
+}
+.picture {
+  position: relative;
+  overflow: hidden;
+}
+.picture img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.portrait {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 32%;
+  flex-shrink: 0;
+}
+.tech {
+  overflow-wrap: anywhere;
+}
+.spa-details {
+  margin-top: 10px;
+}
+.spa-details img {
+  width: 98px;
+  height: 68px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+@media (max-width: 960px) {
+  header .brand {
+    max-width: 55%;
+  }
+}
+@media (max-width: 760px) {
+  header .brand {
+    max-width: calc(100% - 124px);
+  }
+  .intro h1 {
+    max-width: 72%;
+  }
+  .intro p {
+    max-width: min(68%, 300px);
+  }
+  .hero:before {
+    height: calc(100% - 224px);
+  }
+  .custom-cover .hero:before {
+    background-image:
+      linear-gradient(90deg, #fffbf4fc, #fffbf4ef 48%, #fffbf4a6 67%, transparent 88%),
+      var(--hero-image);
+  }
+}

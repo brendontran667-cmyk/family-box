@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Copy, ShieldCheck } from 'lucide-react'
 import { api, type Session } from './api'
+import { catalog } from './booking'
 
 export function Auth({ done }: { done: (session: Session) => void }) {
   const [id, setId] = useState('')
@@ -10,10 +11,15 @@ export function Auth({ done }: { done: (session: Session) => void }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const issuer = encodeURIComponent(catalog.brand.replaceAll(':', '-'))
   const uri =
-    'otpauth://totp/FamilyBox:' +
+    'otpauth://totp/' +
+    issuer +
+    ':' +
     id +
-    '?issuer=FamilyBox&secret=' +
+    '?issuer=' +
+    issuer +
+    '&secret=' +
     secret +
     '&algorithm=SHA1&digits=6&period=30'
   async function run(register: boolean) {
@@ -104,7 +110,7 @@ export function Auth({ done }: { done: (session: Session) => void }) {
         </>
       )}
       <label>
-        Mã tài khoản FamilyBox
+        Mã tài khoản {catalog.brand}
         <input
           required
           readOnly={!!secret}

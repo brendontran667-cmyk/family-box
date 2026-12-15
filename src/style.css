@@ -1,9 +1,11 @@
 :root {
   font-family: 'Be Vietnam Pro', Arial, sans-serif;
   color: #1c322b;
-  background: #fffefa;
+  background: var(--page, #fffefa);
   --dark: #143c33;
   --green: #1b5b49;
+  --primary: #1b5b49;
+  --on-primary: white;
   --line: #dee5df;
   --soft: #edf5ee;
   --sub: #5c6963;
@@ -90,7 +92,7 @@ h2,
 }
 header {
   position: relative;
-  background: #fffefa;
+  background: var(--page);
 }
 .navbar,
 .brand,
@@ -119,6 +121,9 @@ footer .wrap {
 }
 .brand img {
   width: 45px;
+  aspect-ratio: 1;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 nav {
   gap: clamp(22px, 2.9vw, 48px);
@@ -224,7 +229,7 @@ h1 {
   line-height: 1.14;
 }
 h1 em {
-  color: #2c6450;
+  color: var(--green);
   font-weight: 490;
 }
 .intro p {
@@ -258,8 +263,8 @@ h1 em {
 .switch button[aria-pressed='true'],
 .primary,
 .pills button[aria-pressed='true'] {
-  background: var(--green);
-  color: white;
+  background: var(--primary);
+  color: var(--on-primary);
 }
 .finder {
   display: grid;
@@ -328,12 +333,12 @@ h1 em {
   white-space: nowrap;
 }
 .finder .primary small {
-  color: #f1f8f1;
+  color: inherit;
   font-size: 12px;
   margin-top: 2px;
 }
 .primary:hover {
-  background: #103d30;
+  filter: brightness(0.94);
   box-shadow: 0 3px 12px #1848331a;
 }
 .services {
@@ -452,7 +457,7 @@ h2 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 20px;
-  background: #eff4ed;
+  background: var(--soft);
   border-radius: 20px;
   margin-block: 52px;
   padding: 35px 26px;
@@ -556,7 +561,7 @@ dialog::backdrop {
   padding: 7px;
 }
 .switch button[aria-pressed='true'] small {
-  color: white;
+  color: inherit;
 }
 .modal-body nav {
   display: flex;

@@ -33,7 +33,7 @@ export async function api<T>(path: string, session: Session | null, body?: objec
     credentials: 'omit',
     signal: AbortSignal.timeout(15000),
   }).catch(() => {
-    throw new Error('Không kết nối được với FamilyBox. Hãy kiểm tra mạng và thử lại.')
+    throw new Error('Không kết nối được với máy chủ. Hãy kiểm tra mạng và thử lại.')
   })
   const data = await response.json().catch(() => {
     throw new Error('Máy chủ tạm thời không phản hồi. Vui lòng thử lại.')

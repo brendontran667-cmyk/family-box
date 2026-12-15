@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { locationLabel } from '../src/booking.ts'
 import { nextId } from './records.js'
+import { PhotoInput } from './photos.jsx'
 const allWeek = [1, 2, 3, 4, 5, 6, 0]
 export function fresh(type, c) {
   const id = nextId(c, type)
@@ -36,6 +37,7 @@ export function fresh(type, c) {
 export function Editor({ type, initial, c, save, close, busy, error }) {
   const [v, set] = useState(() => structuredClone(initial))
   const [off, changeOff] = useState('')
+  const [processing, process] = useState(false)
   const patch = (changes) => set((old) => ({ ...old, ...changes }))
   function input(key, title, kind = 'text', props = {}) {
     return (
@@ -194,7 +196,7 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
       className="editor"
       onSubmit={(e) => {
         e.preventDefault()
-        save(v)
+        if (!processing && !busy) save(v)
       }}
     >
       {type === 'settings' ? (
@@ -219,7 +221,7 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
           <h3>Phân chia tiền thu trực tiếp</h3>
           {number('share', 'Tỷ lệ mặc định cho kỹ thuật viên (%)', 0, 100)}
           <small>
-            Kỹ thuật viên nhận toàn bộ tip. Tỷ lệ spa được đặt theo từng cơ sở. FamilyBox nhận phần
+            Kỹ thuật viên nhận toàn bộ tip. Tỷ lệ spa được đặt theo từng cơ sở. {v.brand} nhận phần
             còn lại.
           </small>
           <h3>Điều kiện hủy lịch đã xác nhận</h3>
@@ -264,6 +266,20 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
               {number('radius', 'Bán kính phục vụ (km)', 1, 500)}
             </>
           )}
+          {['services', 'staff', 'spas'].includes(type) && (
+            <>
+              <PhotoInput
+                kind={type}
+                value={v.image}
+                change={(image) => patch({ image })}
+                busy={busy || processing}
+                processing={process}
+              />
+              <small>
+                Chọn JPG, PNG hoặc WebP tối đa 12 MB. Ảnh sẽ hiển thị công khai khi hồ sơ hoạt động.
+              </small>
+            </>
+          )}
           {type === 'services' && (
             <>
               <label>
@@ -276,7 +292,7 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
                 />
               </label>
               <label>
-                Ảnh minh họa
+                Ảnh minh họa khi chưa tải ảnh riêng
                 <select value={v.photo} onChange={(e) => patch({ photo: +e.target.value })}>
                   {['Toàn thân', 'Cổ vai gáy', 'Chân', 'Đá nóng'].map((n, i) => (
                     <option key={i} value={i}>
@@ -489,8 +505,8 @@ export function Editor({ type, initial, c, save, close, busy, error }) {
       )}
       {error && <p role="alert">{error}</p>}
       <div className="actions">
-        <button disabled={busy}>Lưu thay đổi</button>
-        <button type="button" className="alt" onClick={close}>
+        <button disabled={busy || processing}>Lưu thay đổi</button>
+        <button type="button" className="alt" disabled={busy || processing} onClick={close}>
           Hủy sửa
         </button>
       </div>

@@ -6,6 +6,16 @@ Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ
 
 ## Cấu hình và vận hành
 
+### Đổi giao diện và ảnh
+
+Vào [Quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin) → **Giao diện**. Bạn có thể sửa tên thương hiệu, logo, ảnh bìa, màu chủ đạo, màu nền, kiểu chữ tiêu đề, nội dung đầu trang và dải tiện ích. Chọn bảng màu có sẵn hoặc nhập mã màu. Dùng biểu tượng máy tính và điện thoại để xem minh họa, rồi bấm **Lưu giao diện** để áp dụng. Tên thương hiệu được dùng chung với Cấu hình chung. Địa danh được thêm tự động theo mục Khu vực.
+
+- **Kỹ thuật viên**, **Dịch vụ** hoặc **Spa** → **Chỉnh sửa** → **Chọn ảnh** → **Lưu thay đổi**. Khách thấy ảnh kỹ thuật viên khi người đó có ca phù hợp. Chỉ dùng ảnh được phép công khai.
+- Chọn JPG, PNG hoặc WebP tối đa 12 MB mỗi tệp. Trình duyệt thu nhỏ và mã hóa lại trước khi gửi. Dùng logo vuông, ảnh bìa ngang và ảnh chân dung có khuôn mặt ở giữa.
+- **Hủy thay đổi** bỏ bản nháp. **Khôi phục giao diện mặc định** cần bấm lưu để có hiệu lực, giữ lại tên thương hiệu và ảnh riêng của dịch vụ, spa, kỹ thuật viên. Giữ bản gốc nếu muốn sử dụng lại ảnh đã thay hoặc gỡ.
+
+### Quản lý kinh doanh
+
 Đăng nhập [trang quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin) bằng tài khoản ChatGPT của chủ sở hữu. Dùng **Cấu hình chung** để sửa thương hiệu, điện thoại, thành phố, giờ bắt đầu và kết thúc, khoảng cách giữa giờ hẹn, số ngày mở lịch, thời gian đặt trước, dự phòng di chuyển, tỷ lệ chia và quy tắc hủy. Có thể tạm ngừng nhận đơn khi cần chỉnh sửa nhiều mục. Bấm **Lưu thay đổi** sau mỗi lần sửa.
 
 1. **Khu vực → Chỉnh sửa → Địa danh hiển thị trên website** đổi tên hiển thị chung trên trang chủ và khi đặt lịch. **Tên khu vực** là tên từng vùng trong danh sách. Hiện chỉ mở Buôn Ma Thuột, Đắk Lắk, với bán kính 5 km. Kiểm tra tọa độ tâm và bán kính trước khi lưu. Hệ thống kiểm tra ghim khi đặt và duyệt lịch. Người điều phối cần xác minh địa chỉ nhập bằng chữ trước khi duyệt.
@@ -38,6 +48,8 @@ Chưa có hồ sơ đối tác thì điều phối nhập tên người phục v
 5. Mở **Lịch hẹn của tôi** để tải lại trạng thái, hủy hoặc đặt lại. Đơn chờ duyệt được hủy miễn phí. Với lịch đã xác nhận, phí hủy hiển thị chỉ là dự kiến, hệ thống không trừ tiền.
 
 ## Mã nguồn và vận hành
+
+- Ảnh tải lên dùng R2 với binding `BUCKET` trong manifest Sites (`"r2": "BUCKET"`), bên cạnh D1 `DB`. Không đưa ảnh khách hàng hoặc đối tác vào Git. Cấu hình trong D1 chỉ lưu mã ảnh. Trang công khai đọc ảnh từ `/media/` và quản trị viên xem cả ảnh tạm ngừng qua `/ops/media/`. Kiểm tra trường `images` tại `/health` sau khi phát hành để xác nhận kết nối binding.
 
 - [Giao diện React](src/App.tsx) và [API](backend/worker.js) dùng [cấu hình kinh doanh](backend/business.js) và [bộ lọc ca trống](backend/matching.js). Máy chủ tính giá và kiểm tra thời gian, giới hạn ba yêu cầu chờ duyệt còn hiệu lực mỗi tài khoản, chống gửi trùng và từ chối các lịch chồng nhau của cùng khách.
 - [Xác thực](backend/auth.js) dùng TOTP 30 giây, chặn dùng lại và giới hạn số lần thử. Mỗi lần đăng nhập thay thế phiên cũ. Phiên có hạn 12 giờ, phía trình duyệt dùng sessionStorage. Chỉ danh sách yêu thích dùng localStorage. Khi đọc danh sách, máy chủ dọn đơn đã kết thúc hơn 30 ngày. Phiếu thu và phản hồi được lưu riêng, không sao chép số điện thoại và tọa độ của khách vào báo cáo. Không gửi dữ liệu khách vào Git.

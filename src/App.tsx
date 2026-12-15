@@ -25,6 +25,7 @@ import {
 import { Finder, Modal, Picker, Switch, titles, type Field } from './Controls'
 import { Guide, History, Results, Checkout, Cancel, Receipt } from './Schedule'
 import { Auth } from './Auth'
+import { imageUrl, ServiceImage } from './Media'
 import { api, currentSession, persist, LoginRequired, type Session } from './api'
 
 const headings = {
@@ -73,14 +74,23 @@ function readList<T>(key: string): T[] {
 }
 const saved = 'familybox:favorites:v1'
 function Brand() {
+  const fallback = import.meta.env.BASE_URL + 'lotus.svg'
   return (
     <a className="brand" href="#top">
-      <img src={import.meta.env.BASE_URL + 'lotus.svg'} alt="" />
-      {catalog.brand}
+      <img
+        src={imageUrl(catalog.theme.logo) || fallback}
+        alt=""
+        onError={(event) => {
+          if (event.currentTarget.getAttribute('src') !== fallback)
+            event.currentTarget.src = fallback
+        }}
+      />
+      <span>{catalog.brand}</span>
     </a>
   )
 }
 export default function App() {
+  const { theme } = catalog
   const [now, setNow] = useState(Date.now)
   const dates = dateOptions(now)
   const [view, setView] = useState<View | null>(null)
@@ -294,14 +304,26 @@ export default function App() {
           <div className="wrap">
             <div className="intro">
               <h1>
-                Massage thư giãn
-                <br />
-                <em>theo cách của bạn</em>
+                {theme.headline}
+                {theme.emphasis && (
+                  <>
+                    <br />
+                    <em>{theme.emphasis}</em>
+                  </>
+                )}
               </h1>
               <p>
-                Đặt tại nhà hoặc đến spa <span>ở {catalog.city}.</span>
-                <br />
-                Thu tiền trực tiếp, tip tùy chọn.
+                {theme.intro && theme.intro + ' '}
+                <span>
+                  {theme.intro && 'ở '}
+                  {catalog.city}.
+                </span>
+                {theme.note && (
+                  <>
+                    <br />
+                    {theme.note}
+                  </>
+                )}
               </p>
               <Switch {...settings} />
             </div>
@@ -310,7 +332,7 @@ export default function App() {
         </section>
         <section className="wrap services" id="dich-vu">
           <div className="section-title">
-            <h2>Dịch vụ nổi bật</h2>
+            <h2>{theme.servicesTitle}</h2>
             <button className="link" onClick={() => setView('all')}>
               Xem tất cả <ArrowRight />
             </button>
@@ -324,7 +346,7 @@ export default function App() {
                       className="card-main"
                       onClick={() => showResults(changed(query, { service: id }))}
                     >
-                      <span className={'picture p' + item.photo} />
+                      <ServiceImage id={id} />
                       <span className="card-body">
                         <b>{item.name}</b>
                         <span>
@@ -353,29 +375,31 @@ export default function App() {
             )}
           </div>
         </section>
-        <section className="wrap benefits" aria-label="Tiện ích">
-          <div>
-            <BadgeCheck />
+        {theme.benefits && (
+          <section className="wrap benefits" aria-label="Tiện ích">
             <div>
-              <b>Chủ động chọn giờ</b>
-              <small>Theo dõi trạng thái đơn</small>
+              <BadgeCheck />
+              <div>
+                <b>Chủ động chọn giờ</b>
+                <small>Theo dõi trạng thái đơn</small>
+              </div>
             </div>
-          </div>
-          <div>
-            <ReceiptText />
             <div>
-              <b>Giá dự kiến</b>
-              <small>Xem trước giá, tip tùy chọn</small>
+              <ReceiptText />
+              <div>
+                <b>Giá dự kiến</b>
+                <small>Xem trước giá, tip tùy chọn</small>
+              </div>
             </div>
-          </div>
-          <div>
-            <CalendarCheck />
             <div>
-              <b>Hủy miễn phí</b>
-              <small>Trước giờ hẹn hơn {catalog.early} phút</small>
+              <CalendarCheck />
+              <div>
+                <b>Hủy miễn phí</b>
+                <small>Trước giờ hẹn hơn {catalog.early} phút</small>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        )}
       </main>
       <footer>
         <div className="wrap">
@@ -530,7 +554,7 @@ export default function App() {
                       (view === 'all' || favorite.includes(id)) && (
                         <div key={id} className="catalog">
                           <div className="service-title">
-                            <span className={'picture p' + s.photo} />
+                            <ServiceImage id={id} />
                             <b>{s.name}</b>
                             <button
                               className="icon"

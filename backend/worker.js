@@ -13,6 +13,7 @@ import {
 import { settings, saveSettings, publicConfig, deleteRecord } from './business.js'
 import { availability } from './matching.js'
 import { adminPage } from './admin.js'
+import { readImage } from './media.js'
 
 const publicPage = 'https://brendontran667-cmyk.github.io'
 async function input(request, max = 8192) {
@@ -51,15 +52,29 @@ export default {
           request.headers.get('oai-authenticated-user-id') &&
           request.headers.get('oai-authenticated-user-email')?.toLowerCase() === env.OWNER_EMAIL
         )
-        if (path === '/admin' && method === 'GET') return adminPage(owner, env.ADMIN_JS)
+        if (path === '/admin' && method === 'GET')
+          return adminPage(
+            owner,
+            env.ADMIN_JS,
+            (await settings(env)).brand,
+            new URL(request.url).searchParams.get('view'),
+          )
         check(
           owner && (method === 'GET' ? !origin || origin === host : origin === host),
           403,
           'Chỉ chủ sở hữu được thực hiện thao tác này.',
         )
         if (path === '/ops/config' && method === 'GET') return reply(await settings(env))
+        if (path.startsWith('/ops/media/') && method === 'GET')
+          return await readImage(
+            env,
+            await settings(env),
+            path.slice('/ops/media/'.length),
+            header,
+            true,
+          )
         if (path === '/ops/config' && method === 'POST')
-          return reply(await saveSettings(env, await input(request, 500000)))
+          return reply(await saveSettings(env, await input(request, 4500000)))
         if (path === '/ops/config/delete' && method === 'POST')
           return reply(await deleteRecord(env, await input(request), now))
         if (path === '/ops/report' && method === 'GET')
@@ -95,9 +110,11 @@ export default {
       check(env.DB && env.AUTH_KEY?.length >= 64, 503, 'Dịch vụ chưa sẵn sàng.')
       if (path === '/health' && method === 'GET') {
         await env.DB.prepare('SELECT 1 FROM bookings LIMIT 1').first()
-        return reply({ ok: true })
+        return reply({ ok: true, images: Boolean(env.BUCKET) })
       }
       if (path === '/catalog' && method === 'GET') return reply(publicConfig(await settings(env)))
+      if (path.startsWith('/media/') && method === 'GET')
+        return await readImage(env, await settings(env), path.slice('/media/'.length), header)
       if (path === '/availability' && method === 'POST')
         return reply(await availability(env, await settings(env), await input(request), now))
       const ip = request.headers.get('CF-Connecting-IP') || 'unknown'

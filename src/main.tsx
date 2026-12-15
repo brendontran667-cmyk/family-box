@@ -8,15 +8,34 @@ import '@fontsource-variable/lora/wght-italic.css'
 import { api } from './api'
 import { install, type Catalog } from './booking'
 import App from './App'
+import { defaultTheme, themeVars } from './theme'
+import { imageUrl } from './Media'
 import './style.css'
 import './responsive.css'
 import './checkout.css'
+import './appearance.css'
 
 const root = createRoot(document.getElementById('root')!)
 async function start() {
   try {
     const data = await api<Catalog>('/catalog', null)
+    data.theme = { ...defaultTheme, ...data.theme }
     install(data)
+    const { theme } = data
+    for (const [key, value] of Object.entries(themeVars(theme)))
+      document.documentElement.style.setProperty(key, value)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary)
+    const logo = imageUrl(theme.logo)
+    if (logo) document.querySelector('link[rel="icon"]')?.setAttribute('href', logo)
+    const hero = imageUrl(theme.hero)
+    if (hero) {
+      const preload = new Image()
+      preload.onload = () => {
+        document.documentElement.style.setProperty('--hero-image', 'url("' + hero + '")')
+        document.documentElement.classList.add('custom-cover')
+      }
+      preload.src = hero
+    }
     document.title = data.brand + ' — Đặt massage tại nhà và tại spa'
     root.render(
       <StrictMode>

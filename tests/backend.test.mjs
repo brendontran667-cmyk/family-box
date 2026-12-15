@@ -188,6 +188,71 @@ test('business settings are private, versioned and update public prices', async 
   assert.equal(newer.body.version, 2)
   assert.equal((await call('/catalog')).body.services[0].home[0], 550000)
 })
+test('admin sign-in escapes branding and returns to the selected customization page', async () => {
+  const { admin, env, c } = await configured()
+  c.brand = 'An & <Mộc>'
+  await admin('config', c)
+  const html = await (await worker.fetch(new Request(host + '/admin?view=appearance'), env)).text()
+  assert.match(html, /An &amp; &lt;Mộc&gt;/)
+  assert.match(html, /return_to=%2Fadmin%3Fview%3Dappearance/)
+  assert.doesNotMatch(html, /<script/)
+})
+const pixel =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRocAAAAASUVORK5CYII='
+test('theme updates reject invalid colors and images and keep existing settings on a storage error', async () => {
+  const { call, c, admin, env } = await configured()
+  for (const patch of [
+    { background: 'invalid' },
+    { primary: 'url(foo)' },
+    { font: 'test' },
+    { hero: 'https://example.org/image.jpg' },
+    { hero: 'data:image/jpeg;base64,SGVsbG8=' },
+    { hero: 'data:image/svg+xml;base64,PHN2Zz4=' },
+    { logo: 'bad' },
+    { focus: 101 },
+    { note: 'x'.repeat(91) },
+  ]) {
+    assert.equal((await admin('config', { ...c, theme: { ...c.theme, ...patch } })).status, 400)
+  }
+  const upload = { ...c, theme: { ...c.theme, logo: pixel, hero: pixel } }
+  assert.equal((await call('/ops/config', upload)).status, 403)
+  const put = env.BUCKET.put
+  let firstKey
+  env.BUCKET.put = async (key, bytes) => {
+    if (firstKey) throw new Error('Simulated storage failure')
+    firstKey = key
+    await put(key, bytes)
+  }
+  assert.equal((await admin('config', upload)).status, 500)
+  assert.equal(await env.BUCKET.get(firstKey), null)
+  assert.deepEqual((await admin('config')).body, c)
+})
+test('portrait delivery respects activation, owner access, deletion and old configuration versions', async () => {
+  const { c, admin, env, call } = await configured()
+  c.staff[0].image = pixel
+  const next = (await admin('config', c)).body
+  const key = next.staff[0].image
+  assert.match(key, /\.png$/)
+  const get = (path, headers = {}) => worker.fetch(new Request(host + path + key, { headers }), env)
+  const photo = await get('/media/')
+  assert.equal(photo.status, 200)
+  assert.equal(photo.headers.get('Content-Type'), 'image/png')
+  assert.equal(Buffer.from(await photo.arrayBuffer()).toString('base64'), pixel.split(',')[1])
+  assert.equal((await get('/ops/media/')).status, 403)
+  const slot = (await call('/availability', order())).body.slots[0]
+  assert.equal(slot.options.find((o) => o.techId === 0).image, key)
+  assert.equal((await admin('config', c)).status, 409)
+  next.staff[0].active = false
+  const updated = (await admin('config', next)).body
+  assert.equal((await get('/media/')).status, 404)
+  assert.equal((await get('/ops/media/', owner)).status, 200)
+  assert.equal(
+    (await admin('config/delete', { type: 'staff', id: 0, version: updated.version })).status,
+    200,
+  )
+  assert.equal((await get('/ops/media/', owner)).status, 404)
+  assert.equal(await env.BUCKET.get('images/' + key), null)
+})
 test('deletion is owner-only, checks type and version and cannot be bypassed by saving a shorter list', async () => {
   const { call, admin, c } = await configured()
   const request = { type: 'staff', id: 0, version: 1 }

@@ -13,14 +13,18 @@ import {
   RefreshCw,
   Clock3,
   Trash2,
+  Palette,
 } from 'lucide-react'
 import { Editor, fresh } from './editor.jsx'
+import { Appearance } from './appearance.jsx'
+import { photoUrl } from './photos.jsx'
 import { areaDeletionBlock } from './records.js'
 const money = (n) => n.toLocaleString('vi-VN') + 'đ'
 const localDate = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
 const short = (s) => s.slice(0, 8).toUpperCase()
 const names = {
   orders: 'Điều phối lịch hẹn',
+  appearance: 'Giao diện',
   calendar: 'Lịch làm việc',
   areas: 'Khu vực',
   spas: 'Spa',
@@ -32,6 +36,7 @@ const names = {
 }
 const icons = [
   ListChecks,
+  Palette,
   CalendarDays,
   MapPinned,
   Store,
@@ -389,7 +394,7 @@ function Calendar({ rows, c, edit }) {
     </>
   )
 }
-function download(rows, month) {
+function download(rows, month, brand) {
   const csv = [
     [
       'Ngày thu',
@@ -402,7 +407,7 @@ function download(rows, month) {
       'Tip',
       'KTV gồm tip',
       'Spa',
-      'FamilyBox',
+      brand,
       'Đã đối soát',
     ],
     ...rows.map((r) => [
@@ -434,11 +439,11 @@ function download(rows, month) {
   const url = URL.createObjectURL(new Blob(['\uFEFF' + data], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = 'FamilyBox-' + month + '.csv'
+  link.download = brand.replace(/[^\p{L}\d -]/gu, '') + '-' + month + '.csv'
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
-function Report({ records, month, setMonth, reviews, action, busy }) {
+function Report({ records, month, setMonth, reviews, action, busy, brand }) {
   const [tech, T] = useState(''),
     [spa, S] = useState('')
   const rows = records.filter(
@@ -471,7 +476,11 @@ function Report({ records, month, setMonth, reviews, action, busy }) {
           {unique('venue')}
         </select>
         {!reviews && (
-          <button className="alt" disabled={!rows.length} onClick={() => download(rows, month)}>
+          <button
+            className="alt"
+            disabled={!rows.length}
+            onClick={() => download(rows, month, brand)}
+          >
             Xuất CSV
           </button>
         )}
@@ -499,8 +508,8 @@ function Report({ records, month, setMonth, reviews, action, busy }) {
       ) : (
         <>
           <p className="note">
-            Theo ngày thu tiền tại Việt Nam. Phần FamilyBox chưa trừ chi phí. Đối soát là ghi nhận
-            nội bộ, không chuyển tiền.
+            Theo ngày thu tiền tại Việt Nam. Phần {brand} chưa trừ chi phí. Đối soát là ghi nhận nội
+            bộ, không chuyển tiền.
           </p>
           <Metrics
             items={[
@@ -509,7 +518,7 @@ function Report({ records, month, setMonth, reviews, action, busy }) {
               ['Tiền tip', money(sum('tip'))],
               ['KTV gồm tip', money(sum('tech_amount'))],
               ['Spa', money(sum('spa_amount'))],
-              ['FamilyBox', money(sum('platform'))],
+              [brand, money(sum('platform'))],
             ]}
           />
           <h2>
@@ -527,7 +536,7 @@ function Report({ records, month, setMonth, reviews, action, busy }) {
                 {r.service} · {r.venue || r.area}
               </p>
               <small>
-                {r.tech} nhận {money(r.tech_amount)} · Spa {money(r.spa_amount)} · FamilyBox{' '}
+                {r.tech} nhận {money(r.tech_amount)} · Spa {money(r.spa_amount)} · {brand}{' '}
                 {money(r.platform)}
               </small>
               <div className="row">
@@ -614,7 +623,10 @@ function DeleteDialog({ c, type, item, busy, close, remove }) {
   )
 }
 function Panel() {
-  const [view, go] = useState('orders'),
+  const [view, go] = useState(() => {
+      const name = new URLSearchParams(location.search).get('view')
+      return Object.hasOwn(names, name) ? name : 'orders'
+    }),
     [c, config] = useState(null),
     [rows, orders] = useState([]),
     [records, report] = useState([])
@@ -627,9 +639,13 @@ function Panel() {
     [refresh, reload] = useState(0)
   const type = view === 'calendar' ? 'staff' : view
   const editing = draft !== null
+  useEffect(() => {
+    if (c?.brand) document.title = c.brand + ' · Quản trị'
+  }, [c?.brand])
   function navigate(k) {
     if (busy || (editing && !confirm('Bỏ các thay đổi chưa lưu?'))) return
     go(k)
+    window.history.replaceState(null, '', k === 'orders' ? '/admin' : '/admin?view=' + k)
     edit(null)
     tell('')
     fail('')
@@ -672,7 +688,9 @@ function Panel() {
       tell(
         path === 'config/delete'
           ? 'Đã xóa ' + names[type].toLowerCase() + ' “' + deleting.name + '”.'
-          : 'Đã lưu thay đổi.',
+          : view === 'appearance'
+            ? 'Đã cập nhật giao diện website.'
+            : 'Đã lưu thay đổi.',
       )
       reload((n) => n + 1)
     } catch (e) {
@@ -721,8 +739,8 @@ function Panel() {
     <>
       <aside>
         <div className="brand">
-          <Flower2 size={30} />
-          FamilyBox
+          {c?.theme?.logo ? <img src={photoUrl(c.theme.logo)} alt="" /> : <Flower2 size={30} />}
+          <span>{c?.brand || 'FamilyBox'}</span>
         </div>
         <nav>
           {Object.keys(names).map((k, i) => {
@@ -767,7 +785,27 @@ function Panel() {
         )}
         {error && <p role="alert">{error}</p>}
         {c &&
-          (editing ? (
+          (view === 'appearance' ? (
+            <Appearance
+              navigate={navigate}
+              key={c.version}
+              c={c}
+              draft={draft}
+              edit={(next) => {
+                tell('')
+                fail('')
+                edit(next)
+              }}
+              save={(data) => action('config', data)}
+              busy={busy}
+              cancel={() => {
+                edit(null)
+                fail('')
+                tell('')
+                window.scrollTo(0, 0)
+              }}
+            />
+          ) : editing ? (
             <Editor
               key={type}
               {...{
@@ -789,6 +827,7 @@ function Panel() {
               {view === 'calendar' && <Calendar {...{ c, rows, edit: start }} />}
               {['revenue', 'reviews'].includes(view) && (
                 <Report
+                  brand={c.brand}
                   {...{ records, month, setMonth, action, busy, reviews: view === 'reviews' }}
                 />
               )}
@@ -827,7 +866,12 @@ function Panel() {
                   {items.map((v) => (
                     <article key={v.id}>
                       <div className="spread">
-                        <h2>{v.name}</h2>
+                        <h2 className="record-heading">
+                          {v.image && (
+                            <img className={view} src={photoUrl(v.image)} alt="" loading="lazy" />
+                          )}
+                          {v.name}
+                        </h2>
                         <div className="row record-actions">
                           <button
                             className="alt"
