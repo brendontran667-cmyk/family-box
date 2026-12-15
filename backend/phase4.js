@@ -1,0 +1,188 @@
+import { check, limit } from './auth.js'
+import { settings } from './business.js'
+import { availableTimes } from './matching.js'
+import { timestamp } from '../src/booking.ts'
+
+export async function move(env, id, customer, body, now) {
+  const store = env.store
+  const row = await store.get('bookings/' + id)
+  const owner = customer === null
+  check(
+    row &&
+      (owner || row.customer === customer) &&
+      ['pending', 'confirmed'].includes(row.status) &&
+      !row.paidAt &&
+      row.start_at > now,
+    409,
+    'Lịch không còn có thể đổi.',
+  )
+  const original = row.change
+  if (owner)
+    check(
+      original && body.ref === original.ref && typeof body.approve === 'boolean',
+      409,
+      'Yêu cầu đã thay đổi.',
+    )
+  else {
+    check(!original, 409, 'Đã có yêu cầu đổi giờ đang chờ duyệt.')
+    await limit(env, 'move:' + customer, 8, 3600000, now)
+  }
+  const { day, hour } = owner ? original : body
+  const next = { ...row, updated_at: now }
+  if (owner && !body.approve) {
+    next.change = null
+    next.moveNotice = 'Yêu cầu đổi giờ bị từ chối. Lịch cũ vẫn giữ nguyên.'
+  } else {
+    check(
+      typeof day === 'string' &&
+        typeof hour === 'string' &&
+        /^\d\d:\d\d$/.test(hour) &&
+        (day !== row.day || hour !== row.hour),
+      400,
+      'Chọn ngày hoặc giờ khác.',
+    )
+    const c = await settings(env)
+    const b = { ...row, ...row.detail, day, hour }
+    const start = timestamp(day, hour),
+      end = start + row.duration * 60000
+    const slots = await availableTimes(env, c, b, now, b.lat == null ? null : b, id)
+    const tech = row.status === 'confirmed' ? b.techId : b.preferred
+    check(
+      slots[0]?.options.some(
+        (o) => (tech == null || o.techId === tech) && (b.spaId == null || o.spaId === b.spaId),
+      ),
+      409,
+      'Kỹ thuật viên hoặc phòng chưa trống giờ này. Vui lòng chọn giờ khác.',
+    )
+    const mine = await store.query('bookings', 'customer', 'EQUAL', row.customer)
+    check(
+      !mine.some(
+        (x) =>
+          x.id !== id &&
+          ['pending', 'confirmed'].includes(x.status) &&
+          x.start_at < end &&
+          x.end_at > start,
+      ),
+      409,
+      'Trùng lịch hẹn của bạn.',
+    )
+    if (owner) {
+      Object.assign(next, {
+        day,
+        hour,
+        start_at: start,
+        end_at: end,
+        change: null,
+        moveNotice: 'Đã đổi giờ từ ' + row.hour + ' ngày ' + row.day + '.',
+      })
+    } else {
+      next.change = { day, hour, ref: crypto.randomUUID() }
+      next.moveNotice = 'Đang chờ duyệt đổi giờ. Lịch cũ vẫn giữ nguyên.'
+    }
+  }
+  await store.save(['bookings/' + id, next, true])
+  return { id }
+}
+
+export function mailReady(env) {
+  return !!(env.RESEND_API_KEY && env.RESEND_FROM)
+}
+export async function notify(env, row, event, eventId) {
+  if (!mailReady(env)) return
+  const guest = await env.store.get('customers/' + row.customer)
+  const code = row.id.slice(0, 8).toUpperCase()
+  const when = row.hour + ' ngày ' + row.day.split('-').reverse().join('/')
+  const proposed =
+    row.change && event === 'Yêu cầu đổi giờ'
+      ? ' Đề nghị chuyển sang ' +
+        row.change.hour +
+        ' ngày ' +
+        row.change.day +
+        '. Giờ cũ được giữ đến khi duyệt.'
+      : ''
+  const title = event + ' · #' + code
+  const deliveries = await Promise.allSettled(
+    [guest?.email, env.OWNER_EMAIL].map(async (to, i) => {
+      if (!to) throw Error()
+      const url = i
+        ? 'https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin'
+        : 'https://brendontran667-cmyk.github.io/family-box/'
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer ' + env.RESEND_API_KEY,
+          'Idempotency-Key': eventId + '-' + i,
+        },
+        signal: AbortSignal.timeout(5000),
+        body: JSON.stringify({
+          from: env.RESEND_FROM,
+          to: [to],
+          subject: title,
+          text:
+            title +
+            '\nGiờ hẹn ' +
+            when +
+            ' (giờ Việt Nam).' +
+            proposed +
+            '\nXem chi tiết tại ' +
+            url,
+        }),
+      })
+      if (!res.ok) throw Error()
+    }),
+  )
+  if (deliveries.some((d) => d.status === 'rejected')) throw Error('mail')
+}
+
+// Include an append-only admin record in the same atomic write as the mutation.
+// Only notify after the commit succeeds. Delivery failure must not undo a booking.
+export function observe(env, path, actor, now) {
+  const store = env.store,
+    save = store.save
+  store.save = async (...writes) => {
+    const row = writes.find(([key]) => key.startsWith('bookings/'))?.[1]
+    const receipt = writes.find(([key]) => key.startsWith('receipts/'))?.[1]
+    const config = writes.find(([key]) => key === 'system/business')?.[1]
+    const event = config
+      ? path.endsWith('/delete')
+        ? 'Xóa hồ sơ'
+        : 'Cập nhật cấu hình'
+      : path.endsWith('/move')
+        ? !actor
+          ? 'Yêu cầu đổi giờ'
+          : row?.moveNotice?.startsWith('Đã')
+            ? 'Đã duyệt đổi giờ'
+            : 'Từ chối đổi giờ, giữ lịch cũ'
+        : path.endsWith('/collect')
+          ? 'Đã thu tiền'
+          : path.endsWith('/settle')
+            ? 'Đã đối soát'
+            : {
+                pending: 'Đã nhận yêu cầu đặt lịch',
+                confirmed: 'Đã xác nhận lịch',
+                declined: 'Từ chối lịch',
+                cancelled: 'Đã hủy lịch',
+              }[row?.status]
+    const id = crypto.randomUUID()
+    const ref = row?.id || receipt?.booking || 'v' + config?.version
+    if (actor) writes.push(['audit/' + id, { actor, at: now, event, ref }, false])
+    await save(...writes)
+    if (row && event && !path.endsWith('/review') && path !== '/link-legacy' && mailReady(env)) {
+      try {
+        await notify(env, row, event, id)
+      } catch {
+        console.error('Không gửi đủ email lịch hẹn')
+        await store
+          .commit([
+            [
+              'audit/mail-' + id,
+              { actor: 'Resend', at: now, event: 'Lỗi gửi email · ' + event, ref },
+              false,
+            ],
+          ])
+          .catch(() => {})
+      }
+    }
+  }
+}

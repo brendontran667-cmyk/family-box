@@ -98,6 +98,7 @@ for (const width of [1440, 390]) {
       if (process.env.SNAPSHOTS) await page.locator('.map').screenshot({ path: '.tmp/map.png' })
     }
     await snap(page, width + '-review')
+    await modal.getByRole('checkbox', { name: /đồng ý/i }).check()
     await button(modal, 'Gửi yêu cầu đặt lịch').click()
     await expect(modal).toContainText('Đã nhận yêu cầu')
     await button(modal, 'Xem lịch hẹn của tôi').click()

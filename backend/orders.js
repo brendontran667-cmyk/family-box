@@ -119,7 +119,11 @@ function forGuest(row) {
     stars,
     detail,
   })
-  return safe
+  return {
+    ...safe,
+    change: row.change ? { day: row.change.day, hour: row.change.hour } : null,
+    moveNotice: row.moveNotice,
+  }
 }
 function forCustomer(store, customer) {
   return store.query('bookings', 'customer', 'EQUAL', customer)
@@ -131,6 +135,7 @@ export async function create(env, customer, b, now) {
     400,
     'Thiếu mã yêu cầu.',
   )
+  if (env.store) check(b.terms === '2026-12-v1', 400, 'Hãy đọc và đồng ý điều khoản mới nhất.')
   const mine = env.store ? await forCustomer(env.store, customer) : null
   const previous = async () => {
     if (mine) {
@@ -216,6 +221,8 @@ export async function create(env, customer, b, now) {
       id: crypto.randomUUID(),
       customer,
       request_key: requestKey,
+      terms: b.terms,
+      acceptedAt: now,
       mode,
       area,
       service,
@@ -322,6 +329,7 @@ export async function decide(env, id, body, now) {
         .bind(id, now)
         .first()
   check(row?.status === 'pending' && row.start_at > now, 409, 'Đơn đã thay đổi hoặc quá giờ.')
+  check(!row.change, 409, 'Hãy xử lý yêu cầu đổi giờ trước.')
   if (reject) {
     if (env.store) return updateOrder(env.store, row, { status: 'declined' }, now)
     const result = await env.DB.prepare(
@@ -465,7 +473,11 @@ export async function collect(env, id, body, now) {
   const spa = Math.round((b.price * (b.spaShare ?? 0)) / 100)
   const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10)
   if (env.store) {
+    const holder = body.holder
+    check(['tech', 'spa', 'platform'].includes(holder), 400, 'Người giữ tiền không hợp lệ.')
     const receipt = {
+      holder,
+      due: now + 7 * 86400000,
       booking: id,
       day,
       paid_at: now,

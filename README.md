@@ -2,7 +2,17 @@
 
 [Đặt lịch](https://brendontran667-cmyk.github.io/family-box/) · [Duyệt đơn dành cho chủ sở hữu](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin)
 
-Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ chủ sở hữu duyệt**. Khách thanh toán trực tiếp sau buổi. FamilyBox không xử lý chuyển khoản hay thanh toán thẻ, không tự động nhắn tin cho khách.
+Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ chủ sở hữu duyệt**. Khách thanh toán trực tiếp sau buổi. FamilyBox không xử lý chuyển khoản hay thanh toán thẻ, email lịch hẹn có thể bật qua Resend.
+
+## Vận hành giai đoạn 4
+
+- Trong **Spa → Phân công ngay**, chọn từng người và lưu. Hệ thống kiểm tra cả khu vực, dịch vụ, ca làm, ngày nghỉ và phòng. Vào **Kỹ thuật viên** để bổ sung vùng tại nhà, ảnh thật, tiểu sử, kinh nghiệm và điểm xuất phát. Khi thiếu tiểu sử, khách thấy danh sách dịch vụ phụ trách.
+- Bước đặt lịch ở Buôn Ma Thuột là 30 phút. Các tâm vùng là mốc phục vụ tham khảo. Kiểm tra tâm, bán kính và điểm xuất phát thực của từng người trước khi dựa vào thứ tự khoảng cách.
+- Khách xem chính sách ở chân trang và phải tích đồng ý khi đặt. Đơn lưu thời điểm, phiên bản điều khoản và quy tắc hủy. Khi sửa nội dung, đồng bộ phiên bản ở giao diện và API.
+- **Lịch hẹn của tôi → Đổi lịch** giữ nguyên giờ cũ đến khi chủ spa chấp thuận. Đơn chờ duyệt vẫn cần được xác nhận riêng. Không giữ chỗ mới trong lúc chờ. Kiểm tra yêu cầu trước giờ cũ và trước hạn đặt của giờ mới.
+- Khi ghi thu, chọn bên giữ tiền. **Doanh thu** tính số còn chuyển cho các bên khác bằng tổng thu cả tip trừ phần người thu được hưởng. Hạn đối soát mặc định là 7 ngày sau thu. Xác nhận khi đã chuyển đủ, mỗi phiếu đối soát một lần. Phiếu cũ thiếu người thu được loại khỏi tổng công nợ. CSV có người thu, số còn chuyển, hạn và ngày đối soát.
+- **Nhật ký quản trị** hiển thị tối đa 200 thao tác gần nhất trong 30 ngày, gồm cập nhật cấu hình, duyệt, hủy, đổi giờ, ghi thu, đối soát và lỗi gửi thư. Đây là giới hạn hiển thị.
+- Đặt biến bí mật `RESEND_API_KEY` và biến `RESEND_FROM` là địa chỉ gửi thuộc miền đã xác minh trong Sites. Không đưa khóa vào GitHub Pages. Sau khi bật, kiểm tra bằng một đơn thử. Khách và chủ spa nhận thư riêng khi tạo, duyệt, từ chối, hủy, đề nghị và xử lý đổi giờ hoặc ghi thu. Không gửi điện thoại, địa chỉ hay ghi chú của khách trong thư. Nếu gửi lỗi, lịch đã lưu vẫn có hiệu lực, cần liên hệ thủ công. Chưa có tác vụ gửi nhắc trước giờ.
 
 ## Cấu hình và vận hành
 
@@ -18,7 +28,7 @@ Vào [Quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site
 
 Đăng nhập [trang quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin) bằng email đã xác minh của chủ spa và mật khẩu Firebase. Lần đầu, mở thư đặt mật khẩu hoặc chọn **Quên mật khẩu?** để yêu cầu liên kết mới. Dùng **Cấu hình chung** để sửa thương hiệu, điện thoại, thành phố, giờ bắt đầu và kết thúc, khoảng cách giữa giờ hẹn, số ngày mở lịch, thời gian đặt trước, dự phòng di chuyển, tỷ lệ chia và quy tắc hủy. Có thể tạm ngừng nhận đơn khi cần chỉnh sửa nhiều mục. Bấm **Lưu thay đổi** sau mỗi lần sửa.
 
-1. **Khu vực → Chỉnh sửa → Địa danh hiển thị trên website** đổi tên hiển thị chung trên trang chủ và khi đặt lịch. **Tên khu vực** là tên từng vùng trong danh sách. Hiện chỉ mở Buôn Ma Thuột, Đắk Lắk, với bán kính 5 km. Kiểm tra tọa độ tâm và bán kính trước khi lưu. Hệ thống kiểm tra ghim khi đặt và duyệt lịch. Người điều phối cần xác minh địa chỉ nhập bằng chữ trước khi duyệt.
+1. **Khu vực → Chỉnh sửa → Địa danh hiển thị trên website** đổi tên hiển thị chung trên trang chủ và khi đặt lịch. **Tên khu vực** là tên từng vùng trong danh sách. Hiện chỉ mở Buôn Ma Thuột, Đắk Lắk, với bán kính riêng từng khu vực. Kiểm tra tọa độ tâm và bán kính trước khi lưu. Hệ thống kiểm tra ghim khi đặt và duyệt lịch. Người điều phối cần xác minh địa chỉ nhập bằng chữ trước khi duyệt.
 2. **Dịch vụ** quản lý tên, mô tả, ảnh minh họa, thời lượng và đơn giá tại nhà hoặc spa. Giá nhập bằng đồng Việt Nam.
 3. **Spa** quản lý tên, địa chỉ, điện thoại, khu vực, số phòng, dịch vụ, giá riêng, tỷ lệ chia, giờ làm và ngày nghỉ. Bỏ trống giá riêng để dùng giá chung. Xóa thời lượng hoặc bỏ dịch vụ khỏi tiệm sẽ gỡ giá riêng tương ứng.
 4. **Kỹ thuật viên** quản lý hồ sơ công khai, điện thoại nội bộ, kỹ năng, khu vực, tiệm, tỷ lệ và ca. Cần chọn cả khu vực của tiệm và tiệm tương ứng. Điểm xuất phát dùng để xếp theo khoảng cách đường thẳng đến ghim. Không theo dõi GPS trực tiếp. Sửa tên bằng cách chỉnh hồ sơ hiện tại. Với nhân sự mới, tạo hồ sơ mới.

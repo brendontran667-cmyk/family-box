@@ -47,6 +47,10 @@ async function fixture(t) {
     const path = String(url)
     if (path.includes('googleapis.com/service_accounts/')) return Response.json({ keys: [jwk] })
     const data = opts.body ? JSON.parse(opts.body) : null
+    if (path === 'https://api.resend.com/emails') {
+      env.mail.push({ data, key: opts.headers['Idempotency-Key'] })
+      return Response.json({}, { status: env.failMail ? 429 : 200 })
+    }
     if (path.includes('accounts:lookup')) return Response.json({ users: [users.get(data.idToken)] })
     if (path.includes('accounts:signInWithPassword'))
       return Response.json({ localId: serviceId, idToken: 'test' })
@@ -143,6 +147,7 @@ test('migrate once, verify Firebase tokens, link legacy, book, collect, review a
   assert.equal((await call('/bookings', who)).data[0].id, legacyId)
   const b = {
     version: 0,
+    terms: '2026-12-v1',
     requestKey: crypto.randomUUID(),
     mode: 'home',
     area: 'TP. Buôn Ma Thuột',
@@ -157,10 +162,17 @@ test('migrate once, verify Firebase tokens, link legacy, book, collect, review a
   }
   assert.equal((await call('/availability', null, b)).status, 200)
   assert.equal((await call('/bookings', unverified, b)).status, 403)
+  assert.equal((await call('/bookings', who, { ...b, terms: null })).status, 400)
+  Object.assign(env, { RESEND_API_KEY: 'mock', RESEND_FROM: 'test@example.test', mail: [] })
   const booking = await call('/bookings', who, b)
   assert.equal(booking.status, 201)
   const id = booking.data.id
   assert.equal((await call('/bookings', who, b)).data.id, id)
+  assert.equal(env.mail.length, 2)
+  assert.notEqual(env.mail[0].key, env.mail[1].key)
+  assert.deepEqual(env.mail[0].data.to, ['guest@example.test'])
+  assert.ok(!JSON.stringify(env.mail).includes(b.phone))
+  assert.ok(!JSON.stringify(env.mail).includes(b.address))
   assert.equal(
     (await call('/bookings', who, { ...b, requestKey: crypto.randomUUID() })).status,
     409,
@@ -170,12 +182,32 @@ test('migrate once, verify Firebase tokens, link legacy, book, collect, review a
   assert.equal((await ops('orders')).data[0].id, id)
   assert.equal((await ops('config/delete', { type: 'services', id: 0, version: 0 })).status, 409)
   assert.equal((await ops(id, { status: 'confirmed', technician: 'An' })).status, 200)
+  env.failMail = true
+  const req = { hour: '12:00', day: b.day }
+  assert.equal((await call('/bookings/' + id + '/move', other, req)).status, 409)
+  assert.equal((await call('/bookings/' + id + '/move', who, req)).status, 200)
+  const held = await store.get('bookings/' + id)
+  assert.equal(held.hour, b.hour)
+  assert.ok((await ops('audit')).data.logs.some((x) => x.actor === 'Resend'))
+  env.failMail = false
+  assert.equal((await ops(id + '/move', { approve: true, ref: 'stale' })).status, 409)
+  assert.equal((await ops(id + '/move', { approve: true, ref: held.change.ref })).status, 200)
   const row = await store.get('bookings/' + id)
+  assert.equal(row.hour, '12:00')
+  assert.equal(row.status, 'confirmed')
+  assert.equal((await call('/ops/audit', who)).status, 403)
+  assert.ok((await ops('audit')).data.logs.some((l) => l.event === 'Đã duyệt đổi giờ'))
   await store.commit([
     ['bookings/' + id, { ...row, start_at: Date.now() - 4000000, end_at: Date.now() - 1000 }],
   ])
-  assert.equal((await ops(id + '/collect', { amount: 480000, tip: 10000 })).status, 200)
+  assert.equal((await ops(id + '/collect', { amount: 480000, tip: 10000 })).status, 400)
+  assert.equal(
+    (await ops(id + '/collect', { amount: 480000, tip: 10000, holder: 'spa' })).status,
+    200,
+  )
+  assert.equal((await store.get('receipts/' + id)).holder, 'spa')
   assert.equal((await ops(id + '/settle', {})).status, 200)
+  assert.equal((await ops(id + '/settle', {})).status, 409)
   assert.equal(
     (await call('/bookings/' + id + '/review', who, { stars: 5, comment: 'Tốt' })).status,
     200,

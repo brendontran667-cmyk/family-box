@@ -98,7 +98,13 @@ export function candidates(c, b, busy, point, areaId) {
         techId: t.id,
         name: t.name,
         image: t.image,
-        bio: t.bio,
+        bio:
+          t.bio ||
+          'Dịch vụ phụ trách · ' +
+            c.services
+              .filter((s) => s.active && t.services.includes(s.id))
+              .map((s) => s.name)
+              .join(', '),
         years: t.years,
         km: home && point ? distance(t, point) : null,
       })
@@ -106,7 +112,7 @@ export function candidates(c, b, busy, point, areaId) {
   }
   return options.sort((a, b) => (a.km ?? 0) - (b.km ?? 0))
 }
-export async function availableTimes(env, c, b, now, point) {
+export async function availableTimes(env, c, b, now, point, excludeId) {
   const area = validateSearch(c, b, now)
   if (point)
     check(
@@ -119,7 +125,9 @@ export async function availableTimes(env, c, b, now, point) {
       'Ghim nằm ngoài bán kính phục vụ.',
     )
   const start = timestamp(b.day, '00:00')
-  const busy = await schedule(env, start, start + 86400000)
+  const busy = (await schedule(env, start, start + 86400000)).filter(
+    (x) => !excludeId || x.id !== excludeId,
+  )
   const result = []
   for (let i = toMinutes(c.open); i + b.duration <= toMinutes(c.close); i += c.step) {
     const hour = String(Math.floor(i / 60)).padStart(2, '0') + ':' + String(i % 60).padStart(2, '0')

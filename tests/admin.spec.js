@@ -426,6 +426,7 @@ test('customer picks an actual spa and shift, owner collects cash and reads one 
   await customer('Xác thực tài khoản')
   await modal.getByLabel('Họ và tên').fill('Thử nghiệm')
   await modal.getByLabel('Số điện thoại').fill('0900000000')
+  await modal.getByRole('checkbox', { name: /đồng ý/i }).check()
   await customer('Gửi yêu cầu đặt lịch')
   await expect(modal).toContainText('Đã nhận yêu cầu')
   await op('Tải lại')

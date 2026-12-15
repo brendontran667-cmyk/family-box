@@ -30,7 +30,9 @@ import { LinkHistory } from './LinkHistory'
 import { imageUrl, ServiceImage } from './Media'
 import { api, currentSession, persist, LoginRequired, type Session } from './api'
 
+import { Policies } from './Policies'
 const headings = {
+  policies: 'Điều khoản và chính sách',
   ...titles,
   results: 'Chọn giờ hẹn',
   review: 'Kiểm tra lịch hẹn',
@@ -451,6 +453,9 @@ export default function App() {
       <footer>
         <div className="wrap">
           <Brand />
+          <button className="link" onClick={() => setView('policies')}>
+            Điều khoản và chính sách
+          </button>
           <span>
             {catalog.city} ·{' '}
             {catalog.phone && <a href={'tel:' + catalog.phone}>{catalog.phone} · </a>}Lịch cần được
@@ -600,6 +605,7 @@ export default function App() {
               )}
             </>
           )}
+          {view === 'policies' && <Policies />}
           {(view === 'all' || view === 'favorites') && (
             <>
               {view === 'favorites' && !favorite.some((id) => services[id]?.active) ? (

@@ -7,6 +7,7 @@
 // bookings/{id} holds customer, appointment, price, status, contact, and detail.
 // receipts/{id} holds the immutable cash split and optional settlement/review.
 // images/{key}-0 or -1 stores one binary chunk. limits/{hash} holds counters.
+// audit/{id} is an append-only record of operator actions and delivery failures.
 // No browser, including a signed-in admin, receives the Worker identity.
 rules_version = '2';
 service cloud.firestore {
@@ -100,6 +101,16 @@ service cloud.firestore {
       allow create: if isOwner() && validReceipt(id);
       allow update: if isOwner() && validReceipt(id) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['settled_at','stars','comment','reviewed_at']);
+    }
+    function validAudit(){
+      let d=request.resource.data;
+      return d.keys().hasOnly(['actor','at','event','ref']) && d.at is int &&
+        d.actor is string && d.actor.size()<=320 && d.event is string && d.event.size()<=180 &&
+        d.ref is string && d.ref.size()<=64;
+    }
+    match /audit/{id} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validAudit();
     }
     match /images/{id} {
       allow get,delete: if isOwner();

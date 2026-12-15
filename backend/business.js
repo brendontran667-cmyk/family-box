@@ -238,6 +238,7 @@ function validate(c, old) {
   )
   for (const a of c.areas) {
     coords(a)
+    valid(!(a.lat === 1 && a.lng === 1), 'Hãy nhập tọa độ thực của khu vực.')
     valid(num(a.radius, 1, 500), 'Bán kính từ 1 đến 500 km.')
   }
   for (const s of c.services) {

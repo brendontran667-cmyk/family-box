@@ -35,6 +35,7 @@ async function input(request, max = 8192) {
   check(body && typeof body === 'object' && !Array.isArray(body), 400, 'Dữ liệu không hợp lệ.')
   return body
 }
+import { move, observe, mailReady } from './phase4.js'
 export default {
   async fetch(request, env) {
     const { pathname: path, origin: host } = new URL(request.url)
@@ -80,7 +81,19 @@ export default {
           403,
           'Chỉ chủ sở hữu được thực hiện thao tác này.',
         )
-        if (firebase && method === 'POST') await env.store.begin()
+        if (firebase && path === '/ops/audit' && method === 'GET')
+          return reply({
+            ready: mailReady(env),
+            logs: (await env.store.query('audit', 'at', 'GREATER_THAN', now - 30 * 86400000))
+              .sort((a, b) => b.at - a.at)
+              .slice(0, 200),
+          })
+        if (firebase && method === 'POST') {
+          await env.store.begin()
+          observe(env, path, emailUser.email, now)
+          if (/^\/ops\/[0-9a-f-]{36}\/move$/.test(path))
+            return reply(await move(env, path.split('/')[2], null, await input(request), now))
+        }
         if (firebase && path === '/ops/identity' && method === 'GET')
           return reply({ email: emailUser.email })
         if (path === '/ops/config' && method === 'GET') return reply(await settings(env))
@@ -162,6 +175,11 @@ export default {
         (path === '/link-legacy' || path.startsWith('/bookings'))
       )
         await env.store.begin()
+      if (firebase && method === 'POST' && path.startsWith('/bookings')) {
+        observe(env, path, null, now)
+        if (/^\/bookings\/[0-9a-f-]{36}\/move$/.test(path))
+          return reply(await move(env, path.split('/')[2], user.id, await input(request), now))
+      }
       if (firebase && path === '/favorites' && (method === 'GET' || method === 'POST')) {
         const key = 'favorites/' + user.id
         const old = await env.store.snapshot(key)

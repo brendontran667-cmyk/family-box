@@ -86,3 +86,45 @@
 .link-history form {
   margin-top: 16px;
 }
+
+.policies {
+  margin-block: 14px;
+  line-height: 1.55;
+  font-size: 15px;
+}
+.policies summary {
+  padding: 10px 0;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--green);
+  border-bottom: 1px solid #80808038;
+}
+.policies p {
+  margin: 10px 0;
+}
+.policies select {
+  display: block;
+  width: 100%;
+  font: inherit;
+  padding: 10px;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+}
+.entry label.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 14px 0;
+}
+.entry label.consent input[type='checkbox'] {
+  appearance: auto;
+  min-height: 0;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  margin: 2px 0;
+  accent-color: var(--green);
+}

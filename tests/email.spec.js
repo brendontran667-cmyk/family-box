@@ -74,6 +74,23 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   await page.setViewportSize({ width: 390, height: 844 })
   await page.route('**/catalog', (r) => r.fulfill({ json: { ...c, firebase: web } }))
   await page.route('**/logout', (r) => r.fulfill({ json: { ok: true } }))
+  let moved
+  const day = new Date(Date.now() + 31 * 36e5).toISOString().slice(0, 10)
+  const appointment = {
+    id: 'demo',
+    mode: 'home',
+    area: c.areas[0].name,
+    service: 0,
+    duration: 60,
+    price: 480000,
+    day,
+    hour: '10:00',
+    status: 'confirmed',
+  }
+  await page.route('**/bookings/demo/move', (r) => {
+    moved = r.request().postDataJSON()
+    return r.fulfill({ json: { id: 'demo' } })
+  })
   let liked = []
   await page.route('**/favorites', (r) => {
     if (r.request().method() === 'POST') {
@@ -82,7 +99,11 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
     }
     return r.fulfill({ json: liked })
   })
-  await page.route('**/bookings', (r) => r.fulfill({ json: [] }))
+  await page.route('**/bookings', (r) =>
+    r.fulfill({
+      json: [{ ...appointment, change: moved, moveNotice: moved ? 'Đang chờ duyệt đổi giờ.' : '' }],
+    }),
+  )
   await page.route('**/identity', (r) => r.fulfill({ json: { id: user.localId, email } }))
   await page.goto('./')
   await click(page, 'Lịch hẹn của tôi')
@@ -97,6 +118,11 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   auth.verify()
   await click(page, 'Tôi đã xác nhận email')
   await expect(page.locator('.account').getByText(email, { exact: true })).toBeVisible()
+  await page.getByText('Đổi lịch', { exact: true }).click()
+  await page.getByLabel('Giờ mới').selectOption('12:00')
+  await click(page, 'Gửi yêu cầu đổi giờ')
+  await expect(page.getByText(/Đang chờ duyệt đổi giờ/)).toBeVisible()
+  expect(moved).toEqual({ day, hour: '12:00' })
   await click(page, 'Đóng')
   await click(page, 'Yêu thích Massage toàn thân')
   await expect(page.getByRole('button', { name: 'Yêu thích Massage toàn thân' })).toHaveAttribute(
@@ -124,6 +150,27 @@ test('owner signs in through the email form and protected API before viewing ser
   auth.verify()
   const env = database(),
     c = await settings(env)
+  const fields = {
+    active: true,
+    week: [1],
+    open: '08:00',
+    close: '20:00',
+    services: [0],
+    off: [],
+    id: 0,
+  }
+  c.spas = [
+    {
+      ...fields,
+      name: 'Tiệm thử',
+      rooms: 3,
+      area: 0,
+      prices: [],
+      address: 'Địa chỉ thử',
+      share: 0,
+    },
+  ]
+  c.staff = [{ ...fields, name: 'Nhân viên thử', areas: [0], spas: [], home: true }]
   const html = adminPage(true, await bundleAdmin(), c.brand, 'services', web)
   const host = 'https://admin.example.test'
   await page.route(host + '/admin**', async (r) =>
@@ -132,6 +179,15 @@ test('owner signs in through the email form and protected API before viewing ser
   await page.route(host + '/ops/**', async (r) => {
     const req = r.request()
     expect(req.headers()['x-familybox-session']).toBeTruthy()
+    if (req.url().endsWith('audit'))
+      return r.fulfill({
+        json: {
+          ready: false,
+          logs: [{ actor: email, event: 'Thao tác thử', ref: 'v1', at: Date.now() }],
+        },
+      })
+    if (req.method() === 'POST' && req.url().endsWith('config'))
+      Object.assign(c, req.postDataJSON(), { version: c.version + 1 })
     await r.fulfill({
       json: req.url().endsWith('config') ? c : req.url().endsWith('identity') ? { email } : [],
     })
@@ -141,4 +197,12 @@ test('owner signs in through the email form and protected API before viewing ser
   await page.getByLabel('Mật khẩu', { exact: true }).fill('ExampleTestOnly')
   await click(page, 'Đăng nhập')
   await expect(page.getByRole('button', { name: 'Xóa Massage chân' })).toBeVisible()
+  await click(page, 'Spa')
+  await page.getByText(/Phân công ngay/).click()
+  await page.getByLabel('Nhân viên thử').check()
+  await click(page, 'Lưu phân công')
+  await expect(page.getByText(/1 KTV phù hợp/)).toBeVisible()
+  expect(c.staff[0].spas).toEqual([0])
+  await click(page, 'Nhật ký quản trị')
+  await expect(page.getByText(/Thao tác thử/)).toBeVisible()
 })

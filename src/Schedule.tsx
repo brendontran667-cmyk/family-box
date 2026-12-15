@@ -21,6 +21,7 @@ import {
 } from './booking'
 import { Duration, Switch, When, type Settings } from './Controls'
 import { api, type Session } from './api'
+import { Policies, ChangeTime } from './Policies'
 type Option = {
   image?: string
   spaId: number | null
@@ -233,7 +234,7 @@ export function Results({
                 <div>
                   <strong>{o.name}</strong>
                   <small>
-                    {o.years} năm kinh nghiệm{' '}
+                    {o.years ? o.years + ' năm kinh nghiệm' : 'Có ca phù hợp'}
                     {o.rating ? ' · ★ ' + o.rating + ' (' + o.count + ')' : ''}
                   </small>
                 </div>
@@ -262,6 +263,11 @@ export function Results({
         <div className="empty" role="status">
           <CalendarDays />
           <h3>Chưa có lịch phù hợp</h3>
+          {catalog.phone && (
+            <a className="link" href={'tel:' + catalog.phone}>
+              Gọi spa tìm giờ khác · {catalog.phone}
+            </a>
+          )}
           <p>
             Vui lòng đặt trước ít nhất {query.mode === 'home' ? catalog.homeLead : catalog.spaLead}{' '}
             phút.
@@ -353,6 +359,7 @@ export function Checkout({
         send({
           ...booking,
           requestKey,
+          terms: data.get('terms'),
           version: catalog.version,
           name: data.get('name'),
           phone: data.get('phone'),
@@ -421,6 +428,11 @@ export function Checkout({
           {error}
         </p>
       )}
+      <Policies />
+      <label className="consent">
+        <input name="terms" type="checkbox" value="2026-12-v1" required /> Tôi đồng ý điều khoản,
+        chính sách hủy và việc xử lý thông tin đặt lịch.
+      </label>
       <button className="primary full" disabled={busy}>
         {busy ? 'Đang gửi…' : 'Gửi yêu cầu đặt lịch'}
       </button>
@@ -546,6 +558,15 @@ export function History({
               · #{b.id.slice(0, 8).toUpperCase()}
             </div>
             <Summary booking={b} today={today} />
+            {active && !past && b.moveNotice && (
+              <p className="notice">
+                {b.moveNotice}{' '}
+                {b.change && b.change.hour + ' · ' + b.change.day.split('-').reverse().join('/')}
+              </p>
+            )}
+            {session.email && !past && active && !b.change && (
+              <ChangeTime {...{ b, session, refresh }} />
+            )}
             {b.paidAt && <Rating b={b} session={session} refresh={refresh} />}
 
             <div className="footer-actions">

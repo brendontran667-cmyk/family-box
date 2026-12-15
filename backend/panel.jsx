@@ -39,6 +39,7 @@ const names = {
   revenue: 'Doanh thu',
   reviews: 'Đánh giá',
   settings: 'Cấu hình chung',
+  ...(auth ? { audit: 'Nhật ký quản trị' } : {}),
 }
 const icons = [
   ListChecks,
@@ -51,6 +52,7 @@ const icons = [
   ChartColumn,
   Star,
   SlidersHorizontal,
+  Clock3,
 ]
 const statusText = {
   pending: 'Chờ duyệt',
@@ -96,7 +98,99 @@ function Metrics({ items }) {
     </div>
   )
 }
+const holders = { tech: 'Kỹ thuật viên', spa: 'Spa', platform: 'Nền tảng' }
+const debt = (r) =>
+  r.holder
+    ? r.amount + r.tip - { tech: r.tech_amount, spa: r.spa_amount, platform: r.platform }[r.holder]
+    : 0
+function Audit() {
+  const [data, show] = useState(null)
+  useEffect(() => {
+    api('audit')
+      .then(show)
+      .catch(() => show({ error: true }))
+  }, [])
+  if (!data || data.error) return <p>{data ? 'Không tải được nhật ký.' : 'Đang tải…'}</p>
+  return (
+    <>
+      <p className="note">
+        {data.ready
+          ? 'Đã cấu hình Resend'
+          : 'Email lịch hẹn đang tắt. Cần RESEND_API_KEY và RESEND_FROM trong Sites.'}
+      </p>
+      <p>200 thao tác gần nhất trong 30 ngày · giờ Việt Nam</p>
+      {data.logs.map((x, i) => (
+        <article key={i}>
+          <b>
+            {x.event} · {short(x.ref)}
+          </b>
+          <p>
+            {new Date(x.at).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })} · {x.actor}
+          </p>
+        </article>
+      ))}
+    </>
+  )
+}
+function Assign({ c, v, busy, action }) {
+  const [ids, set] = useState(() => c.staff.filter((t) => t.spas.includes(v.id)).map((t) => t.id))
+  const available = c.staff.filter(
+    (t) =>
+      t.active &&
+      t.spas.includes(v.id) &&
+      t.areas.includes(v.area) &&
+      t.services.some((id) => v.services.includes(id)),
+  )
+  return (
+    <details>
+      <summary>
+        {available.length
+          ? available.length + ' KTV phù hợp · Phân công'
+          : 'Chưa có KTV phù hợp · Phân công ngay'}
+      </summary>
+      <p>
+        Chọn người phục vụ tại tiệm. Khi lưu, khu vực của tiệm được thêm vào hồ sơ người được chọn.
+        KTV nhận tại nhà cũng có thể nhận đơn tại khu vực đó.
+      </p>
+      {c.staff.map((t) => (
+        <label className="check" key={t.id}>
+          <input
+            type="checkbox"
+            checked={ids.includes(t.id)}
+            onChange={(e) =>
+              set(e.target.checked ? [...ids, t.id] : ids.filter((id) => id !== t.id))
+            }
+          />
+          {t.name}
+          {!t.active
+            ? ' · tạm ngừng'
+            : !t.services.some((id) => v.services.includes(id))
+              ? ' · thiếu kỹ năng phù hợp'
+              : ''}
+        </label>
+      ))}
+      <button
+        disabled={busy}
+        onClick={() =>
+          action('config', {
+            ...c,
+            staff: c.staff.map((t) => ({
+              ...t,
+              spas: ids.includes(t.id)
+                ? [...new Set([...t.spas, v.id])]
+                : t.spas.filter((id) => id !== v.id),
+              areas: ids.includes(t.id) ? [...new Set([...t.areas, v.area])] : t.areas,
+            })),
+          })
+        }
+      >
+        Lưu phân công
+      </button>
+    </details>
+  )
+}
 function Card({ b, c, action, busy }) {
+  const [holder, hold] = useState(auth ? '' : 'spa')
   const [tip, setTip] = useState(0)
   const options = b.options || []
   const [picked, select] = useState(null)
@@ -122,6 +216,30 @@ function Card({ b, c, action, busy }) {
       <h2>
         {b.hour} · {b.label} · {b.duration} phút
       </h2>
+      {b.change && b.start_at > Date.now() && ['pending', 'confirmed'].includes(b.status) && (
+        <section className="note">
+          <b>
+            Xin đổi sang {b.change.hour} · {b.change.day}
+          </b>
+          <p>Đổi giờ giữ nguyên trạng thái đơn. Đơn chờ duyệt vẫn cần xác nhận riêng.</p>
+          <div className="row">
+            {[true, false].map((approve) => (
+              <button
+                key={String(approve)}
+                disabled={busy}
+                onClick={() => action(b.id + '/move', { approve, ref: b.change.ref })}
+              >
+                {approve ? 'Duyệt đổi giờ' : 'Giữ giờ cũ'}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {b.terms && (
+        <small>
+          Đã đồng ý điều khoản {b.terms} · {localDate(b.acceptedAt)}
+        </small>
+      )}
       <p>
         {b.mode === 'home' ? 'Tại nhà' : 'Tại spa'} · {b.area} · <b>{money(b.price)}</b>
       </p>
@@ -236,10 +354,25 @@ function Card({ b, c, action, busy }) {
                   '?',
               )
             )
-              action(b.id + '/collect', { tip, amount: b.price })
+              action(b.id + '/collect', { tip, amount: b.price, holder })
           }}
         >
           <div className="row">
+            {auth && (
+              <label>
+                Người thu tiền
+                <select required value={holder} onChange={(e) => hold(e.target.value)}>
+                  <option value="" disabled>
+                    Chọn người thu
+                  </option>
+                  {Object.entries(holders).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label>
               Tip cho kỹ thuật viên (đồng)
               <input
@@ -412,6 +545,10 @@ function download(rows, month, brand) {
       'KTV gồm tip',
       'Spa',
       brand,
+      'Người thu',
+      'Còn phải chuyển',
+      'Hạn đối soát',
+      'Ngày đối soát',
       'Đã đối soát',
     ],
     ...rows.map((r) => [
@@ -426,6 +563,10 @@ function download(rows, month, brand) {
       r.tech_amount,
       r.spa_amount,
       r.platform,
+      holders[r.holder] || 'Chưa rõ',
+      r.settled_at ? 0 : r.holder ? debt(r) : '',
+      r.due ? localDate(r.due) : '',
+      r.settled_at ? localDate(r.settled_at) : '',
       r.settled_at ? 'Có' : 'Chưa',
     ]),
   ]
@@ -526,6 +667,13 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
             ]}
           />
           <h2>
+            {auth && (
+              <>
+                Còn phải chuyển{' '}
+                {money(rows.filter((r) => !r.settled_at).reduce((n, r) => n + debt(r), 0))} · chỉ
+                tính phiếu có người thu.{' '}
+              </>
+            )}
             {rows.length} phiếu thu · {rows.filter((r) => !r.settled_at).length} chưa đối soát
           </h2>
           {rows.map((r) => (
@@ -544,6 +692,19 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                 {money(r.platform)}
               </small>
               <div className="row">
+                {auth && (
+                  <p>
+                    {r.holder
+                      ? holders[r.holder] +
+                        ' thu · ' +
+                        (r.settled_at ? 'Đã chuyển ' : 'Cần chuyển cho các bên còn lại ') +
+                        money(debt(r)) +
+                        ' · ' +
+                        (!r.settled_at && r.due < Date.now() ? 'Quá hạn ' : 'Hạn ') +
+                        localDate(r.due)
+                      : 'Phiếu cũ chưa ghi người thu'}
+                  </p>
+                )}
                 {r.settled_at ? (
                   <span className="badge">Đã đối soát · {localDate(r.settled_at)}</span>
                 ) : (
@@ -842,6 +1003,21 @@ function Panel() {
             />
           ) : (
             <>
+              {view === 'audit' && <Audit key={refresh} />}
+              {view === 'orders' &&
+                c.spas.some(
+                  (s) =>
+                    s.active &&
+                    c.staff.length &&
+                    !c.staff.some(
+                      (t) => t.active && t.areas.includes(s.area) && t.spas.includes(s.id),
+                    ),
+                ) && (
+                  <p className="note">
+                    Có tiệm chưa có người phục vụ.{' '}
+                    <button onClick={() => navigate('spas')}>Phân công tại Spa</button>
+                  </p>
+                )}
               {view === 'orders' && <Orders {...{ c, rows, action, busy }} />}
               {view === 'calendar' && <Calendar {...{ c, rows, edit: start }} />}
               {['revenue', 'reviews'].includes(view) && (
@@ -944,10 +1120,19 @@ function Panel() {
                           {v.address} · {areaNames.get(v.area)} · {v.rooms} phòng · {v.share}%
                         </p>
                       )}
+                      {view === 'spas' && v.active && (
+                        <Assign key={c.version} {...{ c, v, busy, action }} />
+                      )}
+                      {view === 'areas' &&
+                        !c.staff.some((t) => t.active && t.home && t.areas.includes(v.id)) && (
+                          <p className="note">Chưa phân công KTV tại nhà</p>
+                        )}
                       {view === 'staff' && (
                         <p>
                           {v.areas.map((a) => areaNames.get(a)).join(', ')} · {v.share ?? c.share}%
-                          · {v.years} năm kinh nghiệm
+                          · {v.years ? v.years + ' năm kinh nghiệm' : 'Chưa nhập kinh nghiệm'}
+                          {!v.bio ? ' · Thiếu giới thiệu' : ''}
+                          {!v.image ? ' · Thiếu ảnh' : ''}
                         </p>
                       )}
                       {v.open && (
