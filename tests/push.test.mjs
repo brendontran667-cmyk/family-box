@@ -80,7 +80,7 @@ test('encrypted Web Push is signed, separated by recipient, revocable and prunes
     device('person').endpoint,
   ])
   const { init } = deliveries.find((d) => d.url.endsWith('/person'))
-  assert.equal(init.redirect, 'error')
+  assert.equal(init.redirect, 'manual')
   const key = await importJWK(
     {
       kty: 'EC',

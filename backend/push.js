@@ -57,18 +57,30 @@ async function validate(sub) {
 }
 async function send(env, device, body) {
   if (!validEndpoint(device.endpoint)) return 410
-  const init = await buildPushPayload(
-    { data: { body }, options: { ttl: 1800, urgency: 'high' } },
-    device,
-    keys(env),
-  )
-  delete init.headers['content-length']
-  const response = await fetch(device.endpoint, {
-    ...init,
-    redirect: 'error',
-    signal: AbortSignal.timeout(4500),
-  })
-  return response.status
+  let phase = 'encrypt'
+  try {
+    const init = await buildPushPayload(
+      { data: { body }, options: { ttl: 1800, urgency: 'high' } },
+      device,
+      keys(env),
+    )
+    delete init.headers['content-length']
+    phase = 'send'
+    // Workers supports manual redirects. Never forward VAPID credentials.
+    const response = await fetch(device.endpoint, {
+      method: 'POST',
+      headers: init.headers,
+      body: init.body,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(7000),
+    })
+    if (!response.ok) console.error('Push provider', response.status)
+    return response.status
+  } catch (error) {
+    // Do not log device URLs or authentication headers.
+    console.error('Web Push', phase, error.name)
+    return phase === 'encrypt' ? -1 : 0
+  }
 }
 
 export async function pushSettings(env, user, admin, body, now) {
@@ -96,7 +108,11 @@ export async function pushSettings(env, user, admin, body, now) {
     check(
       status >= 200 && status < 300,
       400,
-      'Máy chủ gửi chưa thành công. Hãy tắt rồi bật lại thông báo.',
+      status === -1
+        ? 'Chưa mã hóa được thông báo.'
+        : status === 0
+          ? 'Không kết nối được dịch vụ thông báo.'
+          : 'Dịch vụ thông báo trả mã ' + status + '. Hãy tắt rồi bật lại thông báo.',
     )
     return { active: true }
   }
