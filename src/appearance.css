@@ -63,12 +63,24 @@ header .tools,
   object-fit: cover;
 }
 .portrait {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
+  width: 76px;
+  height: 84px;
+  border-radius: 14px;
   object-fit: cover;
   object-position: 50% 32%;
   flex-shrink: 0;
+}
+.portrait-fallback {
+  width: 76px;
+  height: 84px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--green);
+  background: var(--soft);
+  font-size: 20px;
+  font-weight: 600;
 }
 .tech {
   overflow-wrap: anywhere;

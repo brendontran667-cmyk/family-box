@@ -36,6 +36,31 @@ type Option = {
 type Slot = { hour: string; options: Option[] }
 const Location = lazy(() => import('./Location'))
 
+function TechnicianPhoto({ name, image }: { name: string; image?: string }) {
+  const [failed, setFailed] = useState(false)
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(-2)
+    .map((part) => Array.from(part)[0])
+    .join('')
+    .toLocaleUpperCase('vi-VN')
+  const src = imageUrl(image)
+  return src && !failed ? (
+    <img
+      className="portrait"
+      src={src}
+      alt={'Ảnh kỹ thuật viên ' + name}
+      loading="eager"
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <span className="portrait-fallback" aria-label={'Chưa có ảnh hồ sơ của ' + name}>
+      {initials}
+    </span>
+  )
+}
+
 export function Results({
   query,
   update,
@@ -235,17 +260,7 @@ export function Results({
           {Array.from(people.values()).map((o) => (
             <article key={o.techId} className="appointment">
               <div className="tech">
-                {imageUrl(o.image) && (
-                  <img
-                    className="portrait"
-                    src={imageUrl(o.image)}
-                    alt={o.name}
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.hidden = true
-                    }}
-                  />
-                )}
+                <TechnicianPhoto name={o.name || 'Kỹ thuật viên'} image={o.image} />
                 <div>
                   <strong>{o.name}</strong>
                   <small>
