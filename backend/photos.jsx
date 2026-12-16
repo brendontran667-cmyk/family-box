@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Upload, X } from 'lucide-react'
 import { mediaKey } from '../src/theme.ts'
 
-export const shop = 'https://brendontran667-cmyk.github.io/family-box/'
+export const shop = 'https://tn-spa-bmt-667.web.app/'
 export function usePhoto(image) {
   const [loaded, set] = useState(null)
   const isPrivate = document.getElementById('root')?.dataset.config && mediaKey.test(image)

@@ -1,4 +1,6 @@
 node_modules/
+functions/node_modules/
+functions/worker.bundle.js
 dist/
 .DS_Store
 .tmp/

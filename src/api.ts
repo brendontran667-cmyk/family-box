@@ -4,7 +4,7 @@ export const apiURL =
   import.meta.env.VITE_API_URL ||
   (import.meta.env.DEV
     ? 'http://127.0.0.1:8788'
-    : 'https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site')
+    : '')
 export type Session = { token?: string; id: string; email?: string; expires: number }
 const key = 'familybox:session:v2'
 export function currentSession(): Session | null {

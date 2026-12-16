@@ -111,11 +111,7 @@ export function Editor({ type, initial, c, locate, save, close, busy, error }) {
         { required: type === 'spas', maxLength: 160 },
       )}
       <small>
-        Tra địa chỉ tại Buôn Ma Thuột bằng{' '}
-        <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">
-          Geoapify
-        </a>{' '}
-        · OpenStreetMap
+        Tra địa chỉ tại Buôn Ma Thuột bằng Photon · OpenStreetMap
       </small>
     </>
   )

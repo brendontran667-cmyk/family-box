@@ -142,7 +142,7 @@ function Audit() {
       <p className="note">
         {data.ready
           ? 'Đã cấu hình Resend'
-          : 'Email lịch hẹn đang tắt. Cần RESEND_API_KEY và RESEND_FROM trong Sites.'}
+          : 'Email lịch hẹn đang tắt. Cần cấu hình RESEND_API_KEY và RESEND_FROM trong Firebase Functions.'}
       </p>
       <p>200 thao tác gần nhất trong 30 ngày · giờ Việt Nam</p>
       {data.logs.map((x, i) => (
@@ -1085,9 +1085,9 @@ function Panel() {
             Đăng xuất
           </button>
         ) : (
-          <a href="/signout-with-chatgpt?return_to=%2Fadmin" target="_top">
-            Đăng xuất
-          </a>
+          <button className="owner-exit" onClick={() => location.reload()}>
+            Tải lại trang
+          </button>
         )}
       </aside>
       <main>

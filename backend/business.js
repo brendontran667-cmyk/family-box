@@ -341,6 +341,7 @@ export async function saveSettings(env, c) {
   c.locationVersion = defaults.locationVersion
   c.nextIds = old.nextIds
   validate(c, old)
+  if (env.store) return withImages(env, c, old)
   return withImages(env, c, old, async (json) => {
     const row = await env.DB.prepare(
       `INSERT INTO business(id,version,config) VALUES(1,1,?)

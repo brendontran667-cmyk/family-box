@@ -17,14 +17,14 @@ export async function bundleAdmin(team = false) {
   })
   return result.outputFiles[0].text
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+async function apiBundle(outfile, platform) {
   await build({
     entryPoints: ['backend/worker.js'],
     bundle: true,
-    platform: 'browser',
+    platform,
     format: 'esm',
-    target: 'es2022',
-    outfile: '.tmp/familybox-api/worker/index.js',
+    target: 'node22',
+    outfile,
     define: {
       __PWA__: JSON.stringify(
         Object.fromEntries([
@@ -48,4 +48,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       __MAIL_CSS__: JSON.stringify(await readFile('src/email.css', 'utf8')),
     },
   })
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const target = process.argv[2]
+  if (target === 'firebase') {
+    await apiBundle('functions/worker.bundle.js', 'node')
+  } else {
+    await apiBundle('.tmp/familybox-api/worker/index.js', 'browser')
+  }
 }

@@ -32,7 +32,6 @@ export async function chat(env, user, owner, path, body, now) {
     -100,
   )
   await env.store.commit([[key, { ...thread, messages, updated: now }, previous?.time ?? false]])
-  if (env.PUSH_VAPID)
-    await deliver(env, owner ? 'u-' + id : 'owner', 'Bạn có tin nhắn hỗ trợ mới.').catch(() => {})
+  await deliver(env, owner ? 'u-' + id : 'owner', 'Bạn có tin nhắn hỗ trợ mới.').catch(() => {})
   return messages
 }

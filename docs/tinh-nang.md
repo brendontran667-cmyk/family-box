@@ -2,7 +2,7 @@
 
 Ngày rà soát 15/12/2026, Buôn Ma Thuột, Đắk Lắk. Cấu hình kinh doanh có thể được chủ spa cập nhật sau thời điểm này.
 
-[Đặt lịch](https://brendontran667-cmyk.github.io/family-box/) · [Quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin)
+[Đặt lịch](https://tn-spa-bmt-667.web.app/) · [Quản trị](https://tn-spa-bmt-667.web.app/admin)
 
 ## Cài trên điện thoại và nhận thông báo
 
@@ -55,11 +55,11 @@ Thông báo hiển thị trạng thái chung. Chạm vào thông báo để mở
 | Doanh thu, công nợ | Ghi thu một lần, chọn bên giữ tiền, tip, chia tiền, hạn 7 ngày, xác nhận đã đối soát đủ, lọc tháng, spa, KTV, xuất CSV. Phiếu cũ thiếu người thu được loại khỏi tổng nợ. Không chuyển tiền tự động. |
 | Đánh giá | Xem điểm, nhận xét theo tháng thu, spa, KTV. |
 | Nhật ký | Tối đa 200 thao tác gần nhất trong 30 ngày. Chỉ chủ spa xem qua API. |
-| Email lịch hẹn | Đã tích hợp Resend. Chờ cấu hình RESEND_API_KEY và RESEND_FROM trên Sites. Không ảnh hưởng email xác minh, đặt lại mật khẩu hay Web Push. |
+| Email lịch hẹn | Đã tích hợp Resend. Chờ cấu hình RESEND_API_KEY và RESEND_FROM trong Firebase Functions. Không ảnh hưởng email xác minh, đặt lại mật khẩu hay Web Push. |
 
 ## Ứng dụng kỹ thuật viên
 
-1. Chủ spa mở [Quản trị → Kỹ thuật viên](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin?view=staff), đối chiếu và điền email riêng vào đúng hồ sơ đang hoạt động, lưu lại. KTV mở [TN KTV](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/ktv/), đăng ký và xác minh email hoặc đăng nhập bằng tài khoản đã xác minh. Xóa email để thu hồi quyền. Khi thay nhân sự hãy tạo hồ sơ mới để tách lịch và tiền.
+1. Chủ spa mở [Quản trị → Kỹ thuật viên](https://tn-spa-bmt-667.web.app/admin?view=staff), đối chiếu và điền email riêng vào đúng hồ sơ đang hoạt động, lưu lại. KTV mở [TN KTV](https://tn-spa-bmt-667.web.app/ktv/), đăng ký và xác minh email hoặc đăng nhập bằng tài khoản đã xác minh. Xóa email để thu hồi quyền. Khi thay nhân sự hãy tạo hồ sơ mới để tách lịch và tiền.
 2. Bật hoặc tắt **Sẵn sàng nhận ca** để thay đổi việc ghép lịch mới. Ca đã phân vẫn giữ nguyên.
 3. Cài trên điện thoại rồi bật thông báo phân công. Thử gửi thông báo ngay trong ứng dụng.
 4. Nhận ca hoặc nhập lý do từ chối để trả về danh sách chờ điều phối. Chủ spa cần phân lại hoặc báo khách.

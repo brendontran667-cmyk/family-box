@@ -205,7 +205,7 @@ export async function technician(env, user, path, body, now) {
       await collect(env, b.id, { amount: body.amount, tip: body.tip, holder: 'tech' }, now)
     } else await save([key, { ...row, deskCollection: true }, true], audit)
   } else await save([key, row, true], audit)
-  if (env.PUSH_VAPID) {
+  {
     const message =
       action === 'refused'
         ? 'Spa đang phân công lại kỹ thuật viên.'

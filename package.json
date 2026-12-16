@@ -8,6 +8,7 @@
     "dev:api": "node --experimental-sqlite --experimental-strip-types tests/local-api.mjs",
     "build": "tsc --noEmit && vite build",
     "build:api": "node backend/build.mjs",
+    "build:functions": "node backend/build.mjs firebase",
     "preview": "vite preview",
     "test": "node --experimental-sqlite --experimental-strip-types --test tests/*.test.mjs",
     "test:e2e": "node --experimental-sqlite node_modules/@playwright/test/cli.js test"

@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 import { assets } from './pwa/assets.mjs'
 const files = assets()
 export default defineConfig({
-  // Keep assets beside index.html when hosted under a GitHub Pages project path.
+  // Keep assets relative so previews and the hosted app work at any base path.
   base: './',
   plugins: [
     react(),

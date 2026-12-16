@@ -18,7 +18,7 @@ import { availability } from './matching.js'
 import { adminPage } from './admin.js'
 import { readImage } from './media.js'
 
-const publicPage = 'https://brendontran667-cmyk.github.io'
+const publicPage = 'https://tn-spa-bmt-667.web.app'
 async function input(request, max = 8192) {
   check(
     request.headers.get('Content-Type')?.split(';')[0] === 'application/json',
@@ -166,24 +166,25 @@ export default {
             400,
             'Nhập địa chỉ đầy đủ.',
           )
-          check(env.GEOAPIFY_KEY, 503, 'Cần cấu hình GEOAPIFY_KEY trên Sites.')
-          const url = new URL('https://api.geoapify.com/v1/geocode/search')
+          const url = new URL('https://photon.komoot.io/api/')
           url.search = new URLSearchParams({
-            text: address + ', Buôn Ma Thuột, Đắk Lắk',
-            filter: 'countrycode:vn',
+            q: address + ', Buôn Ma Thuột, Đắk Lắk, Việt Nam',
+            lat: '12.6667',
+            lon: '108.0500',
             limit: '1',
-            format: 'json',
-            apiKey: env.GEOAPIFY_KEY,
+            lang: 'en',
           })
-          const result = await fetch(url, { signal: AbortSignal.timeout(9000) })
+          const result = await fetch(url, { headers: { 'User-Agent': 'TNSpaBooking/1.0 (Buon Ma Thuot)' }, signal: AbortSignal.timeout(9000) })
           check(result.ok, 503, 'Tạm thời chưa tra được địa chỉ.')
-          const match = (await result.json()).results?.[0]
+          const match = (await result.json()).features?.[0]
+          const [lng, lat] = match?.geometry?.coordinates ?? []
           check(
-            match && Number.isFinite(match.lat) && Number.isFinite(match.lon),
+            match && Number.isFinite(lat) && Number.isFinite(lng) && lat >= 12.2 && lat <= 13.1 && lng >= 107.6 && lng <= 108.6,
             404,
             'Không tìm thấy địa chỉ.',
           )
-          return reply({ lat: match.lat, lng: match.lon, label: match.formatted })
+          const p = match.properties ?? {}
+          return reply({ lat, lng, label: [p.name, p.street, p.city, p.state, p.country].filter(Boolean).join(', ') })
         }
         if (firebase && /^\/ops\/chat(?:\/[\w-]+)?$/.test(path) && ['GET', 'POST'].includes(method))
           return reply(
@@ -269,8 +270,6 @@ export default {
         }
         return reply({ error: 'Không tìm thấy.' }, 404)
       }
-      if (path === '/' && method === 'GET')
-        return Response.redirect(publicPage + '/family-box/', 302)
       check(
         !origin || origin === publicPage || origin === host || origin === env.LOCAL_ORIGIN,
         403,
@@ -444,4 +443,9 @@ export default {
       return reply({ error: 'Chưa thể xử lý yêu cầu. Hãy kiểm tra lịch và thử lại.' }, 500)
     }
   },
+}
+
+export async function runScheduledReminders(env, now = Date.now()) {
+  const store = firestore(env)
+  return reminders({ ...env, DB: undefined, BUCKET: photos(store), store }, now)
 }

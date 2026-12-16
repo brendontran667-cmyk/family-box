@@ -10,5 +10,44 @@
     "providers": {
       "emailPassword": true
     }
+  },
+  "functions": {
+    "source": "functions",
+    "runtime": "nodejs22",
+    "ignore": ["node_modules", ".git", "firebase-debug.log", "firebase-debug.*.log"]
+  },
+  "hosting": {
+    "public": "dist",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "cleanUrls": false,
+    "rewrites": [
+      { "source": "/admin", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/admin/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/ops", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/ops/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/ktv", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/ktv/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/team", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/team/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/internal/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/health", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/catalog", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/media/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/availability", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/link-legacy", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/bookings", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/bookings/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/logout", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/identity", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/chat", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/chat/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/trip/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/push", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/waitlist", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/waitlist/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/quote", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/favorites", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "**", "destination": "/index.html" }
+    ]
   }
 }

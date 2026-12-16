@@ -42,7 +42,7 @@ export async function listWaitlist(store, customer, now) {
 export async function addWaitlist(env, customer, body, now) {
   const store = env.store
   const devices = await store.get('pushDevices/u-' + customer)
-  check(devices?.devices?.length, 400, 'Hãy bật thông báo trên ứng dụng trước khi theo dõi giờ trống.')
+  check(devices?.devices?.some((item) => typeof item === 'string'), 400, 'Hãy bật thông báo trên ứng dụng trước khi theo dõi giờ trống.')
   const c = await settings(env)
   const { mode, area, service, duration, day, hour, spaId, techId, partySize = 1 } = body
   check(Number.isInteger(partySize) && partySize >= 1 && partySize <= 4, 400, 'Nhóm đặt tối đa 4 khách.')
@@ -109,7 +109,6 @@ export async function removeWaitlist(store, customer, id) {
 }
 
 export async function notifyWaitlist(env, now, maximum = 5) {
-  if (!env.PUSH_VAPID) return { checked: 0, sent: 0 }
   const store = env.store
   const [c, rows] = await Promise.all([
     settings(env),

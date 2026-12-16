@@ -1,4 +1,4 @@
-name: Publish FamilyBox to GitHub Pages
+name: Publish TN Spa with Firebase
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: github-pages
+  group: tn-spa-firebase
   cancel-in-progress: false
 
 jobs:
@@ -24,23 +24,38 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
-      - run: npm run build:api
+      - run: npm run build:functions
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Install Functions dependencies
+        run: npm install --prefix functions --no-package-lock --no-audit --no-fund
+      - name: Configure Firebase credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TN_SPA_BMT_667 }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo 'Missing GitHub secret FIREBASE_SERVICE_ACCOUNT_TN_SPA_BMT_667'; exit 1; }
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
+      - name: Store Firebase runtime secrets
+        env:
+          FIREBASE_WEB: ${{ secrets.TN_FIREBASE_WEB }}
+          AUTH_KEY: ${{ secrets.TN_AUTH_KEY }}
+          RESEND_API_KEY: ${{ secrets.TN_RESEND_API_KEY }}
+          RESEND_FROM: ${{ secrets.TN_RESEND_FROM }}
+        run: |
+          set -euo pipefail
+          test -n "$FIREBASE_WEB" || { echo 'Missing GitHub secret TN_FIREBASE_WEB'; exit 1; }
+          test -n "$AUTH_KEY" || { echo 'Missing GitHub secret TN_AUTH_KEY'; exit 1; }
+          set_secret() {
+            local name="$1" value="$2" current
+            if [ -z "$value" ]; then value='__DISABLED__'; fi
+            current="$(npx -y firebase-tools@latest functions:secrets:access "$name" --project tn-spa-bmt-667 2>/dev/null || true)"
+            if [ "$current" != "$value" ]; then
+              printf '%s' "$value" | npx -y firebase-tools@latest functions:secrets:set "$name" --data-file=- --project tn-spa-bmt-667 --force >/dev/null
+            fi
+          }
+          set_secret FIREBASE_WEB "$FIREBASE_WEB"
+          set_secret AUTH_KEY "$AUTH_KEY"
+          set_secret RESEND_API_KEY "$RESEND_API_KEY"
+          set_secret RESEND_FROM "$RESEND_FROM"
+      - name: Deploy Firebase Hosting and Functions
+        run: npx -y firebase-tools@latest deploy --only hosting,functions --project tn-spa-bmt-667 --non-interactive

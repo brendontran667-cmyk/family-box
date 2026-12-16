@@ -29,7 +29,6 @@ export async function authorizeClock(request) {
 // Limit each tick to one small batch. Claim with the same guard as order changes.
 export async function reminders(env, now) {
   const store = env.store
-  check(env.PUSH_VAPID, 503, 'Thiếu cấu hình thông báo.')
   await store.begin()
   const orders = await store.query('bookings', 'start_at', 'GREATER_THAN', now)
   const due = orders

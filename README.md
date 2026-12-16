@@ -1,12 +1,12 @@
 # FamilyBox
 
-[Ứng dụng KTV](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/ktv/) dùng phiên Firebase riêng và kiểm tra email đã xác minh với hồ sơ đang hoạt động ở mỗi yêu cầu. Máy chủ Sites kiểm tra danh tính GitHub Actions qua OIDC cho tác vụ nhắc ca trên nhánh main. Khi đổi tên kho hoặc miền Sites cần cập nhật cả tác vụ và cấu hình xác thực trong backend/reminders.js.
+[Ứng dụng KTV](https://tn-spa-bmt-667.web.app/ktv/) dùng phiên Firebase riêng và kiểm tra email đã xác minh với hồ sơ đang hoạt động ở mỗi yêu cầu. Cloud Functions chạy tác vụ nhắc ca định kỳ.
 
 [Xem tình trạng tính năng và hướng dẫn cài trên điện thoại](docs/tinh-nang.md)
 
-Web Push dùng biến bí mật `PUSH_VAPID` trên Sites, gồm JSON chứa `publicKey` và `privateKey` P-256 dạng base64url. Giữ nguyên qua các bản phát hành để thiết bị đã đăng ký tiếp tục nhận thông báo. Khóa riêng chỉ nằm trên máy chủ. `pushDevices` trong Firestore lưu đăng ký trình duyệt theo vai trò và tài khoản.
+Thông báo trình duyệt dùng Firebase Cloud Messaging (FCM); token được lưu trong Firestore và gửi bằng Firebase Admin SDK trong Cloud Functions. KTV cần bật thông báo lại một lần sau khi bản mới được phát hành. Không cần khóa VAPID riêng trong GitHub.
 
-[Đặt lịch](https://brendontran667-cmyk.github.io/family-box/) · [Duyệt đơn dành cho chủ sở hữu](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin)
+[Đặt lịch](https://tn-spa-bmt-667.web.app/) · [Duyệt đơn dành cho chủ sở hữu](https://tn-spa-bmt-667.web.app/admin)
 
 Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ chủ sở hữu duyệt**. Khách thanh toán trực tiếp sau buổi. FamilyBox không xử lý chuyển khoản hay thanh toán thẻ, email lịch hẹn có thể bật qua Resend.
 
@@ -18,13 +18,13 @@ Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ
 - **Lịch hẹn của tôi → Đổi lịch** giữ nguyên giờ cũ đến khi chủ spa chấp thuận. Đơn chờ duyệt vẫn cần được xác nhận riêng. Không giữ chỗ mới trong lúc chờ. Kiểm tra yêu cầu trước giờ cũ và trước hạn đặt của giờ mới.
 - Khi ghi thu, chọn bên giữ tiền. **Doanh thu** tính số còn chuyển cho các bên khác bằng tổng thu cả tip trừ phần người thu được hưởng. Hạn đối soát mặc định là 7 ngày sau thu. Xác nhận khi đã chuyển đủ, mỗi phiếu đối soát một lần. Phiếu cũ thiếu người thu được loại khỏi tổng công nợ. CSV có người thu, số còn chuyển, hạn và ngày đối soát.
 - **Nhật ký quản trị** hiển thị tối đa 200 thao tác gần nhất trong 30 ngày, gồm cập nhật cấu hình, duyệt, hủy, đổi giờ, ghi thu, đối soát và lỗi gửi thư. Đây là giới hạn hiển thị.
-- Đặt biến bí mật `RESEND_API_KEY` và biến `RESEND_FROM` là địa chỉ gửi thuộc miền đã xác minh trong Sites. Không đưa khóa vào GitHub Pages. Sau khi bật, kiểm tra bằng một đơn thử. Khách và chủ spa nhận thư riêng khi tạo, duyệt, từ chối, hủy, đề nghị và xử lý đổi giờ hoặc ghi thu. Không gửi điện thoại, địa chỉ hay ghi chú của khách trong thư. Nếu gửi lỗi, lịch đã lưu vẫn có hiệu lực, cần liên hệ thủ công. Chưa có tác vụ gửi nhắc trước giờ.
+- Đặt `TN_RESEND_API_KEY` và `TN_RESEND_FROM` trong GitHub Secrets; workflow đồng bộ chúng vào Firebase Functions. `TN_RESEND_FROM` phải là địa chỉ gửi thuộc miền đã xác minh. Không đưa khóa vào mã nguồn GitHub. Sau khi bật, kiểm tra bằng một đơn thử. Khách và chủ spa nhận thư riêng khi tạo, duyệt, từ chối, hủy, đề nghị và xử lý đổi giờ hoặc ghi thu. Không gửi điện thoại, địa chỉ hay ghi chú của khách trong thư. Nếu gửi lỗi, lịch đã lưu vẫn có hiệu lực, cần liên hệ thủ công.
 
 ## Cấu hình và vận hành
 
 ### Đổi giao diện và ảnh
 
-Vào [Quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin) → **Giao diện**. Bạn có thể sửa tên thương hiệu, logo, ảnh bìa, màu chủ đạo, màu nền, kiểu chữ tiêu đề, nội dung đầu trang và dải tiện ích. Chọn bảng màu có sẵn hoặc nhập mã màu. Dùng biểu tượng máy tính và điện thoại để xem minh họa, rồi bấm **Lưu giao diện** để áp dụng. Tên thương hiệu được dùng chung với Cấu hình chung. Địa danh được thêm tự động theo mục Khu vực.
+Vào [Quản trị](https://tn-spa-bmt-667.web.app/admin) → **Giao diện**. Bạn có thể sửa tên thương hiệu, logo, ảnh bìa, màu chủ đạo, màu nền, kiểu chữ tiêu đề, nội dung đầu trang và dải tiện ích. Chọn bảng màu có sẵn hoặc nhập mã màu. Dùng biểu tượng máy tính và điện thoại để xem minh họa, rồi bấm **Lưu giao diện** để áp dụng. Tên thương hiệu được dùng chung với Cấu hình chung. Địa danh được thêm tự động theo mục Khu vực.
 
 - **Kỹ thuật viên**, **Dịch vụ** hoặc **Spa** → **Chỉnh sửa** → **Chọn ảnh** → **Lưu thay đổi**. Khách thấy ảnh kỹ thuật viên khi người đó có ca phù hợp. Chỉ dùng ảnh được phép công khai.
 - Chọn JPG, PNG hoặc WebP tối đa 12 MB mỗi tệp. Trình duyệt thu nhỏ và mã hóa lại trước khi gửi. Dùng logo vuông, ảnh bìa ngang và ảnh chân dung có khuôn mặt ở giữa.
@@ -32,7 +32,7 @@ Vào [Quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site
 
 ### Quản lý kinh doanh
 
-Đăng nhập [trang quản trị](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin) bằng email đã xác minh của chủ spa và mật khẩu Firebase. Lần đầu, mở thư đặt mật khẩu hoặc chọn **Quên mật khẩu?** để yêu cầu liên kết mới. Dùng **Cấu hình chung** để sửa thương hiệu, điện thoại, thành phố, giờ bắt đầu và kết thúc, khoảng cách giữa giờ hẹn, số ngày mở lịch, thời gian đặt trước, dự phòng di chuyển, tỷ lệ chia và quy tắc hủy. Có thể tạm ngừng nhận đơn khi cần chỉnh sửa nhiều mục. Bấm **Lưu thay đổi** sau mỗi lần sửa.
+Đăng nhập [trang quản trị](https://tn-spa-bmt-667.web.app/admin) bằng email đã xác minh của chủ spa và mật khẩu Firebase. Lần đầu, mở thư đặt mật khẩu hoặc chọn **Quên mật khẩu?** để yêu cầu liên kết mới. Dùng **Cấu hình chung** để sửa thương hiệu, điện thoại, thành phố, giờ bắt đầu và kết thúc, khoảng cách giữa giờ hẹn, số ngày mở lịch, thời gian đặt trước, dự phòng di chuyển, tỷ lệ chia và quy tắc hủy. Có thể tạm ngừng nhận đơn khi cần chỉnh sửa nhiều mục. Bấm **Lưu thay đổi** sau mỗi lần sửa.
 
 1. **Khu vực → Chỉnh sửa → Địa danh hiển thị trên website** đổi tên hiển thị chung trên trang chủ và khi đặt lịch. **Tên khu vực** là tên từng vùng trong danh sách. Hiện chỉ mở Buôn Ma Thuột, Đắk Lắk, với bán kính riêng từng khu vực. Kiểm tra tọa độ tâm và bán kính trước khi lưu. Hệ thống kiểm tra ghim khi đặt và duyệt lịch. Người điều phối cần xác minh địa chỉ nhập bằng chữ trước khi duyệt.
 2. **Dịch vụ** quản lý tên, mô tả, ảnh minh họa, thời lượng và đơn giá tại nhà hoặc spa. Giá nhập bằng đồng Việt Nam.
@@ -66,13 +66,13 @@ Chưa có hồ sơ đối tác thì điều phối nhập tên người phục v
 
 ## Mã nguồn và vận hành
 
-- [Firebase Authentication](https://console.firebase.google.com/project/tn-spa-bmt-667/authentication/users) quản lý tài khoản. Máy chủ kiểm chữ ký Google, dự án, hạn dùng, trạng thái tài khoản và email đã xác minh. Mọi thao tác quản trị còn phải khớp với `OWNER_EMAIL` ở máy chủ. Khách chỉ thao tác trên lịch của họ. Dịch vụ yêu thích của người đã đăng nhập đồng bộ qua Firestore trong `favorites`. Khi chưa đăng nhập, danh sách chỉ nằm trong trình duyệt.
+- Firebase Authentication quản lý tài khoản. Máy chủ kiểm chữ ký, dự án, hạn dùng, trạng thái tài khoản và email đã xác minh. Mọi thao tác quản trị còn phải khớp với `OWNER_EMAIL` ở máy chủ. Khách chỉ thao tác trên lịch của họ. Dịch vụ yêu thích của người đã đăng nhập đồng bộ qua Firestore trong `favorites`. Khi chưa đăng nhập, danh sách chỉ nằm trong trình duyệt.
 - [Firestore Standard tại Singapore](https://console.firebase.google.com/project/tn-spa-bmt-667/firestore/databases/-default-/data) lưu danh mục trong `system/business`, phiên bản đồng bộ trong `system/guard`, hồ sơ email trong `customers`, mã định danh Authenticator cũ trong `legacy`, đơn trong `bookings`, phiếu thu và đánh giá trong `receipts`, bộ đếm trong `limits` và ảnh nén trong `images` (mỗi phần tối đa 700.000 byte). Danh sách lịch hiển thị tới 30 ngày sau buổi. Bản ghi Firestore được giữ lại. Sửa dữ liệu kinh doanh qua trang quản trị để cập nhật đồng bộ giá, ca làm, ảnh và lịch hẹn.
-- Trình duyệt không có quyền truy cập Firestore trực tiếp. [Quy tắc Firestore](firestore.rules) chỉ nhận danh tính nội bộ của Worker. Tài khoản kỹ thuật có đuôi `@tn-spa.invalid` trong Firebase Auth là tài khoản máy chủ, không dùng để đăng nhập trang quản trị. Giữ nguyên tài khoản này và khoá `AUTH_KEY` trên Sites. Không đưa khóa, dữ liệu khách hay tập tin xác thực vào Git. Giá trị `FIREBASE_WEB` là JSON cấu hình Web SDK của Firebase, chỉ các trường cấu hình công khai được gửi tới trình duyệt.
+- Trình duyệt không có quyền truy cập Firestore trực tiếp. Quy tắc Firestore chỉ nhận danh tính nội bộ của backend. Tài khoản kỹ thuật có đuôi `@tn-spa.invalid` trong Firebase Auth là tài khoản máy chủ, không dùng để đăng nhập trang quản trị. Giữ nguyên tài khoản này và khóa `AUTH_KEY` trong Firebase Functions secrets. Không đưa khóa, dữ liệu khách hay tập tin xác thực vào Git. Giá trị `FIREBASE_WEB` là JSON cấu hình Web SDK của Firebase, chỉ các trường cấu hình công khai được gửi tới trình duyệt.
 - Mỗi yêu cầu đặt và duyệt đều kiểm tra thông tin dịch vụ, giá và lịch làm. Một giao dịch Firestore ghi đồng thời dữ liệu và phiên bản để phát hiện thay đổi cạnh tranh. Nếu báo xung đột hãy tải lại trước khi thử lại.
-- GitHub Actions xây dựng và phát hành trang khách trên GitHub Pages khi cập nhật main. `npm run build:api` đóng gói Worker và trang quản trị vào `.tmp/familybox-api/worker/index.js` để phát hành bằng Sites. Khai báo `FIREBASE_WEB`, `OWNER_EMAIL` và `AUTH_KEY` trong môi trường Sites. Kiểm tra và phát hành quy tắc riêng bằng `npx -y firebase-tools@latest deploy --only firestore:rules --project tn-spa-bmt-667`.
+- Cloud Functions yêu cầu dự án gói Blaze. GitHub Actions xây dựng và phát hành giao diện trên Firebase Hosting, API trên Cloud Functions khi cập nhật nhánh `main`. `npm run build:functions` đóng gói API vào thư mục Functions. GitHub Secrets cần có `FIREBASE_SERVICE_ACCOUNT_TN_SPA_BMT_667`, `TN_FIREBASE_WEB` và `TN_AUTH_KEY`. Email quản trị được đặt sẵn là `brendontran667@gmail.com`. `TN_RESEND_API_KEY` cùng `TN_RESEND_FROM` là tùy chọn cho email giao dịch. Tra địa chỉ dùng dịch vụ Photon công khai, nên không cần khóa Geoapify. Giữ nguyên `TN_AUTH_KEY` hiện tại để tài khoản Authenticator và dữ liệu cũ tiếp tục hoạt động. Tên miền mặc định là `tn-spa-bmt-667.web.app`; có thể gắn tên miền riêng sau.
 - Bản 8 với `IMPORT_LEGACY=yes` đã sao chép dữ liệu D1 và ảnh R2 vào cơ sở dữ liệu trống trong một lần ghi có điều kiện. Không sao chép phiên đăng nhập. Sau khi đối chiếu từng bản ghi và ảnh, bản chạy hiện tại đã loại bỏ mã nhập dữ liệu và quyền tạo lại hồ sơ cũ. Dữ liệu cũ chỉ để đối chiếu. Không chuyển về máy chủ D1 sau khi nhận đơn mới trên Firebase.
-- Máy chủ sản xuất cho phép giao diện từ origin GitHub Pages của chủ dự án. Giữ origin này dành cho mã đáng tin cậy. Không đặt `LOCAL_ORIGIN` khi triển khai. [Kiểm tra API](https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/health).
+- Firebase Hosting phục vụ giao diện và chuyển các tuyến API đến Cloud Functions cùng origin. Tác vụ nhắc KTV chạy bằng Cloud Scheduler. Mở `/health` trên website để kiểm tra API.
 
 ## Chạy cục bộ bằng Node.js 24
 
@@ -92,6 +92,6 @@ npm run build
 npm run test:e2e
 ```
 
-Kiểm tra giao diện công khai mà không gửi đơn bằng `LIVE_CHECK=1 BASE_URL=https://brendontran667-cmyk.github.io/family-box/ npm run test:e2e`.
+Kiểm tra giao diện công khai mà không gửi đơn bằng `LIVE_CHECK=1 BASE_URL=https://tn-spa-bmt-667.web.app/ npm run test:e2e`.
 
 [Tài liệu giao diện giai đoạn 1](docs/giao-dien.md) · [Ảnh và nguồn tạo ảnh](docs/hinh-anh.md)

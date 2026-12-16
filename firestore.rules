@@ -39,6 +39,21 @@ service cloud.firestore {
       let d=request.resource.data;
       return d.keys().hasOnly(['revision']) && d.revision is int && d.revision>=0;
     }
+    function validAccess() {
+      let d=request.resource.data;
+      return d.keys().hasOnly(['users']) && d.users is list && d.users.size()<=100;
+    }
+    function validPromotion(code) {
+      let d=request.resource.data;
+      return d.keys().hasOnly(['code','type','value','maxUses','uses','expiresAt','active','updated_at'])
+        && d.code==code && code.matches('^[A-Z0-9][A-Z0-9-]{2,23}$')
+        && d.type in ['fixed','percent'] && d.value is int && d.value>0 && d.value<=100000000
+        && (d.type!='percent' || d.value<=100)
+        && d.maxUses is int && d.maxUses>=0 && d.maxUses<=1000000
+        && d.uses is int && d.uses>=0 && d.uses<=1000000
+        && (d.expiresAt==null || d.expiresAt is int)
+        && d.active is bool && d.updated_at is int;
+    }
     function validBooking(id) {
       let d=request.resource.data;
       return uidNotModified(id) && d.customer is string && d.price is int && d.price>0 &&
@@ -73,6 +88,16 @@ service cloud.firestore {
     match /system/guard {
       allow get: if isOwner();
       allow update: if isOwner() && validGuard() && request.resource.data.revision==resource.data.revision+1;
+    }
+    // Internal owner-only access list for delegated admin accounts.
+    match /system/access {
+      allow get: if isOwner();
+      allow create,update: if isOwner() && validAccess();
+    }
+    // Promotions are read and changed only by the trusted server identity.
+    match /promotions/{code} {
+      allow read,delete: if isOwner();
+      allow create,update: if isOwner() && validPromotion(code);
     }
     match /expenses/{id} {
       allow read: if isOwner();

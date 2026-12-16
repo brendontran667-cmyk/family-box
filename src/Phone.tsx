@@ -1,9 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Bell, Smartphone } from 'lucide-react'
-type Call = (body?: object) => Promise<{ publicKey?: string; active?: boolean }>
+import { getApps, initializeApp } from 'firebase/app'
+import { deleteToken, getMessaging, getToken } from 'firebase/messaging'
+type FirebaseConfig = { apiKey: string; authDomain: string; projectId: string; appId: string; messagingSenderId: string }
+type Call = (body?: object) => Promise<{ firebaseConfig?: FirebaseConfig; active?: boolean }>
 type Install = Event & { prompt: () => Promise<void> }
 let promptInstall: Install | undefined
 let registration: Promise<ServiceWorkerRegistration | null> | undefined
+let messagingRegistration: Promise<ServiceWorkerRegistration> | undefined
+const messagingApp = (config: FirebaseConfig) => {
+  const name = 'tn-spa-push'
+  return getApps().find((app) => app.name === name) ?? initializeApp(config, name)
+}
 const standalone = () =>
   matchMedia('(display-mode: standalone)').matches ||
   !!(navigator as Navigator & { standalone?: boolean }).standalone
@@ -26,6 +34,7 @@ export function startPhone(admin = false) {
     window.dispatchEvent(new Event('install-ready'))
   })
   if (!('serviceWorker' in navigator)) return
+  messagingRegistration = navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/', updateViaCache: 'none' })
   registration = navigator.serviceWorker
     .register(admin ? '/admin-sw.js' : './sw.js', { updateViaCache: 'none' })
     .then(async (reg) => {
@@ -45,12 +54,12 @@ export function startPhone(admin = false) {
     .catch(() => null)
 }
 export async function stopPhone(call: Call) {
-  const reg = await registration
-  const sub = await reg?.pushManager?.getSubscription()
-  if (!sub) return
-  const data = sub.toJSON()
-  await sub.unsubscribe()
-  await call({ action: 'disable', subscription: data })
+  const { firebaseConfig } = await call()
+  if (!firebaseConfig) return
+  const messaging = getMessaging(messagingApp(firebaseConfig))
+  const token = await getToken(messaging, { serviceWorkerRegistration: await messagingRegistration })
+  await call({ action: 'disable', token })
+  await deleteToken(messaging)
 }
 
 export function Phone({
@@ -69,7 +78,7 @@ export function Phone({
   const [busy, setBusy] = useState(false)
   const [active, setActive] = useState(false)
   const [hint, say] = useState('')
-  const [key, configure] = useState('')
+  const [config, configure] = useState<FirebaseConfig | null>(null)
   const [denied, block] = useState(canPush() && Notification.permission === 'denied')
   const [retry, refresh] = useState(0)
   useEffect(() => {
@@ -92,12 +101,15 @@ export function Phone({
     const init = async () => {
       const reg = await registration
       if (!reg) throw Error('Chưa khởi động được thông báo. Hãy tải lại.')
-      const { publicKey } = await call()
-      if (!publicKey) throw Error('Chưa kết nối được dịch vụ thông báo.')
-      const sub = await reg.pushManager.getSubscription()
-      const enabled = sub && (await call({ action: 'status', subscription: sub.toJSON() })).active
+      const { firebaseConfig } = await call()
+      if (!firebaseConfig?.messagingSenderId) throw Error('Firebase Messaging chưa được cấu hình.')
+      let enabled = false
+      if (Notification.permission === 'granted') {
+        const token = await getToken(getMessaging(messagingApp(firebaseConfig)), { serviceWorkerRegistration: await messagingRegistration })
+        enabled = !!(await call({ action: 'status', token })).active
+      }
       if (current) {
-        configure(publicKey)
+        configure(firebaseConfig)
         setActive(!!enabled)
       }
     }
@@ -129,19 +141,10 @@ export function Phone({
         say('Đã tắt trên thiết bị này.')
         return
       }
-      let sub = await reg.pushManager.getSubscription()
-      if (action === 'enable') {
-        if (sub) await sub.unsubscribe()
-        const raw = Uint8Array.from(atob(key.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
-          c.charCodeAt(0),
-        )
-        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw })
-      }
-      if (!sub) {
-        setActive(false)
-        throw Error('Hãy bật lại thông báo.')
-      }
-      const result = await call({ action, subscription: sub.toJSON() })
+      if (!config) throw Error('Chưa kết nối được Firebase Messaging.')
+      const messaging = getMessaging(messagingApp(config))
+      const token = await getToken(messaging, { serviceWorkerRegistration: await messagingRegistration })
+      const result = await call({ action, token })
       setActive(!!result.active)
       say(
         action === 'test'
@@ -210,7 +213,7 @@ export function Phone({
           </button>
         ) : denied ? (
           <p>Hãy cho phép thông báo trong cài đặt ứng dụng hoặc trình duyệt rồi mở lại.</p>
-        ) : key ? (
+        ) : config ? (
           <div className="phone-buttons">
             <button
               className="phone-action"

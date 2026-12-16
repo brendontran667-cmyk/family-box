@@ -137,8 +137,8 @@ export async function notify(env, row, event, eventId) {
     [guest?.email, env.OWNER_EMAIL].map(async (to, i) => {
       if (!to) throw Error()
       const url = i
-        ? 'https://familybox-booking-hcm.brendon-tran-0923.chatgpt.site/admin'
-        : 'https://brendontran667-cmyk.github.io/family-box/'
+        ? 'https://tn-spa-bmt-667.web.app/admin'
+        : 'https://tn-spa-bmt-667.web.app/'
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
