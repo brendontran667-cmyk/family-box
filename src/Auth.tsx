@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Copy, ShieldCheck } from 'lucide-react'
@@ -53,23 +54,21 @@ export function Auth({ done }: { done: (session: Session) => void }) {
     >
       {secret ? (
         <section className="enroll">
-          <h3>Kết nối Authenticator</h3>
+          <h3>{t("Kết nối Authenticator")}</h3>
           <p>
-            Mở Google Authenticator hoặc Microsoft Authenticator, thêm tài khoản rồi quét mã này
-            trong 10 phút.
+            {t("Mở Google Authenticator hoặc Microsoft Authenticator, thêm tài khoản rồi quét mã này trong 10 phút.")}
           </p>
           <QRCodeSVG
             className="qr"
             size={180}
             value={uri}
-            title="Mã QR thiết lập Authenticator"
+            title={t("Mã QR thiết lập Authenticator")}
             marginSize={3}
           />
           <details>
-            <summary>Đang dùng cùng điện thoại?</summary>
+            <summary>{t("Đang dùng cùng điện thoại?")}</summary>
             <p>
-              Trong ứng dụng, chọn nhập khóa thiết lập, dùng mã tài khoản bên dưới làm tên và chọn
-              loại theo thời gian.
+              {t("Trong ứng dụng, chọn nhập khóa thiết lập, dùng mã tài khoản bên dưới làm tên và chọn loại theo thời gian.")}
             </p>
             <code>{secret}</code>
             <button
@@ -80,23 +79,23 @@ export function Auth({ done }: { done: (session: Session) => void }) {
                   await navigator.clipboard.writeText(secret)
                   setCopied(true)
                 } catch {
-                  setError('Hãy chọn và sao chép khóa thủ công.')
+                  setError(t('Hãy chọn và sao chép khóa thủ công.'))
                 }
               }}
             >
               <Copy />
-              {copied ? 'Đã sao chép' : 'Sao chép khóa'}
+              {copied ? t('Đã sao chép') : t('Sao chép khóa')}
             </button>
           </details>
           <p className="muted">
-            Giữ kín QR và khóa thiết lập. Lưu mã tài khoản trong ứng dụng để đăng nhập lại.
+            {t("Giữ kín QR và khóa thiết lập. Lưu mã tài khoản trong ứng dụng để đăng nhập lại.")}
           </p>
         </section>
       ) : (
         <>
           <div className="notice">
             <ShieldCheck />
-            Dùng mã 6 số trong ứng dụng Authenticator để gửi yêu cầu và xem lịch của bạn.
+            {t("Dùng mã 6 số trong ứng dụng Authenticator để gửi yêu cầu và xem lịch của bạn.")}
           </div>
           <button
             type="button"
@@ -104,25 +103,25 @@ export function Auth({ done }: { done: (session: Session) => void }) {
             className="outline create-account"
             onClick={() => run(true)}
           >
-            Lần đầu? Tạo tài khoản
+            {t("Lần đầu? Tạo tài khoản")}
           </button>
-          <h3>Đã có tài khoản</h3>
+          <h3>{t("Đã có tài khoản")}</h3>
         </>
       )}
       <label>
-        Mã tài khoản {catalog.brand}
+        {t("Mã tài khoản")} {catalog.brand}
         <input
           required
           readOnly={!!secret}
           autoComplete="username"
-          placeholder="16 ký tự trong Authenticator"
+          placeholder={t("16 ký tự trong Authenticator")}
           value={id}
           onChange={(e) => setId(e.target.value.replace(/[\s-]/g, '').toUpperCase().slice(0, 16))}
           pattern="[A-F0-9]{16}"
         />
       </label>
       <label>
-        Mã OTP
+        {t("Mã OTP")}
         <input
           required
           inputMode="numeric"
@@ -137,11 +136,11 @@ export function Auth({ done }: { done: (session: Session) => void }) {
       </label>
       {error && (
         <p role="alert" className="warning">
-          {error}
+          {t(error)}
         </p>
       )}
       <button className="primary full" disabled={busy}>
-        {busy ? 'Đang xử lý…' : secret ? 'Xác thực tài khoản' : 'Đăng nhập'}
+        {busy ? t('Đang xử lý…') : secret ? t('Xác thực tài khoản') : t('Đăng nhập')}
       </button>
       {secret && (
         <button
@@ -155,7 +154,7 @@ export function Auth({ done }: { done: (session: Session) => void }) {
             setError('')
           }}
         >
-          Quay về đăng nhập
+          {t("Quay về đăng nhập")}
         </button>
       )}
     </form>

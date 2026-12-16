@@ -1,3 +1,4 @@
+import { t, dayLabel, cancellationTerms } from './i18n'
 import { BookingServices } from './BookingServices'
 import './booking-panel.css'
 import { TripMap } from './TripMap'
@@ -8,7 +9,6 @@ import {
   areas,
   catalog,
   cancelCost,
-  dayLabel,
   firstDay,
   locationLabel,
   modes,
@@ -76,12 +76,12 @@ function TechnicianPhoto({ name, image }: { name: string; image?: string }) {
     <img
       className="portrait"
       src={src}
-      alt={'Ảnh kỹ thuật viên ' + name}
+      alt={t('Ảnh kỹ thuật viên ') + name}
       loading="eager"
       onError={() => setFailed(true)}
     />
   ) : (
-    <span className="portrait-fallback" aria-label={'Chưa có ảnh hồ sơ của ' + name}>
+    <span className="portrait-fallback" aria-label={t('Chưa có ảnh hồ sơ của ') + name}>
       {initials}
     </span>
   )
@@ -125,7 +125,7 @@ export function Results({
         .then((result) => {
           if (!active) return
           if (result.version !== catalog.version)
-            throw new Error('Bảng dịch vụ đã thay đổi. Vui lòng tải lại trang.')
+            throw new Error(t('Bảng dịch vụ đã thay đổi. Vui lòng tải lại trang.'))
           setData({ key, slots: result.slots })
         })
         .catch((e) => {
@@ -165,17 +165,17 @@ export function Results({
   const alternative = !times.length && slots({ ...query, mode: otherMode }, now).length > 0
   return (
     <div className="booking-panel">
-      <section className="booking-config" aria-label="Thông tin lịch hẹn">
+      <section className="booking-config" aria-label={t("Thông tin lịch hẹn")}>
         <div className="booking-current">
           <div className="booking-current-heading">
-            <small>{service.category || 'Dịch vụ đã chọn'}</small>
+            <small>{t(service.category) || t('Dịch vụ đã chọn')}</small>
             <button className="booking-edit" aria-expanded={editingService}
-              onClick={() => setEditingService(!editingService)}>{editingService ? 'Đóng danh sách' : 'Đổi dịch vụ'}</button>
+              onClick={() => setEditingService(!editingService)}>{editingService ? t('Đóng danh sách') : t('Đổi dịch vụ')}</button>
           </div>
-          <h3>{service.name}</h3>
-          <span>{service.estimatedDuration ? 'Dự kiến ' : ''}{query.duration} phút</span>
+          <h3>{t(service.name)}</h3>
+          <span>{service.estimatedDuration ? t('Dự kiến ') : ''}{query.duration} {t("phút")}</span>
           {service.description && service.description !== service.name && <details>
-            <summary>Chi tiết dịch vụ</summary><p>{service.description}</p>
+            <summary>{t("Chi tiết dịch vụ")}</summary><p>{t(service.description)}</p>
           </details>}
         </div>
         {editingService && <BookingServices query={query} update={patch => {
@@ -183,11 +183,11 @@ export function Results({
           setEditingService(false)
         }}/>}
       <div className="booking-fields">
-      <h3>Địa điểm</h3>
+      <h3>{t("Địa điểm")}</h3>
       <Switch query={query} update={update} />
       <div className="booking-area">
         <label>
-          Khu vực
+          {t("Khu vực")}
           <select value={query.area} onChange={(e) => update({ area: e.target.value as Area })}>
             {areas.map((area) => (
               <option key={area}>{area}</option>
@@ -198,7 +198,7 @@ export function Results({
       {query.mode === 'spa' && catalog.managedSpas && (
         <div className="spa-picker">
           <label>
-            Chọn spa
+            {t("Chọn spa")}
             <select
               value={query.spaId ?? ''}
               onChange={(e) =>
@@ -206,7 +206,7 @@ export function Results({
               }
             >
               <option value="" disabled>
-                Chọn tiệm trong khu vực
+                {t("Chọn tiệm trong khu vực")}
               </option>
               {spas.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -237,16 +237,16 @@ export function Results({
         </div>
       )}
       {service.minutes.length > 1 && <>
-        <h3>Thời lượng</h3>
+        <h3>{t("Thời lượng")}</h3>
         <Duration query={query} update={update} />
       </>}
-      {service.unit === 'cặp' && <p><strong>2 khách</strong> · Giá trọn gói cho cả cặp</p>}
+      {service.unit === 'cặp' && <p><strong>{t("2 khách")}</strong> {t("· Giá trọn gói cho cả cặp")}</p>}
       {service.unit !== 'cặp' && catalog.bookingExtras && catalog.managedStaff && (
         <fieldset className="booking-party">
-          <legend>Số khách cùng đặt</legend>
+          <legend>{t("Số khách cùng đặt")}</legend>
           <div>{[1, 2, 3, 4].map(size => <button key={size} aria-pressed={groupSize === size}
             onClick={() => update({ partySize: size, techId: undefined, techName: undefined })}>
-            {size} khách
+            {size} {t("khách")}
           </button>)}</div>
         </fieldset>
       )}
@@ -259,55 +259,55 @@ export function Results({
       />
       </div>
       <div className="booking-total">
-        <span>Tổng dự kiến<small>{groupSize} khách · {modes[query.mode]}</small></span>
-        <strong>{needSpa ? 'Chọn tiệm để xem giá' : money(total)}</strong>
+        <span>{t("Tổng dự kiến")}<small>{groupSize} {t("khách ·")} {t(modes[query.mode])}</small></span>
+        <strong>{needSpa ? t('Chọn tiệm để xem giá') : money(total)}</strong>
       </div>
       </section>
-      <section className="booking-times" aria-label="Lịch trống">
+      <section className="booking-times" aria-label={t("Lịch trống")}>
       <div className="booking-day"><CalendarDays size={20}/><h3>{dayLabel(query.day || dates[0], dates[0])}</h3></div>
       {!catalog.accepting ? (
-        <p className="notice">Đang tạm ngừng nhận lịch.</p>
+        <p className="notice">{t("Đang tạm ngừng nhận lịch.")}</p>
       ) : needSpa ? (
         <p className="notice">
           {spas.length
-            ? 'Chọn tiệm để xem giá và giờ trống.'
-            : 'Chưa có tiệm phù hợp trong khu vực. Hãy đổi khu vực hoặc chọn tại nhà.'}
+            ? t('Chọn tiệm để xem giá và giờ trống.')
+            : t('Chưa có tiệm phù hợp trong khu vực. Hãy đổi khu vực hoặc chọn tại nhà.')}
         </p>
       ) : managed && !current ? (
-        <p role="status">Đang kiểm tra ca làm…</p>
+        <p role="status">{t("Đang kiểm tra ca làm…")}</p>
       ) : current?.error ? (
         <p role="alert" className="warning">
-          {current.error}
+          {t(current.error)}
         </p>
       ) : times.length > 0 ? (
         <>
-          {groupSize === 1 && people.size > 0 && <div className="booking-tabs" role="group" aria-label="Cách chọn giờ">
-            <button aria-pressed={!byPerson} onClick={() => setByPerson(false)}>Theo giờ</button>
-            <button aria-pressed={byPerson} onClick={() => setByPerson(true)}>Theo kỹ thuật viên</button>
+          {groupSize === 1 && people.size > 0 && <div className="booking-tabs" role="group" aria-label={t("Cách chọn giờ")}>
+            <button aria-pressed={!byPerson} onClick={() => setByPerson(false)}>{t("Theo giờ")}</button>
+            <button aria-pressed={byPerson} onClick={() => setByPerson(true)}>{t("Theo kỹ thuật viên")}</button>
           </div>}
-          {groupSize > 1 && <p>Mỗi khách có một kỹ thuật viên riêng. Chọn một giờ chung cho cả nhóm.</p>}
+          {groupSize > 1 && <p>{t("Mỗi khách có một kỹ thuật viên riêng. Chọn một giờ chung cho cả nhóm.")}</p>}
           {(groupSize > 1 || !byPerson || !people.size) && <>
-            <h4>Giờ còn trống</h4>
+            <h4>{t("Giờ còn trống")}</h4>
             <div className="pills">{times.map(hour => <button key={hour}
-              aria-label={'Chọn lúc ' + hour} onClick={() => choose(hour)}>{hour}</button>)}</div>
-            <small>Spa xác nhận sau khi bạn gửi yêu cầu đặt lịch.</small>
+              aria-label={t('Chọn lúc ') + hour} onClick={() => choose(hour)}>{hour}</button>)}</div>
+            <small>{t("Spa xác nhận sau khi bạn gửi yêu cầu đặt lịch.")}</small>
           </>}
           {groupSize === 1 && byPerson && Array.from(people.values()).map((o) => (
             <article key={o.techId} className="appointment">
               <div className="tech">
-                <TechnicianPhoto name={o.name || 'Kỹ thuật viên'} image={o.image} />
+                <TechnicianPhoto name={o.name || t('Kỹ thuật viên')} image={o.image} />
                 <div>
                   <strong>{o.name}</strong>
                   <small>
-                    {o.years ? o.years + ' năm kinh nghiệm' : 'Có ca phù hợp'}
+                    {o.years ? o.years + t(' năm kinh nghiệm') : t('Có ca phù hợp')}
                     {o.rating ? ' · ★ ' + o.rating + ' (' + o.count + ')' : ''}
                   </small>
                 </div>
               </div>
               {o.bio && !o.bio.startsWith('Dịch vụ phụ trách · ') && <details>
-                <summary>Giới thiệu</summary><p>{o.bio}</p>
+                <summary>{t("Giới thiệu")}</summary><p>{o.bio}</p>
               </details>}
-              <small className="availability-label">Giờ còn trống</small>
+              <small className="availability-label">{t("Giờ còn trống")}</small>
               <div className="pills">
                 {current?.slots.map((slot) => {
                   const choice = slot.options.find((x) => x.techId === o.techId)
@@ -315,7 +315,7 @@ export function Results({
                     choice && (
                       <button
                         key={slot.hour}
-                        aria-label={o.name + ' lúc ' + slot.hour}
+                        aria-label={o.name + t(' lúc ') + slot.hour}
                         onClick={() => choose(slot.hour, choice)}
                       >
                         {slot.hour}
@@ -330,18 +330,18 @@ export function Results({
       ) : (
         <div className="empty" role="status">
           <CalendarDays />
-          <h3>Chưa có lịch phù hợp</h3>
+          <h3>{t("Chưa có lịch phù hợp")}</h3>
           {catalog.phone && (
             <a className="link" href={'tel:' + catalog.phone}>
-              Gọi spa tìm giờ khác · {catalog.phone}
+              {t("Gọi spa tìm giờ khác ·")} {catalog.phone}
             </a>
           )}
           <p>
-            Vui lòng đặt trước ít nhất {query.mode === 'home' ? catalog.homeLead : catalog.spaLead}{' '}
-            phút.
+            {t("Vui lòng đặt trước ít nhất")} {query.mode === 'home' ? catalog.homeLead : catalog.spaLead}{' '}
+            {t("phút.")}
           </p>
           {!catalog.bookingExtras ? null : waitSaved ? (
-            <p className="notice">Đã thêm vào danh sách chờ. Mình sẽ báo khi có giờ phù hợp.</p>
+            <p className="notice">{t("Đã thêm vào danh sách chờ. Mình sẽ báo khi có giờ phù hợp.")}</p>
           ) : session?.email ? (
             <button
               className="outline"
@@ -359,17 +359,17 @@ export function Results({
                 }
               }}
             >
-              {waitBusy ? 'Đang thêm…' : 'Báo tôi khi có giờ trống'}
+              {waitBusy ? t('Đang thêm…') : t('Báo tôi khi có giờ trống')}
             </button>
           ) : (
             <button className="link" onClick={login}>
-              Đăng nhập để nhận báo khi có giờ
+              {t("Đăng nhập để nhận báo khi có giờ")}
             </button>
           )}
           {waitError && <p className="warning" role="alert">{waitError}</p>}
           {alternative && (
             <button className="primary" onClick={() => update({ mode: otherMode })}>
-              Chuyển sang {modes[otherMode].toLowerCase()}
+              {t("Chuyển sang")} {t(modes[otherMode]).toLowerCase()}
             </button>
           )}
           <div>
@@ -377,7 +377,7 @@ export function Results({
               className={alternative ? 'link' : 'primary'}
               onClick={() => update({ day: nextDay, hour: '' })}
             >
-              Xem lịch {dayLabel(nextDay, dates[0]).toLowerCase()}
+              {t("Xem lịch")} {dayLabel(nextDay, dates[0]).toLowerCase()}
             </button>
           </div>
         </div>
@@ -402,9 +402,9 @@ export function Summary({
       <div className="service-title">
         <ServiceImage id={b.service} photo={saved?.photo} />
         <div>
-          <b>{saved?.label || services[b.service]?.name}</b>
+          <b>{t(saved?.label || services[b.service]?.name)}</b>
           <small>
-            {b.duration} phút · {modes[b.mode]}
+            {b.duration} {t("phút ·")} {t(modes[b.mode])}
           </small>
         </div>
       </div>
@@ -413,46 +413,46 @@ export function Summary({
         {dayLabel(b.day, today)} · {b.hour}
       </p>
       {((b.partySize ?? ('groupSize' in b ? b.groupSize : undefined)) ?? 1) > 1 && (
-        <p><UserRound /> {b.partySize ?? ('groupSize' in b ? b.groupSize : undefined)} khách · cùng dịch vụ và khung giờ</p>
+        <p><UserRound /> {b.partySize ?? ('groupSize' in b ? b.groupSize : undefined)} {t("khách · cùng dịch vụ và khung giờ")}</p>
       )}
       <p>
         <MapPin />
         {saved?.venue ||
           saved?.address ||
           saved?.requestedVenue ||
-          (spa ? spa.name + ' · ' + spa.address : modes[b.mode])}
+          (spa ? spa.name + ' · ' + spa.address : t(modes[b.mode]))}
         , {locationLabel(b.area, saved ? saved.city : catalog.city)}
       </p>
       {!saved?.technician && (b.techName || saved?.suggested) && (
         <p>
           <UserRound />
-          Đề xuất · {b.techName || saved?.suggested}
+          {t("Đề xuất ·")} {b.techName || saved?.suggested}
         </p>
       )}
       {saved?.technician && (
         <p>
           <UserRound />
-          Kỹ thuật viên {saved.technician}
+          {t("Kỹ thuật viên")} {saved.technician}
         </p>
       )}
       {saved?.groupAssignments && saved.groupAssignments.length > 1 && (
         <div className="group-assignment-list">
-          <b>Kỹ thuật viên trong nhóm</b>
+          <b>{t("Kỹ thuật viên trong nhóm")}</b>
           {saved.groupAssignments.map((member) => (
             <div key={member.techId}>
               {member.image && <img src={imageUrl(member.image)} alt="" />}
-              <span>{member.name || 'Kỹ thuật viên'}</span>
+              <span>{member.name || t('Kỹ thuật viên')}</span>
             </div>
           ))}
         </div>
       )}
       <div className="result-total">
-        Dự kiến
+        {t("Dự kiến")}
         <strong>{money(saved?.price ?? priceOverride ?? price(b.service, b.mode, b.duration, b.spaId))}</strong>
       </div>
-      {saved?.promoCode && <p>Mã {saved.promoCode} · giảm {money(saved.promoDiscount ?? 0)}</p>}
-      {saved?.pointsUsed ? <p>Dùng {saved.pointsUsed} điểm · giảm {money(saved.pointsDiscount ?? 0)}</p> : null}
-      {saved?.pointsEarned ? <p>Điểm nhận được {saved.pointsEarned}</p> : null}
+      {saved?.promoCode && <p>{t("Mã")} {saved.promoCode} {t("· giảm")} {money(saved.promoDiscount ?? 0)}</p>}
+      {saved?.pointsUsed ? <p>{t("Dùng")} {saved.pointsUsed} {t("điểm · giảm")} {money(saved.pointsDiscount ?? 0)}</p> : null}
+      {saved?.pointsEarned ? <p>{t("Điểm nhận được")} {saved.pointsEarned}</p> : null}
     </div>
   )
 }
@@ -542,19 +542,19 @@ export function Checkout({
       }}
     >
       <Summary booking={booking} today={today} priceOverride={quote?.total} />
-      {catalog.bookingExtras && <section className="discount-box" aria-label="Mã giảm giá và điểm thưởng">
-        <h3>Ưu đãi</h3>
+      {catalog.bookingExtras && <section className="discount-box" aria-label={t("Mã giảm giá và điểm thưởng")}>
+        <h3>{t("Ưu đãi")}</h3>
         <label>
-          Mã khuyến mãi
+          {t("Mã khuyến mãi")}
           <input
             value={promoCode}
             onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
             maxLength={24}
-            placeholder="Nhập mã nếu có"
+            placeholder={t("Nhập mã nếu có")}
           />
         </label>
         <label>
-          Điểm muốn dùng · đang có {quote?.pointsBalance ?? 0} điểm
+          {t("Điểm muốn dùng · đang có")} {quote?.pointsBalance ?? 0} {t("điểm")}
           <input
             type="number"
             min={0}
@@ -565,82 +565,79 @@ export function Checkout({
           />
         </label>
         <button type="button" className="outline" disabled={quoting} onClick={updateQuote}>
-          {quoting ? 'Đang tính…' : 'Áp dụng ưu đãi'}
+          {quoting ? t('Đang tính…') : t('Áp dụng ưu đãi')}
         </button>
         {quote && quoteKey === quote.promoCode + ':' + quote.pointsUsed && (
           <p className="muted">
-            Giảm {money(quote.promoDiscount + quote.pointsDiscount)} · Giá sau ưu đãi {money(quote.total)}
+            {t("Giảm")} {money(quote.promoDiscount + quote.pointsDiscount)} {t("· Giá sau ưu đãi")} {money(quote.total)}
           </p>
         )}
         {quoteError && <p className="warning" role="alert">{quoteError}</p>}
       </section>}
       <label>
-        Họ và tên
+        {t("Họ và tên")}
         <input
           name="name"
           autoComplete="name"
           required
           minLength={2}
           maxLength={80}
-          placeholder="Tên người nhận dịch vụ"
+          placeholder={t("Tên người nhận dịch vụ")}
         />
       </label>
       <label>
-        Số điện thoại
+        {t("Số điện thoại")}
         <input
           name="phone"
           type="tel"
           required
           autoComplete="tel"
           maxLength={20}
-          placeholder="Số di động để xác nhận lịch"
+          placeholder={t("Số di động để xác nhận lịch")}
         />
       </label>
       {booking.mode === 'home' ? (
         <>
           <label>
-            Địa chỉ tại {booking.area}
+            {t("Địa chỉ tại")} {booking.area}
             <input
               name="address"
               required
               minLength={6}
               maxLength={200}
               autoComplete="street-address"
-              placeholder="Số nhà, đường, phường, căn hộ"
+              placeholder={t("Số nhà, đường, phường, căn hộ")}
             />
           </label>
-          <Suspense fallback={<p>Đang tải bản đồ…</p>}>
+          <Suspense fallback={<p>{t("Đang tải bản đồ…")}</p>}>
             <Location area={booking.area} point={point} change={setPoint} />
           </Suspense>
         </>
       ) : (
         <p className="notice">
           {booking.spaId != null
-            ? `Yêu cầu đang gửi tới ${catalog.spas.find((spa) => spa.id === booking.spaId)?.name ?? 'tiệm đã chọn'}. ${catalog.brand} sẽ liên hệ xác nhận giờ trước khi chốt lịch.`
-            : `${catalog.brand} sẽ liên hệ xác nhận tiệm phù hợp và giờ hẹn tại ${booking.area}.`}
+            ? `${t("Yêu cầu đang gửi tới")} ${catalog.spas.find((spa) => spa.id === booking.spaId)?.name ?? t('tiệm đã chọn')}. ${catalog.brand} ${t("sẽ liên hệ xác nhận giờ trước khi chốt lịch.")}`
+            : `${catalog.brand} ${t("sẽ liên hệ xác nhận tiệm phù hợp và giờ hẹn tại")} ${booking.area}.`}
         </p>
       )}
       <p className="muted">
-        {catalog.brand} lưu thông tin bạn gửi để liên hệ và điều phối dịch vụ. Đơn chờ duyệt được
-        hủy miễn phí. Thanh toán trực tiếp sau buổi.
+        {catalog.brand} {t("lưu thông tin bạn gửi để liên hệ và điều phối dịch vụ. Đơn chờ duyệt được hủy miễn phí. Thanh toán trực tiếp sau buổi.")}
       </p>
       <p className="notice">
         <Clock3 />
-        Khi đã xác nhận, hủy trước hơn {catalog.early} phút miễn phí, từ {catalog.late} đến{' '}
-        {catalog.early} phút dự kiến {catalog.fee}%, dưới {catalog.late} phút {catalog.lateFee}%.
+        {cancellationTerms(catalog)}
       </p>
       {error && (
         <p role="alert" className="warning">
-          {error}
+          {t(error)}
         </p>
       )}
       <Policies />
       <label className="consent">
-        <input name="terms" type="checkbox" value="2026-12-v1" required /> Tôi đồng ý điều khoản,
-        chính sách hủy và việc xử lý thông tin đặt lịch.
+        <input name="terms" type="checkbox" value="2026-12-v1" required /> {t("Tôi đồng ý điều khoản, chính sách hủy và việc xử lý thông tin đặt lịch.")}
       </label>
       <button className="primary full" disabled={busy || quoting || (catalog.bookingExtras && (!quote || quoteKey !== quote.promoCode + ':' + quote.pointsUsed))}>
-        {busy ? 'Đang gửi…' : 'Gửi yêu cầu đặt lịch'}
+        {busy ? t('Đang gửi…') : t('Gửi yêu cầu đặt lịch')}
       </button>
     </form>
   )
@@ -660,15 +657,15 @@ export function Receipt({
     <>
       <div className="notice">
         <CheckCircle2 />
-        Đơn #{booking.id.slice(0, 8).toUpperCase()} đang chờ duyệt. Vui lòng đợi {catalog.brand}{' '}
-        liên hệ trước giờ hẹn.
+        {t("Đơn #")}{booking.id.slice(0, 8).toUpperCase()} {t("đang chờ duyệt. Vui lòng đợi")} {catalog.brand}{' '}
+        {t("liên hệ trước giờ hẹn.")}
       </div>
-      <p className="muted">Trong giờ mở cửa ({catalog.open}–{catalog.close}), spa đặt mục tiêu phản hồi trong 15 phút. Yêu cầu ngoài giờ được xử lý khi mở cửa lại.</p>
+      <p className="muted">{t("Trong giờ mở cửa (")}{catalog.open}–{catalog.close}{t("), spa đặt mục tiêu phản hồi trong 15 phút. Yêu cầu ngoài giờ được xử lý khi mở cửa lại.")}</p>
       <Summary booking={booking} today={today} />
-      {contact && <button className="link" onClick={() => contact(booking)}>Nhắn spa về lịch này</button>}
-      <p className="muted">Bạn có thể theo dõi trạng thái trong Lịch hẹn của tôi.</p>
+      {contact && <button className="link" onClick={() => contact(booking)}>{t("Nhắn spa về lịch này")}</button>}
+      <p className="muted">{t("Bạn có thể theo dõi trạng thái trong Lịch hẹn của tôi.")}</p>
       <button className="primary full" onClick={history}>
-        Xem lịch hẹn của tôi
+        {t("Xem lịch hẹn của tôi")}
       </button>
     </>
   )
@@ -694,20 +691,20 @@ export function Cancel({
       <Summary booking={booking} today={today} />
       <p className="notice">
         {fee
-          ? 'Phí hủy dự kiến ' +
+          ? t('Phí hủy dự kiến ') +
             money(fee) +
             '. ' +
             catalog.brand +
-            ' sẽ liên hệ, hệ thống không tự trừ tiền.'
-          : 'Bạn có thể hủy miễn phí.'}
+            t(' sẽ liên hệ, hệ thống không tự trừ tiền.')
+          : t('Bạn có thể hủy miễn phí.')}
       </p>
       {error && (
         <p role="alert" className="warning">
-          {error}
+          {t(error)}
         </p>
       )}
       <button className="primary full danger" onClick={save} disabled={busy}>
-        Xác nhận hủy
+        {t("Xác nhận hủy")}
       </button>
     </>
   )
@@ -743,10 +740,10 @@ export function History({
     return (
       <div className="empty">
         <CalendarDays />
-        <h3>Chưa có lịch hẹn</h3>
-        <p>Yêu cầu của bạn sẽ xuất hiện ở đây.</p>
+        <h3>{t("Chưa có lịch hẹn")}</h3>
+        <p>{t("Yêu cầu của bạn sẽ xuất hiện ở đây.")}</p>
         <button className="primary" onClick={search}>
-          Chọn giờ hẹn
+          {t("Chọn giờ hẹn")}
         </button>
       </div>
     )
@@ -763,7 +760,7 @@ export function History({
         const active = ['pending', 'confirmed'].includes(b.status)
         return (
           <article key={b.id} className="appointment">
-            {index === 0 && active && !past && <h3>Lịch sắp tới</h3>}
+            {index === 0 && active && !past && <h3>{t("Lịch sắp tới")}</h3>}
             {b.status === 'confirmed' &&
               b.progress &&
               !['offered', 'finished'].includes(b.progress) && (
@@ -772,12 +769,12 @@ export function History({
             <div className="order-state">
               <b>
                 {b.paidAt
-                  ? 'Hoàn thành · Đã thu trực tiếp'
+                  ? t('Hoàn thành · Đã thu trực tiếp')
                   : past && active
                     ? b.status === 'pending'
-                      ? 'Hết hạn'
-                      : 'Đã qua'
-                    : states[b.status]}
+                      ? t('Hết hạn')
+                      : t('Đã qua')
+                    : t(states[b.status])}
               </b>{' '}
               · #{b.id.slice(0, 8).toUpperCase()}
             </div>
@@ -787,13 +784,13 @@ export function History({
                 {
                   (
                     {
-                      offered: 'Chờ kỹ thuật viên nhận ca',
-                      accepted: 'Kỹ thuật viên đã nhận lịch',
-                      travel: 'Kỹ thuật viên đang di chuyển',
-                      arrived: 'Kỹ thuật viên đã đến',
-                      started: 'Đang thực hiện dịch vụ',
-                      finished: 'Đã thực hiện dịch vụ',
-                      refused: 'Spa đang phân công lại',
+                      offered: t('Chờ kỹ thuật viên nhận ca'),
+                      accepted: t('Kỹ thuật viên đã nhận lịch'),
+                      travel: t('Kỹ thuật viên đang di chuyển'),
+                      arrived: t('Kỹ thuật viên đã đến'),
+                      started: t('Đang thực hiện dịch vụ'),
+                      finished: t('Đã thực hiện dịch vụ'),
+                      refused: t('Spa đang phân công lại'),
                     } as Record<string, string>
                   )[b.progress]
                 }
@@ -807,7 +804,7 @@ export function History({
                   ' · ' +
                   b.change.day.split('-').reverse().join('/') +
                   (b.change.expiresAt
-                    ? ' · Giữ đến ' +
+                    ? t(' · Giữ đến ') +
                       new Date(b.change.expiresAt).toLocaleTimeString('vi-VN', {
                         hour: '2-digit',
                         minute: '2-digit',
@@ -821,10 +818,10 @@ export function History({
             {b.paidAt && <Rating b={b} session={session} refresh={refresh} />}
 
             <div className="footer-actions">
-              {contact && <button className="link" onClick={() => contact(b)}>Nhắn spa về lịch này</button>}
+              {contact && <button className="link" onClick={() => contact(b)}>{t("Nhắn spa về lịch này")}</button>}
               {!past && active && (
                 <button className="link" onClick={() => cancel(b)}>
-                  Hủy lịch
+                  {t("Hủy lịch")}
                 </button>
               )}
               <button
@@ -841,7 +838,7 @@ export function History({
                   })
                 }
               >
-                Đặt lại dịch vụ
+                {t("Đặt lại dịch vụ")}
               </button>
             </div>
           </article>
@@ -853,31 +850,27 @@ export function History({
 export function Guide() {
   return (
     <>
-      <h3>Chọn dịch vụ và giờ mong muốn</h3>
+      <h3>{t("Chọn dịch vụ và giờ mong muốn")}</h3>
       <p>
-        So sánh giá dự kiến tại nhà và tại spa. Chọn khu vực và giờ trong {catalog.days} ngày tới
-        theo giờ Việt Nam.
+        {t("So sánh giá dự kiến tại nhà và tại spa. Chọn khu vực và giờ trong")} {catalog.days} {t("ngày tới theo giờ Việt Nam.")}
       </p>
-      <h3>Đăng nhập để đặt lịch</h3>
+      <h3>{t("Đăng nhập để đặt lịch")}</h3>
       {catalog.firebase ? (
         <p>
-          Tạo tài khoản bằng email và mật khẩu. Mở liên kết xác nhận trong thư, rồi quay lại để tiếp
-          tục.
+          {t("Tạo tài khoản bằng email và mật khẩu. Mở liên kết xác nhận trong thư, rồi quay lại để tiếp tục.")}
         </p>
       ) : (
         <p>
-          Lần đầu, tạo tài khoản và quét mã QR bằng ứng dụng Authenticator. Lần sau, nhập mã tài
-          khoản trên ứng dụng cùng OTP 6 số.
+          {t("Lần đầu, tạo tài khoản và quét mã QR bằng ứng dụng Authenticator. Lần sau, nhập mã tài khoản trên ứng dụng cùng OTP 6 số.")}
         </p>
       )}
-      <h3>Gửi yêu cầu và chờ duyệt</h3>
+      <h3>{t("Gửi yêu cầu và chờ duyệt")}</h3>
       <p>
-        Nhập số điện thoại để được liên hệ. Nếu đặt tại nhà, nhập địa chỉ và ghim vị trí nếu cần.
+        {t("Nhập số điện thoại để được liên hệ. Nếu đặt tại nhà, nhập địa chỉ và ghim vị trí nếu cần.")}
       </p>
       <div className="notice">
         <CircleHelp />
-        Mở “Lịch hẹn của tôi” để xem, hủy hoặc đặt lại. Chỉ đến spa sau khi lịch đã được xác nhận và
-        có địa chỉ.
+        {t("Mở “Lịch hẹn của tôi” để xem, hủy hoặc đặt lại. Chỉ đến spa sau khi lịch đã được xác nhận và có địa chỉ.")}
       </div>
     </>
   )
@@ -886,7 +879,7 @@ function Rating({ b, session, refresh }: { b: Booking; session: Session; refresh
   const [stars, rate] = useState(0),
     [error, fail] = useState(''),
     [busy, setBusy] = useState(false)
-  if (b.stars) return <p>Đánh giá của bạn · {b.stars}/5 ★</p>
+  if (b.stars) return <p>{t("Đánh giá của bạn ·")} {b.stars}/5 ★</p>
   return (
     <form
       className="entry rating"
@@ -903,7 +896,7 @@ function Rating({ b, session, refresh }: { b: Booking; session: Session; refresh
         }
       }}
     >
-      <h3>Đánh giá buổi massage</h3>
+      <h3>{t("Đánh giá buổi massage")}</h3>
       <div>
         {[1, 2, 3, 4, 5].map((n) => (
           <button
@@ -918,12 +911,12 @@ function Rating({ b, session, refresh }: { b: Booking; session: Session; refresh
         ))}
       </div>
       <label>
-        Nhận xét riêng cho điều phối
+        {t("Nhận xét riêng cho điều phối")}
         <input name="comment" maxLength={500} />
       </label>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       <button className="outline" disabled={!stars || busy}>
-        Gửi đánh giá
+        {t("Gửi đánh giá")}
       </button>
     </form>
   )

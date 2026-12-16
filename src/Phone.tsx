@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { useEffect, useState } from 'react'
 import { Bell, Smartphone } from 'lucide-react'
 import { getApps, initializeApp } from 'firebase/app'
@@ -29,7 +30,7 @@ const canPush = () =>
 function waitForMessagingWorker(reg: ServiceWorkerRegistration) {
   if (reg.active?.state === 'activated') return Promise.resolve(reg)
   const worker = reg.active || reg.installing || reg.waiting
-  if (!worker) return Promise.reject(Error('Không khởi động được dịch vụ thông báo.'))
+  if (!worker) return Promise.reject(Error(t('Không khởi động được dịch vụ thông báo.')))
   return new Promise<ServiceWorkerRegistration>((resolve, reject) => {
     const finish = (error?: Error) => {
       clearTimeout(timeout)
@@ -39,9 +40,9 @@ function waitForMessagingWorker(reg: ServiceWorkerRegistration) {
     }
     const check = () => {
       if (worker.state === 'activated') finish()
-      else if (worker.state === 'redundant') finish(Error('Dịch vụ thông báo đã dừng.'))
+      else if (worker.state === 'redundant') finish(Error(t('Dịch vụ thông báo đã dừng.')))
     }
-    const timeout = setTimeout(() => finish(Error('Dịch vụ thông báo phản hồi quá chậm.')), 20000)
+    const timeout = setTimeout(() => finish(Error(t('Dịch vụ thông báo phản hồi quá chậm.'))), 20000)
     worker.addEventListener('statechange', check)
     check()
   })
@@ -57,7 +58,7 @@ function messagingWorker() {
       .then(waitForMessagingWorker)
       .catch(() => {
         messagingRegistration = undefined
-        throw Error('Không khởi động được dịch vụ thông báo. Hãy kiểm tra mạng và thử lại.')
+        throw Error(t('Không khởi động được dịch vụ thông báo. Hãy kiểm tra mạng và thử lại.'))
       })
   }
   return messagingRegistration
@@ -68,15 +69,15 @@ async function deviceToken(config: FirebaseConfig) {
   try {
     return await getToken(getMessaging(messagingApp(config)), { serviceWorkerRegistration: worker })
   } catch {
-    throw Error('Trình duyệt chưa đăng ký được thông báo. Hãy kiểm tra quyền thông báo, mạng và thử lại.')
+    throw Error(t('Trình duyệt chưa đăng ký được thông báo. Hãy kiểm tra quyền thông báo, mạng và thử lại.'))
   }
 }
 
 function pushMessage(error: unknown) {
   const message = error instanceof Error ? error.message : ''
   if (/load failed|failed to fetch|networkerror/i.test(message))
-    return 'Không kết nối được máy chủ thông báo. Hãy kiểm tra mạng và thử lại.'
-  return message || 'Không thể cập nhật thông báo. Vui lòng thử lại.'
+    return t('Không kết nối được máy chủ thông báo. Hãy kiểm tra mạng và thử lại.')
+  return message || t('Không thể cập nhật thông báo. Vui lòng thử lại.')
 }
 
 export function startPhone(admin = false) {
@@ -139,7 +140,7 @@ export function Phone({
     let current = true
     const init = async () => {
       const { firebaseConfig } = await call()
-      if (!firebaseConfig?.messagingSenderId) throw Error('Firebase Messaging chưa được cấu hình.')
+      if (!firebaseConfig?.messagingSenderId) throw Error(t('Firebase Messaging chưa được cấu hình.'))
       if (!current) return
       configure(firebaseConfig)
       // Prepare the worker before the user taps the permission button.
@@ -152,7 +153,7 @@ export function Phone({
           const result = await call({ action: 'status', token })
           if (current) setActive(!!result.active)
         } catch {
-          if (current) say('Chưa kiểm tra được trạng thái trên máy này. Bạn có thể thử bật lại.')
+          if (current) say(t('Chưa kiểm tra được trạng thái trên máy này. Bạn có thể thử bật lại.'))
         }
       }
     }
@@ -172,24 +173,24 @@ export function Phone({
         const permission = await Notification.requestPermission()
         if (permission !== 'granted') {
           block(permission === 'denied')
-          say('Chưa có quyền thông báo trên thiết bị này.')
+          say(t('Chưa có quyền thông báo trên thiết bị này.'))
           return
         }
       }
       if (action === 'disable') {
         await stopPhone(call)
         setActive(false)
-        say('Đã tắt trên thiết bị này.')
+        say(t('Đã tắt trên thiết bị này.'))
         return
       }
-      if (!config) throw Error('Chưa kết nối được Firebase Messaging.')
+      if (!config) throw Error(t('Chưa kết nối được Firebase Messaging.'))
       const token = await deviceToken(config)
       const result = await call({ action, token })
       setActive(!!result.active)
       say(
         action === 'test'
-          ? 'Đã gửi thử. Hãy kiểm tra trung tâm thông báo.'
-          : 'Đã bật trên thiết bị này.',
+          ? t('Đã gửi thử. Hãy kiểm tra trung tâm thông báo.')
+          : t('Đã bật trên thiết bị này.'),
       )
     } catch (e) {
       say(pushMessage(e))
@@ -202,12 +203,12 @@ export function Phone({
       {!installed && (
         <div>
           <h3>
-            <Smartphone size={20} /> Cài lên màn hình chính
+            <Smartphone size={20} /> {t("Cài lên màn hình chính")}
           </h3>
           <p>
             {apple
-              ? 'Mở bằng Safari, chọn Chia sẻ → Thêm vào Màn hình chính → Thêm. Mở từ biểu tượng vừa tạo để bật thông báo.'
-              : 'Trong Chrome, mở menu ⋮ rồi chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính.'}
+              ? t('Mở bằng Safari, chọn Chia sẻ → Thêm vào Màn hình chính → Thêm. Mở từ biểu tượng vừa tạo để bật thông báo.')
+              : t('Trong Chrome, mở menu ⋮ rồi chọn Cài đặt ứng dụng hoặc Thêm vào màn hình chính.')}
           </p>
           {install && (
             <button
@@ -218,36 +219,35 @@ export function Phone({
                 offer(false)
               }}
             >
-              Cài ứng dụng
+              {t("Cài ứng dụng")}
             </button>
           )}
         </div>
       )}
       <div>
         <h3>
-          <Bell size={20} /> {active ? 'Đã bật thông báo' : 'Thông báo lịch hẹn'}
+          <Bell size={20} /> {active ? t('Đã bật thông báo') : t('Thông báo lịch hẹn')}
         </h3>
         <p>
           {team
-            ? 'Nhận ca được phân, thay đổi và lời nhắc trước giờ hẹn.'
+            ? t('Nhận ca được phân, thay đổi và lời nhắc trước giờ hẹn.')
             : admin
-              ? 'Nhận tin khi khách đặt, đổi hoặc hủy lịch.'
-              : 'Nhận tin khi spa xử lý yêu cầu, đổi giờ, hủy lịch hoặc ghi thu.'}{' '}
-          Chỉ bật trên thiết bị cá nhân. Khi bật, ứng dụng lưu mã nhận tin của trình duyệt trong
-          Firestore. Bạn có thể tắt tại đây hoặc đăng xuất.
+              ? t('Nhận tin khi khách đặt, đổi hoặc hủy lịch.')
+              : t('Nhận tin khi spa xử lý yêu cầu, đổi giờ, hủy lịch hoặc ghi thu.')}{' '}
+          {t("Chỉ bật trên thiết bị cá nhân. Khi bật, ứng dụng lưu mã nhận tin của trình duyệt trong Firestore. Bạn có thể tắt tại đây hoặc đăng xuất.")}
         </p>
         {iosBrowser() ? (
-          <small>Cần iOS hoặc iPadOS 16.4 trở lên và mở từ màn hình chính.</small>
+          <small>{t("Cần iOS hoặc iPadOS 16.4 trở lên và mở từ màn hình chính.")}</small>
         ) : !canPush() ? (
           <small>
-            Trình duyệt này chưa hỗ trợ. Hãy mở bằng Chrome hoặc Safari trên điện thoại.
+            {t("Trình duyệt này chưa hỗ trợ. Hãy mở bằng Chrome hoặc Safari trên điện thoại.")}
           </small>
         ) : !call ? (
           <button className="phone-action" onClick={login}>
-            Đăng nhập để bật thông báo
+            {t("Đăng nhập để bật thông báo")}
           </button>
         ) : denied ? (
-          <p>Hãy cho phép thông báo trong cài đặt ứng dụng hoặc trình duyệt rồi mở lại.</p>
+          <p>{t("Hãy cho phép thông báo trong cài đặt ứng dụng hoặc trình duyệt rồi mở lại.")}</p>
         ) : config ? (
           <div className="phone-buttons">
             <button
@@ -255,7 +255,7 @@ export function Phone({
               disabled={busy}
               onClick={() => perform(active ? 'test' : 'enable')}
             >
-              {active ? 'Gửi thông báo thử' : 'Bật thông báo'}
+              {active ? t('Gửi thông báo thử') : t('Bật thông báo')}
             </button>
             {active && (
               <button
@@ -263,7 +263,7 @@ export function Phone({
                 disabled={busy}
                 onClick={() => perform('disable')}
               >
-                Tắt trên máy này
+                {t("Tắt trên máy này")}
               </button>
             )}
           </div>
@@ -275,10 +275,10 @@ export function Phone({
               refresh((n) => n + 1)
             }}
           >
-            Thử lại
+            {t("Thử lại")}
           </button>
         ) : (
-          <small>Đang kết nối…</small>
+          <small>{t("Đang kết nối…")}</small>
         )}
         {hint && <p role="status">{hint}</p>}
       </div>

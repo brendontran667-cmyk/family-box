@@ -1,3 +1,6 @@
+import { Globe2 } from 'lucide-react'
+import { chooseLanguage, languages, language } from './i18n'
+import { t, dayLabel } from './i18n'
 import { PartnerSpas } from './PartnerSpas'
 import { ServiceDetails } from './ServiceDetails'
 import { ServiceCatalog } from './ServiceCatalog'
@@ -21,7 +24,6 @@ import {
   areas,
   catalog,
   dateOptions,
-  dayLabel,
   firstDay,
   money,
   price,
@@ -110,6 +112,10 @@ function Brand() {
   )
 }
 export default function App() {
+  const [locale, setLocale] = useState(language)
+  useEffect(() => {
+    document.title = catalog.brand + t(' — Đặt massage tại nhà và tại spa')
+  }, [locale])
   const { theme } = catalog
   const canSearch = services.some((item) => item.active) && areas.length > 0
   const [now, setNow] = useState(Date.now)
@@ -130,7 +136,7 @@ export default function App() {
   const [bookings, setBookings] = useState<Booking[]>([])
   const [chatDraft, setChatDraft] = useState('')
   function chatAbout(b: Booking) {
-    setChatDraft('Tôi muốn hỏi về lịch #' + b.id.slice(0, 8).toUpperCase() + ' ngày ' + b.day + ' lúc ' + b.hour + '. ')
+    setChatDraft(t('Tôi muốn hỏi về lịch #') + b.id.slice(0, 8).toUpperCase() + t(' ngày ') + b.day + t(' lúc ') + b.hour + '. ')
     setView('chat')
   }
   useEffect(() => { if (view !== 'chat') setChatDraft('') }, [view])
@@ -197,7 +203,7 @@ export default function App() {
           setFavorite(ids.filter((id) => services[id]?.active))
       })
       .catch(() => {
-        if (current === favoriteVersion.current) setMessage('Chưa tải được dịch vụ yêu thích.')
+        if (current === favoriteVersion.current) setMessage(t('Chưa tải được dịch vụ yêu thích.'))
       })
       .finally(() => {
         if (current === favoriteVersion.current) setSavingFavorite(false)
@@ -255,7 +261,7 @@ export default function App() {
       () => {
         signIn(null)
         setView(null)
-        setMessage('Phiên đã hết hạn. Hãy đăng nhập lại.')
+        setMessage(t('Phiên đã hết hạn. Hãy đăng nhập lại.'))
       },
       Math.max(0, session.expires - Date.now()),
     )
@@ -268,7 +274,7 @@ export default function App() {
       if (session?.email) await stopPhone(phoneApi).catch(() => {})
       await api('/logout', session, {})
     } catch {
-      setMessage('Đã thoát trên thiết bị. Phiên máy chủ sẽ tự hết hạn.')
+      setMessage(t('Đã thoát trên thiết bị. Phiên máy chủ sẽ tự hết hạn.'))
     } finally {
       signIn(null)
       setBusy(false)
@@ -288,7 +294,7 @@ export default function App() {
         })
         if (current !== favoriteVersion.current) return
         setFavorite(next.filter((id) => services[id]?.active))
-        setMessage(exists ? 'Đã bỏ khỏi yêu thích' : 'Đã lưu vào yêu thích')
+        setMessage(exists ? t('Đã bỏ khỏi yêu thích') : t('Đã lưu vào yêu thích'))
       } catch (e) {
         if (current === favoriteVersion.current) setMessage((e as Error).message)
       } finally {
@@ -300,9 +306,9 @@ export default function App() {
     setFavorite(next)
     try {
       localStorage.setItem(saved, JSON.stringify(next))
-      setMessage(exists ? 'Đã bỏ khỏi yêu thích' : 'Đã lưu vào yêu thích')
+      setMessage(exists ? t('Đã bỏ khỏi yêu thích') : t('Đã lưu vào yêu thích'))
     } catch {
-      setMessage('Không thể lưu lâu dài trên thiết bị này.')
+      setMessage(t('Không thể lưu lâu dài trên thiết bị này.'))
     }
   }
   function showDetails(value: Search) {
@@ -315,7 +321,7 @@ export default function App() {
   }
   function showResults(value = query) {
     if (!canSearch) {
-      setMessage('Spa chưa mở lịch đặt.')
+      setMessage(t('Spa chưa mở lịch đặt.'))
       setView(null)
       return
     }
@@ -333,7 +339,7 @@ export default function App() {
       if (view === 'cancel' && selected) {
         await api('/bookings/' + selected.id + '/cancel', session, {})
         setView('history')
-        setMessage('Đã hủy lịch hẹn')
+        setMessage(t('Đã hủy lịch hẹn'))
       } else if (payload) {
         const result = await api<Booking>('/bookings', session, payload)
         setSelected(result)
@@ -355,16 +361,16 @@ export default function App() {
   const nav = (
     <>
       <a href="#top" onClick={close} aria-current="page">
-        Trang chủ
+        {t("Trang chủ")}
       </a>
       <a href="#dich-vu" onClick={close}>
-        Dịch vụ
+        {t("Dịch vụ")}
       </a>
-      {catalog.spas.length > 0 && <a href="#spa-lien-ket" onClick={close}>Spa liên kết</a>}
-      <button onClick={() => setView('history')}>{session ? 'Tài khoản' : 'Đăng nhập'}</button>
-      <button onClick={() => setView('guide')}>Cách đặt lịch</button>
+      {catalog.spas.length > 0 && <a href="#spa-lien-ket" onClick={close}>{t("Spa liên kết")}</a>}
+      <button onClick={() => setView('history')}>{session ? t('Tài khoản') : t('Đăng nhập')}</button>
+      <button onClick={() => setView('guide')}>{t("Cách đặt lịch")}</button>
       {view === 'menu' && (
-        <button onClick={() => setView('phone')}>Cài ứng dụng & thông báo</button>
+        <button onClick={() => setView('phone')}>{t("Cài ứng dụng & thông báo")}</button>
       )}
     </>
   )
@@ -375,49 +381,61 @@ export default function App() {
   )
   return (
     <div id="top">
-      <a className="skip-content" href="#noi-dung">Đến phần đặt lịch</a>
+      <a className="skip-content" href="#noi-dung">{t("Đến phần đặt lịch")}</a>
       <header>
         <div className="wrap navbar">
           <Brand />
-          <nav aria-label="Điều hướng chính">{nav}</nav>
+          <nav aria-label={t("Điều hướng chính")}>{nav}</nav>
           <div className="tools">
+            <label className="locale-picker">
+              <Globe2 size={17} aria-hidden="true" />
+              <span aria-hidden="true">{locale === 'zh-CN' ? '中' : locale.toUpperCase()}</span>
+              <select aria-label={t('Ngôn ngữ')} value={locale} onChange={event => {
+                chooseLanguage(event.target.value)
+                setLocale(language)
+              }}>
+                {Object.entries(languages).map(([code, label]) =>
+                  <option key={code} lang={code} value={code}>{label}</option>
+                )}
+              </select>
+            </label>
             <button
               className="icon"
-              aria-label="Dịch vụ yêu thích"
+              aria-label={t("Dịch vụ yêu thích")}
               onClick={() => setView('favorites')}
             >
               <Heart fill={favorite.length ? 'currentColor' : 'none'} />
             </button>
             <button
               className="outline"
-              aria-label="Lịch hẹn của tôi"
+              aria-label={t("Lịch hẹn của tôi")}
               onClick={() => setView('history')}
             >
               <CalendarDays />
-              <span>Lịch hẹn của tôi</span>
+              <span>{t("Lịch hẹn của tôi")}</span>
               {session && <i />}
             </button>
-            <button aria-label="Mở menu" className="icon mobile" onClick={() => setView('menu')}>
+            <button aria-label={t("Mở menu")} className="icon mobile" onClick={() => setView('menu')}>
               <Menu />
             </button>
           </div>
         </div>
       </header>
       <main id="noi-dung">
-        <section aria-label="Đặt lịch massage" className="hero home-cover">
+        <section aria-label={t("Đặt lịch massage")} className="hero home-cover">
           <div className="wrap">
             <div className="intro">
               <div className="home-location">
                 <MapPin aria-hidden="true" /> {catalog.city}
               </div>
               <h1>
-                {theme.headline}
-                {theme.emphasis && <><br /><em>{theme.emphasis}</em></>}
+                {t(theme.headline)}
+                {theme.emphasis && <><br /><em>{t(theme.emphasis)}</em></>}
               </h1>
-              <p>{[theme.intro, theme.note].filter(Boolean).join(' · ')}</p>
+              <p>{[t(theme.intro), t(theme.note)].filter(Boolean).join(' · ')}</p>
               {canSearch && <Switch {...settings} />}
             </div>
-            {canSearch ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults({ ...query, hour: '' })} /> : <p className="notice">Spa chưa mở lịch đặt.</p>}
+            {canSearch ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults({ ...query, hour: '' })} /> : <p className="notice">{t("Spa chưa mở lịch đặt.")}</p>}
           </div>
         </section>
         <ServiceCatalog mode={query.mode} favorite={favorite} toggle={toggle} saving={savingFavorite}
@@ -427,26 +445,26 @@ export default function App() {
           showResults({ ...next, spaId, duration: duration ?? next.duration })
         }} />
         {theme.benefits && (
-          <section className="wrap benefits" aria-label="Tiện ích">
+          <section className="wrap benefits" aria-label={t("Tiện ích")}>
             <div>
               <BadgeCheck />
               <div>
-                <b>Chủ động chọn giờ</b>
-                <small>Theo dõi trạng thái đơn</small>
+                <b>{t("Chủ động chọn giờ")}</b>
+                <small>{t("Theo dõi trạng thái đơn")}</small>
               </div>
             </div>
             <div>
               <ReceiptText />
               <div>
-                <b>Giá dự kiến</b>
-                <small>Xem trước giá, tip tùy chọn</small>
+                <b>{t("Giá dự kiến")}</b>
+                <small>{t("Xem trước giá, tip tùy chọn")}</small>
               </div>
             </div>
             <div>
               <CalendarCheck />
               <div>
-                <b>Hủy miễn phí</b>
-                <small>Trước giờ hẹn hơn {catalog.early} phút</small>
+                <b>{t("Hủy miễn phí")}</b>
+                <small>{t("Trước giờ hẹn hơn")} {catalog.early} {t("phút")}</small>
               </div>
             </div>
           </section>
@@ -454,35 +472,34 @@ export default function App() {
       </main>
       <div className="wrap install-entry">
         <button className="link" onClick={() => setView('phone')}>
-          Cài ứng dụng & thông báo <ChevronRight size={17} />
+          {t("Cài ứng dụng & thông báo")} <ChevronRight size={17} />
         </button>
       </div>
       {catalog.firebase && !view && (
         <button className="support-launch" onClick={() => setView('chat')}>
           <MessageCircle aria-hidden="true" size={20} />
-          Nhắn tin với spa
+          {t("Nhắn tin với spa")}
         </button>
       )}
       {!view && (
-        <nav className="mobile-actions" aria-label="Thao tác nhanh">
-          <a href="#dich-vu"><Flower2 />Dịch vụ</a>
-          <button onClick={() => setView('history')}><CalendarDays />Lịch của tôi</button>
-          {catalog.firebase && <button onClick={() => setView('chat')}><MessageCircle />Nhắn tin</button>}
+        <nav className="mobile-actions" aria-label={t("Thao tác nhanh")}>
+          <a href="#dich-vu"><Flower2 />{t("Dịch vụ")}</a>
+          <button onClick={() => setView('history')}><CalendarDays />{t("Lịch của tôi")}</button>
+          {catalog.firebase && <button onClick={() => setView('chat')}><MessageCircle />{t("Nhắn tin")}</button>}
         </nav>
       )}
       <footer>
         <div className="wrap">
           <Brand />
           <button className="link" onClick={() => setView('policies')}>
-            Điều khoản và chính sách
+            {t("Điều khoản và chính sách")}
           </button>
           <span>
             {catalog.city} ·{' '}
-            {catalog.phone && <a href={'tel:' + catalog.phone}>{catalog.phone} · </a>}Lịch cần được
-            xác nhận
+            {catalog.phone && <a href={'tel:' + catalog.phone}>{catalog.phone} · </a>}{t("Lịch cần được xác nhận")}
           </span>
           <button className="link" onClick={() => setView('guide')}>
-            Cách đặt lịch <ChevronRight />
+            {t("Cách đặt lịch")} <ChevronRight />
           </button>
         </div>
       </footer>
@@ -492,9 +509,9 @@ export default function App() {
           title={
             !session && (view === 'history' || view === 'review')
               ? catalog.firebase
-                ? 'Tài khoản của bạn'
-                : 'Đăng nhập bằng OTP'
-              : headings[view]
+                ? t('Tài khoản của bạn')
+                : t('Đăng nhập bằng OTP')
+              : t(headings[view])
           }
           close={close}
           back={
@@ -521,9 +538,9 @@ export default function App() {
                 request={(path, body) => api(path, session, body)}
               />
             ) : (
-              <p>Đăng nhập bằng email đã xác minh để nhắn tin trực tiếp với spa.</p>
+              <p>{t("Đăng nhập bằng email đã xác minh để nhắn tin trực tiếp với spa.")}</p>
             ))}
-          {view === 'menu' && <nav aria-label="Điều hướng chính">{nav}</nav>}
+          {view === 'menu' && <nav aria-label={t("Điều hướng chính")}>{nav}</nav>}
           {view === 'phone' && (
             <Phone call={session?.email ? phoneApi : undefined} login={() => setView('history')} />
           )}
@@ -560,7 +577,7 @@ export default function App() {
                 {view === 'review' && (
                   <div className="login-context">
                     <b>
-                      {services[query.service].name} · {query.duration} phút
+                      {t(services[query.service].name)} · {query.duration} {t("phút")}
                     </b>
                     <span>
                       {dayLabel(query.day, dates[0])} · {query.hour} ·{' '}
@@ -610,20 +627,20 @@ export default function App() {
                   onClick={() => setRefresh((n) => n + 1)}
                   disabled={loading}
                 >
-                  Tải lại
+                  {t("Tải lại")}
                 </button>
                 <button className="link" disabled={busy} onClick={logout}>
-                  Đăng xuất
+                  {t("Đăng xuất")}
                 </button>
               </div>
               {session.email && (
                 <button className="link" onClick={() => setView('phone')}>
-                  Cài ứng dụng & thông báo
+                  {t("Cài ứng dụng & thông báo")}
                 </button>
               )}
               {catalog.bookingExtras && session.email && <Waitlist session={session} />}
               {loading ? (
-                <p role="status">Đang tải lịch…</p>
+                <p role="status">{t("Đang tải lịch…")}</p>
               ) : error ? (
                 <p role="alert" className="warning">
                   {error}
@@ -653,10 +670,10 @@ export default function App() {
               {view === 'favorites' && !favorite.some((id) => services[id]?.active) ? (
                 <div className="empty">
                   <Heart />
-                  <h3>Chưa có dịch vụ yêu thích</h3>
-                  <p>Chọn hình trái tim trên dịch vụ bạn muốn lưu.</p>
+                  <h3>{t("Chưa có dịch vụ yêu thích")}</h3>
+                  <p>{t("Chọn hình trái tim trên dịch vụ bạn muốn lưu.")}</p>
                   <button className="primary" onClick={() => setView('all')}>
-                    Khám phá dịch vụ
+                    {t("Khám phá dịch vụ")}
                   </button>
                 </div>
               ) : (
@@ -669,10 +686,10 @@ export default function App() {
                         <div key={id} className="catalog">
                           <div className="service-title">
                             <ServiceImage id={id} />
-                            <b>{s.name}</b>
+                            <b>{t(s.name)}</b>
                             <button
                               className="icon"
-                              aria-label={'Yêu thích ' + s.name}
+                              aria-label={t('Yêu thích ') + t(s.name)}
                               disabled={savingFavorite}
                               aria-pressed={favorite.includes(id)}
                               onClick={() => toggle(id)}
@@ -687,7 +704,7 @@ export default function App() {
                               key={duration}
                               onClick={() => showDetails(changed(query, { service: id, duration }))}
                             >
-                              {duration} phút <b>{money(price(id, query.mode, duration))}</b>
+                              {duration} {t("phút")} <b>{money(price(id, query.mode, duration))}</b>
                               <ChevronRight />
                             </button>
                           ))}

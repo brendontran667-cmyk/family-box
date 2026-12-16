@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/be-vietnam-pro/400.css'
@@ -22,7 +23,7 @@ import { startPhone } from './Phone'
 startPhone()
 const root = createRoot(document.getElementById('root')!)
 async function start() {
-  root.render(<p className="empty" role="status">Đang tải dịch vụ và lịch hẹn…</p>)
+  root.render(<p className="empty" role="status">{t("Đang tải dịch vụ và lịch hẹn…")}</p>)
   try {
     const data = await api<Catalog>('/catalog', null)
     data.theme = { ...defaultTheme, ...data.theme }
@@ -43,7 +44,6 @@ async function start() {
       }
       preload.src = hero
     }
-    document.title = data.brand + ' — Đặt massage tại nhà và tại spa'
     root.render(
       <StrictMode>
         <App />
@@ -52,10 +52,10 @@ async function start() {
   } catch {
     root.render(
       <div className="empty">
-        <h2>Chưa tải được bảng dịch vụ</h2>
-        <p>Vui lòng kiểm tra kết nối.</p>
+        <h2>{t("Chưa tải được bảng dịch vụ")}</h2>
+        <p>{t("Vui lòng kiểm tra kết nối.")}</p>
         <button className="primary" onClick={start}>
-          Thử lại
+          {t("Thử lại")}
         </button>
       </div>,
     )

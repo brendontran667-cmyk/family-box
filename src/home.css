@@ -136,3 +136,47 @@
   .spa-catalog .catalog-category { font-size: 12px; }
   .mobile-actions { box-shadow: 0 -3px 18px #4d311411; }
 }
+
+.locale-picker {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 44px;
+  min-width: 56px;
+  padding: 0 7px;
+  color: var(--green);
+  font: 600 13px 'Be Vietnam Pro', sans-serif;
+  border-radius: 22px;
+}
+.locale-picker:is(:hover,:focus-within) { background: #fff9; outline: 1px solid currentColor; }
+.locale-picker select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+}
+#top > header .tools { gap: 8px; }
+#top > header nav { gap: clamp(14px, 1.65vw, 28px); }
+@media (max-width: 1190px) {
+  #top > header nav { display: none; }
+  #top > header .mobile { display: inline-flex; }
+}
+@media (max-width: 760px) {
+  #top > header .tools { gap: 0; }
+  #top > header .brand { min-width: 0; max-width: calc(100% - 145px); font-size: clamp(15px, 4.8vw, 21px); gap: 4px; }
+  #top > header .brand img { width: 28px; }
+  #top > header .brand span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #top > header .tools .icon { width: 40px; }
+  .locale-picker { padding: 0 4px; }
+}
+@media (max-width: 360px) {
+  .locale-picker svg { display: none; }
+  .locale-picker { min-width: 40px; }
+  #top > header .brand { max-width: calc(100% - 120px); }
+}

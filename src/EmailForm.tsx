@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { useState, useEffect } from 'react'
 import { MailCheck, Eye, EyeOff } from 'lucide-react'
 import {
@@ -45,7 +46,7 @@ export function EmailForm({
   async function send(user: User) {
     await sendEmailVerification(user)
     wait(60)
-    note('Đã gửi thư xác nhận. Nếu chưa thấy, hãy kiểm tra thư rác.')
+    note(t('Đã gửi thư xác nhận. Nếu chưa thấy, hãy kiểm tra thư rác.'))
   }
   async function run(action: Stage | 'resend' | 'back') {
     if (busy) return
@@ -65,7 +66,7 @@ export function EmailForm({
           if ((e as { code?: string }).code !== 'auth/user-not-found') throw e
         }
         change('login')
-        note('Nếu email đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu.')
+        note(t('Nếu email đã đăng ký, bạn sẽ nhận được liên kết đặt lại mật khẩu.'))
         return
       }
       let user = auth.currentUser
@@ -84,7 +85,7 @@ export function EmailForm({
       }
       if (!user) {
         change('login')
-        throw new Error('Hãy đăng nhập lại để tiếp tục.')
+        throw new Error(t('Hãy đăng nhập lại để tiếp tục.'))
       }
       if (action === 'resend') {
         await send(user)
@@ -93,7 +94,7 @@ export function EmailForm({
       if (action === 'verify') {
         await user.reload()
         if (!user.emailVerified)
-          throw new Error('Chưa thấy xác nhận. Hãy mở liên kết trong thư rồi thử lại.')
+          throw new Error(t('Chưa thấy xác nhận. Hãy mở liên kết trong thư rồi thử lại.'))
         await user.getIdToken(true)
       }
       try {
@@ -128,30 +129,30 @@ export function EmailForm({
       {verify ? (
         <section className="mail-confirm">
           <MailCheck size={34} />
-          <h3>Xác nhận email</h3>
+          <h3>{t("Xác nhận email")}</h3>
           <p>
-            Mở liên kết trong thư gửi tới <b>{email}</b>, rồi quay lại đây để tiếp tục.
+            {t("Mở liên kết trong thư gửi tới")} <b>{email}</b>{t(", rồi quay lại đây để tiếp tục.")}
           </p>
         </section>
       ) : (
         <>
           {register ? (
             <>
-              <h3>Tạo tài khoản</h3>
-              <p>Chúng tôi sẽ gửi liên kết xác nhận đến email của bạn.</p>
+              <h3>{t("Tạo tài khoản")}</h3>
+              <p>{t("Chúng tôi sẽ gửi liên kết xác nhận đến email của bạn.")}</p>
             </>
           ) : forgot ? (
             <>
-              <h3>Đặt lại mật khẩu</h3>
-              <p>Nhập email bạn đã đăng ký để nhận liên kết đặt lại mật khẩu.</p>
+              <h3>{t("Đặt lại mật khẩu")}</h3>
+              <p>{t("Nhập email bạn đã đăng ký để nhận liên kết đặt lại mật khẩu.")}</p>
             </>
           ) : (
             <p>
               {team
-                ? 'Dùng email đã được chủ spa liên kết với hồ sơ của bạn.'
+                ? t('Dùng email đã được chủ spa liên kết với hồ sơ của bạn.')
                 : admin
-                  ? 'Đăng nhập bằng email đã xác minh của chủ spa.'
-                  : 'Đăng nhập để đặt lịch và theo dõi các lịch hẹn của bạn.'}
+                  ? t('Đăng nhập bằng email đã xác minh của chủ spa.')
+                  : t('Đăng nhập để đặt lịch và theo dõi các lịch hẹn của bạn.')}
             </p>
           )}
           <label>
@@ -170,27 +171,27 @@ export function EmailForm({
           {!forgot && (
             <div className="mail-pass">
               <label>
-                Mật khẩu
+                {t("Mật khẩu")}
                 <input
                   required
                   type={visible ? 'text' : 'password'}
                   autoComplete={register ? 'new-password' : 'current-password'}
                   minLength={register ? 8 : 1}
-                  placeholder={register ? 'Ít nhất 8 ký tự' : 'Nhập mật khẩu'}
+                  placeholder={register ? t('Ít nhất 8 ký tự') : t('Nhập mật khẩu')}
                   value={pass}
                   onChange={(e) => password(e.target.value)}
                 />
               </label>
               <button
                 type="button"
-                aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                aria-label={visible ? t('Ẩn mật khẩu') : t('Hiện mật khẩu')}
                 onClick={() => reveal(!visible)}
               >
                 {visible ? <EyeOff size={19} /> : <Eye size={19} />}
               </button>
             </div>
           )}
-          {stage === 'login' && link('Quên mật khẩu?', () => change('forgot'))}
+          {stage === 'login' && link(t('Quên mật khẩu?'), () => change('forgot'))}
         </>
       )}
       {message && (
@@ -200,29 +201,29 @@ export function EmailForm({
       )}
       {error && (
         <p role="alert" className="warning">
-          {error}
+          {t(error)}
         </p>
       )}
       <button className="primary full" disabled={busy}>
         {busy
-          ? 'Đang xử lý…'
+          ? t('Đang xử lý…')
           : verify
-            ? 'Tôi đã xác nhận email'
+            ? t('Tôi đã xác nhận email')
             : forgot
-              ? 'Gửi liên kết đặt lại'
+              ? t('Gửi liên kết đặt lại')
               : register
-                ? 'Đăng ký và gửi email xác nhận'
-                : 'Đăng nhập'}
+                ? t('Đăng ký và gửi email xác nhận')
+                : t('Đăng nhập')}
       </button>
       {verify &&
         link(
-          seconds ? 'Gửi lại sau ' + seconds + ' giây' : 'Gửi lại email xác nhận',
+          seconds ? t('Gửi lại sau ') + seconds + t(' giây') : t('Gửi lại email xác nhận'),
           () => void run('resend'),
           seconds > 0,
         )}
       {stage === 'login'
-        ? !admin && link('Lần đầu? Tạo tài khoản', () => change('register'))
-        : link(verify ? 'Dùng email khác' : 'Quay lại đăng nhập', () => void run('back'))}
+        ? !admin && link(t('Lần đầu? Tạo tài khoản'), () => change('register'))
+        : link(verify ? t('Dùng email khác') : t('Quay lại đăng nhập'), () => void run('back'))}
     </form>
   )
 }

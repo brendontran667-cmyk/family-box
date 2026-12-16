@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import { LocateFixed, MapPin } from 'lucide-react'
 import L from 'leaflet'
@@ -52,7 +53,7 @@ export default function Location({
     if (!point || !map.current) return
     const marker = L.marker(point, {
       draggable: true,
-      title: 'Ghim địa chỉ',
+      title: t('Ghim địa chỉ'),
       icon: L.divIcon({ className: 'location-marker', iconSize: [28, 28], iconAnchor: [14, 28] }),
     }).addTo(map.current)
     marker.on('dragend', () => {
@@ -66,7 +67,7 @@ export default function Location({
   function put({ lat, lng }: Point) {
     if (!validPoint(lat, lng, area)) {
       setNotice(
-        'Vị trí này ngoài bán kính phục vụ ' + zone.radius + ' km. Hãy kiểm tra lại địa chỉ.',
+        t('Vị trí này ngoài bán kính phục vụ ') + zone.radius + t(' km. Hãy kiểm tra lại địa chỉ.'),
       )
       return false
     }
@@ -76,7 +77,7 @@ export default function Location({
   }
   function locate() {
     if (!navigator.geolocation)
-      return setNotice('Thiết bị không hỗ trợ định vị. Hãy chạm vào bản đồ để ghim.')
+      return setNotice(t('Thiết bị không hỗ trợ định vị. Hãy chạm vào bản đồ để ghim.'))
     setBusy(true)
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
@@ -86,7 +87,7 @@ export default function Location({
       },
       () => {
         setBusy(false)
-        setNotice('Không lấy được vị trí. Bạn có thể chạm vào bản đồ hoặc chỉ nhập địa chỉ.')
+        setNotice(t('Không lấy được vị trí. Bạn có thể chạm vào bản đồ hoặc chỉ nhập địa chỉ.'))
       },
       { enableHighAccuracy: true, timeout: 10000 },
     )
@@ -94,18 +95,18 @@ export default function Location({
   return (
     <div className="location">
       <div className="map-title">
-        <b>Ghim vị trí</b>
+        <b>{t("Ghim vị trí")}</b>
         <button type="button" className="link" onClick={locate} disabled={busy}>
           <LocateFixed />
-          {busy ? 'Đang tìm…' : 'Vị trí của tôi'}
+          {busy ? t('Đang tìm…') : t('Vị trí của tôi')}
         </button>
       </div>
       <small>
-        Phục vụ trong bán kính {zone.radius} km tại {area}. Thu nhỏ bản đồ để xem ranh giới.
+        {t("Phục vụ trong bán kính")} {zone.radius} {t("km tại")} {area}{t(". Thu nhỏ bản đồ để xem ranh giới.")}
       </small>
-      <div ref={element} className="map" aria-label={'Bản đồ ' + area} />
+      <div ref={element} className="map" aria-label={t('Bản đồ ') + area} />
       {failed && (
-        <p className="muted">Một phần bản đồ chưa tải được. Bạn vẫn có thể gửi địa chỉ bằng chữ.</p>
+        <p className="muted">{t("Một phần bản đồ chưa tải được. Bạn vẫn có thể gửi địa chỉ bằng chữ.")}</p>
       )}
       <div className="map-title">
         <button
@@ -116,7 +117,7 @@ export default function Location({
           }}
         >
           <MapPin />
-          Ghim giữa bản đồ
+          {t("Ghim giữa bản đồ")}
         </button>
         {point && (
           <button
@@ -127,15 +128,15 @@ export default function Location({
               setNotice('')
             }}
           >
-            Bỏ ghim
+            {t("Bỏ ghim")}
           </button>
         )}
       </div>
       <small role="status">
         {notice ||
           (point
-            ? 'Đã ghim. Kéo ghim để điều chỉnh.'
-            : 'Chạm bản đồ để ghim nếu cần. OpenStreetMap cung cấp bản đồ khu vực đang xem.')}
+            ? t('Đã ghim. Kéo ghim để điều chỉnh.')
+            : t('Chạm bản đồ để ghim nếu cần. OpenStreetMap cung cấp bản đồ khu vực đang xem.'))}
       </small>
     </div>
   )

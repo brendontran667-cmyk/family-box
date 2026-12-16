@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { useId, useState } from 'react'
 import { Check, Search as SearchIcon } from 'lucide-react'
 import { money, services } from './booking'
@@ -13,8 +14,8 @@ export function BookingServices({ query, update }: Settings) {
   const search = searchable(term)
   services.forEach((item, id) => {
     if (!item.active) return
-    const group = item.category || 'Dịch vụ'
-    if (!searchable(item.name + ' ' + group).includes(search)) return
+    const group = item.category || t('Dịch vụ')
+    if (!searchable([item.name, group, t(item.name), t(group)].join(' ')).includes(search)) return
     const ids = groups.get(group) || []
     ids.push(id)
     groups.set(group, ids)
@@ -25,8 +26,8 @@ export function BookingServices({ query, update }: Settings) {
         <SearchIcon size={18} aria-hidden="true" />
         <input
           type="search"
-          aria-label="Tìm dịch vụ"
-          placeholder="Tìm tên dịch vụ hoặc nhóm"
+          aria-label={t("Tìm dịch vụ")}
+          placeholder={t("Tìm tên dịch vụ hoặc nhóm")}
           value={term}
           onChange={(event) => setTerm(event.target.value)}
         />
@@ -34,7 +35,7 @@ export function BookingServices({ query, update }: Settings) {
       <div className="booking-options">
         {Array.from(groups, ([group, ids], index) => (
           <section key={group} aria-labelledby={heading + index}>
-            <h4 id={heading + index}>{group}</h4>
+            <h4 id={heading + index}>{t(group)}</h4>
             {ids.map((id) => {
               const item = services[id]
               const selected = id === query.service
@@ -45,11 +46,11 @@ export function BookingServices({ query, update }: Settings) {
                   aria-pressed={selected}
                   onClick={() => update({ service: id })}
                 >
-                  <span>{item.name}</span>
+                  <span>{t(item.name)}</span>
                   <small>
-                    {item.minutes.length > 1 && 'Từ '}
+                    {item.minutes.length > 1 && t('Từ ')}
                     {money(Math.min(...item[query.mode]))}
-                    {item.unit && ' / ' + item.unit}
+                    {item.unit && ' / ' + t(item.unit)}
                   </small>
                   {selected && <Check size={16} aria-hidden="true" />}
                 </button>
@@ -57,7 +58,7 @@ export function BookingServices({ query, update }: Settings) {
             })}
           </section>
         ))}
-        {!groups.size && <p role="status">Chưa tìm thấy dịch vụ phù hợp.</p>}
+        {!groups.size && <p role="status">{t("Chưa tìm thấy dịch vụ phù hợp.")}</p>}
       </div>
     </div>
   )

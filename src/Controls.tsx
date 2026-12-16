@@ -1,3 +1,4 @@
+import { t, dayLabel } from './i18n'
 import { BookingServices } from './BookingServices'
 import { useEffect, useRef, type ReactNode } from 'react'
 import {
@@ -14,7 +15,6 @@ import {
 } from 'lucide-react'
 import {
   catalog,
-  dayLabel,
   modes,
   money,
   price,
@@ -62,14 +62,14 @@ export function Modal({
       <div className="modal-inner">
         <div className="modal-heading">
           {back && (
-            <button className="icon" aria-label="Quay lại" onClick={back}>
+            <button className="icon" aria-label={t("Quay lại")} onClick={back}>
               <ArrowLeft />
             </button>
           )}
           <h2 id="modal-title" tabIndex={-1}>
             {title}
           </h2>
-          <button className="icon" aria-label="Đóng" onClick={close}>
+          <button className="icon" aria-label={t("Đóng")} onClick={close}>
             <X />
           </button>
         </div>
@@ -80,12 +80,12 @@ export function Modal({
 }
 export function Switch({ query, update, showPrices = false }: Settings & { showPrices?: boolean }) {
   return (
-    <div className="switch" role="group" aria-label="Nơi massage">
+    <div className="switch" role="group" aria-label={t("Nơi massage")}>
       {(['home', 'spa'] as const).map((mode) => (
         <button key={mode} aria-pressed={query.mode === mode} onClick={() => update({ mode })}>
           {mode === 'home' ? <House /> : <Building2 />}
           <span>
-            {modes[mode]}
+            {t(modes[mode])}
             {showPrices && (
               <small>{money(price(query.service, mode, query.duration, query.spaId, query.partySize ?? 1))}</small>
             )}
@@ -111,15 +111,15 @@ export function Finder({
       <button onClick={() => choose('service')}>
         <Flower2 />
         <span>
-          <b>Dịch vụ</b>
-          {services[query.service].name}
+          <b>{t("Dịch vụ")}</b>
+          {t(services[query.service].name)}
         </span>
         <ChevronDown />
       </button>
       <button className="area-choice" onClick={() => choose('area')}>
         <MapPin />
         <span>
-          <b>Khu vực</b>
+          <b>{t("Khu vực")}</b>
           {query.area}
         </span>
         <ChevronDown />
@@ -127,19 +127,19 @@ export function Finder({
       <button onClick={() => choose('date')}>
         <CalendarDays />
         <span>
-          <b>Ngày hẹn</b>
+          <b>{t("Ngày hẹn")}</b>
           {query.day
             ? dayLabel(query.day, today) + (query.hour ? ' · ' + query.hour : '')
-            : 'Ngày gần nhất'}
+            : t('Ngày gần nhất')}
         </span>
         <ChevronDown />
       </button>
       <button className="primary" onClick={search}>
         <Lens />
         <span>
-          Chọn giờ hẹn
+          {t("Chọn giờ hẹn")}
           <small>
-            {(query.partySize ?? 1) > 1 && query.partySize + " khách · "}{query.duration} phút ·{' '}
+            {(query.partySize ?? 1) > 1 && query.partySize + t(" khách · ")}{query.duration} {t("phút ·")}{' '}
             {money(price(query.service, query.mode, query.duration, query.spaId, query.partySize))}
           </small>
         </span>
@@ -150,14 +150,14 @@ export function Finder({
 
 export function Duration({ query, update }: Settings) {
   return (
-    <div className="pills" role="group" aria-label="Thời lượng">
+    <div className="pills" role="group" aria-label={t("Thời lượng")}>
       {services[query.service].minutes.map((duration) => (
         <button
           key={duration}
           aria-pressed={duration === query.duration}
           onClick={() => update({ duration })}
         >
-          {duration} phút
+          {duration} {t("phút")}
         </button>
       ))}
     </div>
@@ -165,7 +165,7 @@ export function Duration({ query, update }: Settings) {
 }
 export function When({ query, update, dates }: Settings & { dates: string[] }) {
   return <div className="guest-time">
-    <fieldset><legend>Ngày hẹn</legend><div className="day-strip">
+    <fieldset><legend>{t("Ngày hẹn")}</legend><div className="day-strip">
       {dates.map(day => {
         const [weekday, date] = dayLabel(day, dates[0]).split(', ')
         return <button type="button" key={day} aria-pressed={query.day === day}
@@ -173,7 +173,7 @@ export function When({ query, update, dates }: Settings & { dates: string[] }) {
       })}
     </div></fieldset>
     {query.hour && <button type="button" onClick={() => update({ hour: '' })}>
-      Xem tất cả giờ thay vì {query.hour}
+      {t("Xem tất cả giờ thay vì")} {query.hour}
     </button>}
   </div>
 }
@@ -192,13 +192,13 @@ export function Picker({
     return (
       <>
         <When query={query} update={update} dates={dates} />
-        <p className="muted">Chọn giờ còn trống sau khi chọn ngày.</p>
+        <p className="muted">{t("Chọn giờ còn trống sau khi chọn ngày.")}</p>
         <div className="footer-actions">
           <button className="link" onClick={() => done({ day: '', hour: '' })}>
-            Ngày gần nhất
+            {t("Ngày gần nhất")}
           </button>
           <button className="primary" onClick={() => done()}>
-            Áp dụng
+            {t("Áp dụng")}
           </button>
         </div>
       </>
@@ -206,13 +206,13 @@ export function Picker({
   if (field === 'area')
     return (
       <>
-        <p className="muted">Khu vực phục vụ tại {catalog.city}</p>
+        <p className="muted">{t("Khu vực phục vụ tại")} {catalog.city}</p>
         {catalog.areas.map(({ name: area, radius }) => (
           <button className="choice" key={area} onClick={() => done({ area })}>
             <MapPin />
             <span>
               {area}
-              <small>Bán kính phục vụ {radius} km</small>
+              <small>{t("Bán kính phục vụ")} {radius} km</small>
             </span>
             {query.area === area && <Check />}
           </button>
@@ -222,12 +222,12 @@ export function Picker({
   return (
     <>
       <BookingServices query={query} update={update} />
-      <h3>Thời lượng</h3>
+      <h3>{t("Thời lượng")}</h3>
       <Duration query={query} update={update} />
       <div className="footer-actions">
         <strong>{money(price(query.service, query.mode, query.duration, query.spaId, query.partySize))}</strong>
         <button className="primary" onClick={() => done()}>
-          Áp dụng
+          {t("Áp dụng")}
         </button>
       </div>
     </>

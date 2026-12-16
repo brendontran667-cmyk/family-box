@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { useState } from 'react'
 import { ArrowRight, Clock3, Heart, Search, X } from 'lucide-react'
 import { services, money, modes, type Mode } from './booking'
@@ -32,7 +33,7 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
     ? [...featured.filter(item => highlights.has(item.id)), ...featured.filter(item => !highlights.has(item.id))]
     : items.filter(({ service }) =>
         (filter === 'Tất cả' || (service.category || 'Khác') === filter) &&
-        searchable(service.name + ' ' + (service.category || '')).includes(search))
+        searchable([service.name, service.category, t(service.name), t(service.category)].join(' ')).includes(search))
   const shown = expanded ? matching : matching.slice(0, 8)
   function changeFilter(value: string) {
     setFilter(value)
@@ -42,19 +43,19 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
   return (
     <section className="wrap services spa-catalog" id="dich-vu">
       <div className="section-title">
-        <h2>Khám phá dịch vụ</h2>
+        <h2>{t("Khám phá dịch vụ")}</h2>
         <div className="home-search">
           <Search aria-hidden="true" />
-          <input type="search" placeholder="Tìm dịch vụ, liệu trình…" aria-label="Tìm trong tất cả dịch vụ"
+          <input type="search" placeholder={t("Tìm dịch vụ, liệu trình…")} aria-label={t("Tìm trong tất cả dịch vụ")}
             value={term} onChange={event => { setTerm(event.target.value); changeFilter('Tất cả') }} />
-          {term && <button aria-label="Xóa tìm kiếm" onClick={() => setTerm('')}><X /></button>}
+          {term && <button aria-label={t("Xóa tìm kiếm")} onClick={() => setTerm('')}><X /></button>}
         </div>
       </div>
-      <div className="catalog-tabs" role="group" aria-label="Nhóm dịch vụ">
-        {tabs.map(tab => <button key={tab} aria-pressed={filter === tab} onClick={() => changeFilter(tab)}>{tab}</button>)}
+      <div className="catalog-tabs" role="group" aria-label={t("Nhóm dịch vụ")}>
+        {tabs.map(tab => <button key={tab} aria-pressed={filter === tab} onClick={() => changeFilter(tab)}>{t(tab)}</button>)}
       </div>
       <div className="catalog-status" role="status">
-        {search && matching.length + ' kết quả · '}Giá {modes[mode].toLowerCase()}
+        {search && matching.length + t(' kết quả · ')}{t("Giá")} {t(modes[mode]).toLowerCase()}
       </div>
       <div className="cards">
         {shown.map(({ service, id }) => (
@@ -62,27 +63,27 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
             <button className="card-main" onClick={() => select(id)}>
               <ServiceImage id={id} />
               <span className="card-body">
-                <small className="catalog-category">{service.category || 'Dịch vụ'}</small>
-                <b>{service.name}</b>
-                <span><Clock3 />{service.estimatedDuration && 'Dự kiến '}{service.minutes[0]}
-                  {service.minutes.length > 1 && '–' + Math.max(...service.minutes)} phút</span>
-                <span><strong>{service.minutes.length > 1 && 'Từ '}{money(Math.min(...service[mode]))}
-                  {service.unit && ' / ' + service.unit}</strong><ArrowRight /></span>
+                <small className="catalog-category">{t(service.category) || t('Dịch vụ')}</small>
+                <b>{t(service.name)}</b>
+                <span><Clock3 />{service.estimatedDuration && t('Dự kiến ')}{service.minutes[0]}
+                  {service.minutes.length > 1 && '–' + Math.max(...service.minutes)} {t("phút")}</span>
+                <span><strong>{service.minutes.length > 1 && t('Từ ')}{money(Math.min(...service[mode]))}
+                  {service.unit && ' / ' + t(service.unit)}</strong><ArrowRight /></span>
               </span>
             </button>
-            <button className="heart" aria-label={'Yêu thích ' + service.name} aria-pressed={favorite.includes(id)}
+            <button className="heart" aria-label={t('Yêu thích ') + t(service.name)} aria-pressed={favorite.includes(id)}
               disabled={saving} onClick={() => toggle(id)}><Heart fill={favorite.includes(id) ? 'currentColor' : 'none'} /></button>
           </article>
         ))}
       </div>
       {!matching.length && <div className="empty">
-        <p>Chưa tìm thấy dịch vụ phù hợp.</p>
-        <button className="outline" onClick={() => { setTerm(''); changeFilter('Tất cả') }}>Xem tất cả dịch vụ</button>
+        <p>{t("Chưa tìm thấy dịch vụ phù hợp.")}</p>
+        <button className="outline" onClick={() => { setTerm(''); changeFilter('Tất cả') }}>{t("Xem tất cả dịch vụ")}</button>
       </div>}
       {matching.length > 8 && <button className="catalog-more" onClick={() => {
         if (expanded) document.getElementById('dich-vu')?.scrollIntoView()
         setExpanded(!expanded)
-      }}>{expanded ? 'Thu gọn' : 'Xem thêm ' + (matching.length - 8) + ' dịch vụ'}</button>}
+      }}>{expanded ? t('Thu gọn') : t('Xem thêm ') + (matching.length - 8) + t(' dịch vụ')}</button>}
     </section>
   )
 }

@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { ServiceImage } from './Media'
 import { money, price, services, type Search } from './booking'
 import './service-details.css'
@@ -22,14 +23,14 @@ export function ServiceDetails({ value, book }: { value: Search; book: () => voi
   const contents = steps[value.service]
   return <article className="service-details">
     <ServiceImage id={value.service} />
-    <small>{item.category}</small>
-    <h3>{item.name}</h3>
+    <small>{t(item.category)}</small>
+    <h3>{t(item.name)}</h3>
     <dl>
-      <div><dt>{item.estimatedDuration ? 'Thời lượng dự kiến' : 'Thời lượng'}</dt><dd>{value.duration} phút</dd></div>
-      <div><dt>Giá {value.mode === 'home' ? 'tại nhà' : 'tại spa'}</dt><dd>{money(price(value.service, value.mode, value.duration, value.spaId))}{item.unit && ' / ' + item.unit}</dd></div>
+      <div><dt>{item.estimatedDuration ? t('Thời lượng dự kiến') : t('Thời lượng')}</dt><dd>{value.duration} {t("phút")}</dd></div>
+      <div><dt>{t("Giá")} {value.mode === 'home' ? t('tại nhà') : t('tại spa')}</dt><dd>{money(price(value.service, value.mode, value.duration, value.spaId))}{item.unit && ' / ' + t(item.unit)}</dd></div>
     </dl>
-    <h4>{contents ? 'Các bước trong liệu trình' : 'Nội dung dịch vụ'}</h4>
-    {contents ? <ol>{contents.map(step => <li key={step}>{step}</li>)}</ol> : <p>{item.description || item.name}</p>}
-    <div className="detail-action"><button className="primary" onClick={book}>Chọn giờ đặt lịch</button></div>
+    <h4>{contents ? t('Các bước trong liệu trình') : t('Nội dung dịch vụ')}</h4>
+    {contents ? <ol>{contents.map(step => <li key={step}>{t(step)}</li>)}</ol> : <p>{t(item.description || item.name)}</p>}
+    <div className="detail-action"><button className="primary" onClick={book}>{t("Chọn giờ đặt lịch")}</button></div>
   </article>
 }
