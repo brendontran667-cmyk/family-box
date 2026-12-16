@@ -18,6 +18,8 @@ import {
   Clock3,
   Trash2,
   Palette,
+  Tag,
+  Shield,
 } from 'lucide-react'
 import { Editor, fresh } from './editor.jsx'
 import { Appearance } from './appearance.jsx'
@@ -36,6 +38,8 @@ const money = (n) => n.toLocaleString('vi-VN') + 'đ'
 const localDate = (ms) => new Date(ms + 7 * 3600000).toISOString().slice(0, 10)
 const short = (s) => s.slice(0, 8).toUpperCase()
 import { Operations } from './operations.jsx'
+import { Promotions } from './promotions.jsx'
+import { AccessPanel } from './access-panel.jsx'
 const names = {
   orders: 'Điều phối lịch hẹn',
   appearance: 'Giao diện',
@@ -47,6 +51,7 @@ const names = {
   revenue: 'Doanh thu',
   reviews: 'Đánh giá',
   settings: 'Cấu hình chung',
+  promotions: 'Khuyến mãi',
   ...(auth
     ? {
         phone: 'Cài app & thông báo',
@@ -54,6 +59,7 @@ const names = {
         directory: 'Danh bạ khách hàng',
         costs: 'Chi phí và lợi nhuận',
         chat: 'Tin nhắn',
+        access: 'Tài khoản phụ',
       }
     : {}),
 }
@@ -68,11 +74,13 @@ const icons = [
   ChartColumn,
   Star,
   SlidersHorizontal,
+  Tag,
   Bell,
   Clock3,
   Users,
   ChartColumn,
   MessageCircle,
+  Shield,
 ]
 const statusText = {
   pending: 'Chờ duyệt',
@@ -232,7 +240,7 @@ function Card({ b, c, action, busy }) {
         </span>
       </div>
       <h2>
-        {b.hour} · {b.label} · {b.duration} phút
+        {b.hour} · {b.label} · {b.duration} phút{(b.groupSize ?? 1) > 1 ? ` · nhóm ${b.groupSize} khách` : ''}
       </h2>
       {b.status === 'confirmed' && b.progress && !['offered', 'finished'].includes(b.progress) && (
         <TripMap request={() => api('trip/' + b.id)} />
@@ -253,12 +261,15 @@ function Card({ b, c, action, busy }) {
           {b.refusal && ' · ' + b.refusal.name + ' từ chối vì ' + b.refusal.reason}
         </p>
       )}
-      {b.change && b.start_at > Date.now() && ['pending', 'confirmed'].includes(b.status) && (
+      {b.change && b.change.expiresAt > Date.now() && b.start_at > Date.now() && ['pending', 'confirmed'].includes(b.status) && (
         <section className="note">
           <b>
             Xin đổi sang {b.change.hour} · {b.change.day}
           </b>
-          <p>Đổi giờ giữ nguyên trạng thái đơn. Đơn chờ duyệt vẫn cần xác nhận riêng.</p>
+          <p>
+            Giữ giờ mới đến {new Date(b.change.expiresAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}.
+            Đơn chờ duyệt vẫn cần xác nhận riêng.
+          </p>
           <div className="row">
             {[true, false].map((approve) => (
               <button
@@ -271,6 +282,9 @@ function Card({ b, c, action, busy }) {
             ))}
           </div>
         </section>
+      )}
+      {b.change && b.change.expiresAt <= Date.now() && (
+        <p className="note">Thời gian giữ giờ mới đã hết; lịch cũ vẫn được giữ.</p>
       )}
       {b.terms && (
         <small>
@@ -305,6 +319,11 @@ function Card({ b, c, action, busy }) {
         )}
       </p>
       {b.technician && <p>Kỹ thuật viên · {b.technician}</p>}
+      {(b.groupAssignments || b.groupTechs)?.length > 1 && (
+        <p className="note">
+          Kỹ thuật viên nhóm: {(b.groupAssignments || b.groupTechs).map((member) => member.name).filter(Boolean).join(', ')}
+        </p>
+      )}
       {status === 'pending' && (
         <form
           onSubmit={(e) => {
@@ -881,6 +900,7 @@ function Panel() {
     [rows, orders] = useState([]),
     [records, report] = useState([])
   const [month, setMonth] = useState(localDate(Date.now()).slice(0, 7))
+  const [access, setAccess] = useState(auth ? null : { role: 'owner' })
   const [draft, edit] = useState(null),
     [deleting, setDeleting] = useState(null),
     [busy, lock] = useState(false),
@@ -916,12 +936,22 @@ function Panel() {
     lock(true)
     fail('')
     report([])
-    Promise.all([api('config'), api('orders'), api('report?month=' + month)])
-      .then(([data, b, r]) => {
+    Promise.all([
+      auth ? api('identity') : Promise.resolve({ role: 'owner' }),
+      api('config'),
+      api('orders'),
+    ])
+      .then(async ([identity, data, b]) => {
+        const r = identity.role === 'owner' ? await api('report?month=' + month) : []
         if (!ignore) {
+          setAccess(identity)
           config(data)
           orders(b)
           report(r)
+          if (identity.role !== 'owner' && view !== 'orders') {
+            go('orders')
+            window.history.replaceState(null, '', '/admin')
+          }
         }
       })
       .catch((e) => {
@@ -978,6 +1008,7 @@ function Panel() {
     }
   }, [view, editing, busy])
   const setting = view === 'settings'
+  const navNames = access?.role === 'owner' ? names : access ? { orders: names.orders } : {}
   const items = Array.isArray(c?.[view]) ? c[view] : null
   const areaNames = new Map(c?.areas.map((a) => [a.id, a.name]))
   const start = (v) => {
@@ -1003,12 +1034,12 @@ function Panel() {
           <span>{c?.brand || 'FamilyBox'}</span>
         </div>
         <nav>
-          {Object.keys(names).map((k, i) => {
-            const Icon = icons[i]
+          {Object.keys(navNames).map((k) => {
+            const Icon = icons[Object.keys(names).indexOf(k)]
             return (
               <button key={k} className={view === k ? 'on' : ''} onClick={() => navigate(k)}>
                 <Icon size={19} />
-                {names[k]}
+                {navNames[k]}
               </button>
             )
           })}
@@ -1147,6 +1178,10 @@ function Panel() {
                   </p>
                   <button onClick={() => start(c)}>Chỉnh sửa cấu hình</button>
                 </>
+              )}
+              {view === 'promotions' && <Promotions request={(body) => api('promotions', body)} />}
+              {view === 'access' && access?.role === 'owner' && (
+                <AccessPanel request={(body) => api('access', body)} spas={c?.spas ?? []} />
               )}
               {items && (
                 <>

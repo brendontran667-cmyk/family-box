@@ -4,6 +4,28 @@
   font-size: 14px;
   font-weight: 600;
 }
+.discount-box {
+  margin: 16px 0 20px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.discount-box h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.discount-box label {
+  margin: 10px 0;
+}
+.discount-box input {
+  background: #fff;
+}
+.discount-box .outline {
+  min-height: 42px;
+}
+.discount-box p {
+  margin: 8px 0 0;
+}
 .entry input {
   display: block;
   background: white;

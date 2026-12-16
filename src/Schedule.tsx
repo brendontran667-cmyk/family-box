@@ -34,6 +34,30 @@ type Option = {
   count?: number
 }
 type Slot = { hour: string; options: Option[] }
+function groupSlotFits(slot: Slot, size: number, mode: Search['mode']) {
+  if (size <= 1) return true
+  const bySpa = new Map<number | null, Set<number>>()
+  for (const option of slot.options) {
+    if (option.techId == null) continue
+    const key = mode === 'spa' ? option.spaId : null
+    const techs = bySpa.get(key) ?? new Set<number>()
+    techs.add(option.techId)
+    bySpa.set(key, techs)
+  }
+  return [...bySpa.entries()].some(([spaId, techs]) =>
+    techs.size >= size &&
+    (mode !== 'spa' || (catalog.spas.find((spa) => spa.id === spaId)?.rooms ?? 0) >= size),
+  )
+}
+type BookingQuote = {
+  basePrice: number
+  promoCode: string
+  promoDiscount: number
+  pointsBalance: number
+  pointsUsed: number
+  pointsDiscount: number
+  total: number
+}
 const Location = lazy(() => import('./Location'))
 
 function TechnicianPhoto({ name, image }: { name: string; image?: string }) {
@@ -66,12 +90,19 @@ export function Results({
   update,
   dates,
   now,
+  session,
+  login,
   select,
 }: Settings & {
   dates: string[]
   now: number
+  session: Session | null
+  login: () => void
   select: (value: Search) => void
 }) {
+  const [waitError, setWaitError] = useState('')
+  const [waitSaved, setWaitSaved] = useState(false)
+  const [waitBusy, setWaitBusy] = useState(false)
   const managed = catalog.managedStaff || (query.mode === 'spa' && catalog.managedSpas)
   const area = catalog.areas.find((a) => a.name === query.area)!
   const spas = catalog.spas.filter((s) => s.area === area.id && s.services.includes(query.service))
@@ -103,7 +134,10 @@ export function Results({
     }
   }, [key, managed, needSpa])
   const current = data?.key === key ? data : null
-  const times = managed ? (current?.slots.map((s) => s.hour) ?? []) : slots(query, now)
+  const groupSize = query.partySize ?? 1
+  const times = managed
+    ? (current?.slots.filter((s) => groupSlotFits(s, groupSize, query.mode)).map((s) => s.hour) ?? [])
+    : slots(query, now)
   const choose = (hour: string, option?: Option) => {
     const spaId =
       option?.spaId ??
@@ -118,7 +152,7 @@ export function Results({
       if (o.techId != null) people.set(o.techId, o)
     }),
   )
-  const total = price(query.service, query.mode, query.duration, query.spaId)
+  const total = price(query.service, query.mode, query.duration, query.spaId, groupSize)
   const nextDay = managed
     ? dates[(dates.indexOf(query.day) + 1) % dates.length]
     : firstDay({ ...query, hour: '' }, now)
@@ -195,6 +229,19 @@ export function Results({
         </div>
       )}
       <Duration query={query} update={update} />
+      {catalog.managedStaff && (
+        <label className="group-size-choice">
+          Số khách cùng đặt
+          <select
+            value={groupSize}
+            onChange={(event) => update({ partySize: Number(event.target.value), techId: undefined, techName: undefined })}
+          >
+            {[1, 2, 3, 4].map((size) => (
+              <option key={size} value={size}>{size === 1 ? '1 khách' : `${size} khách`}</option>
+            ))}
+          </select>
+        </label>
+      )}
       <When
         query={query}
         update={(patch) =>
@@ -234,12 +281,18 @@ export function Results({
         <>
           <h3>
             {managed && people.size > 0
-              ? 'Chọn kỹ thuật viên và giờ'
+              ? groupSize > 1
+                ? `Chọn giờ cho nhóm ${groupSize} khách`
+                : 'Chọn kỹ thuật viên và giờ'
               : managed
                 ? 'Chọn giờ hẹn'
                 : 'Giờ mong muốn'}
           </h3>
-          {managed && people.size > 0 ? (
+          {groupSize > 1 ? (
+            <p className="muted availability-hint">
+              Mỗi khách được ghép với kỹ thuật viên riêng. Nhóm được xác nhận cùng lúc.
+            </p>
+          ) : managed && people.size > 0 ? (
             <p className="muted availability-hint">
               Chọn giờ ngay trong hồ sơ của người bạn muốn đặt.
             </p>
@@ -257,7 +310,7 @@ export function Results({
               </div>
             </>
           )}
-          {Array.from(people.values()).map((o) => (
+          {groupSize === 1 && Array.from(people.values()).map((o) => (
             <article key={o.techId} className="appointment">
               <div className="tech">
                 <TechnicianPhoto name={o.name || 'Kỹ thuật viên'} image={o.image} />
@@ -303,6 +356,33 @@ export function Results({
             Vui lòng đặt trước ít nhất {query.mode === 'home' ? catalog.homeLead : catalog.spaLead}{' '}
             phút.
           </p>
+          {waitSaved ? (
+            <p className="notice">Đã thêm vào danh sách chờ. Mình sẽ báo khi có giờ phù hợp.</p>
+          ) : session?.email ? (
+            <button
+              className="outline"
+              disabled={waitBusy}
+              onClick={async () => {
+                setWaitBusy(true)
+                setWaitError('')
+                try {
+                  await api('/waitlist', session, query)
+                  setWaitSaved(true)
+                } catch (e) {
+                  setWaitError((e as Error).message)
+                } finally {
+                  setWaitBusy(false)
+                }
+              }}
+            >
+              {waitBusy ? 'Đang thêm…' : 'Báo tôi khi có giờ trống'}
+            </button>
+          ) : (
+            <button className="link" onClick={login}>
+              Đăng nhập để nhận báo khi có giờ
+            </button>
+          )}
+          {waitError && <p className="warning" role="alert">{waitError}</p>}
           {alternative && (
             <button className="primary" onClick={() => update({ mode: otherMode })}>
               Chuyển sang {modes[otherMode].toLowerCase()}
@@ -321,7 +401,15 @@ export function Results({
     </>
   )
 }
-export function Summary({ booking: b, today }: { booking: Search | Booking; today: string }) {
+export function Summary({
+  booking: b,
+  today,
+  priceOverride,
+}: {
+  booking: Search | Booking
+  today: string
+  priceOverride?: number
+}) {
   const saved = 'id' in b ? b : null
   const spa = catalog.spas.find((s) => s.id === b.spaId)
   return (
@@ -339,6 +427,9 @@ export function Summary({ booking: b, today }: { booking: Search | Booking; toda
         <CalendarDays />
         {dayLabel(b.day, today)} · {b.hour}
       </p>
+      {((b.partySize ?? ('groupSize' in b ? b.groupSize : undefined)) ?? 1) > 1 && (
+        <p><UserRound /> {b.partySize ?? ('groupSize' in b ? b.groupSize : undefined)} khách · cùng dịch vụ và khung giờ</p>
+      )}
       <p>
         <MapPin />
         {saved?.venue ||
@@ -359,27 +450,99 @@ export function Summary({ booking: b, today }: { booking: Search | Booking; toda
           Kỹ thuật viên {saved.technician}
         </p>
       )}
+      {saved?.groupAssignments && saved.groupAssignments.length > 1 && (
+        <div className="group-assignment-list">
+          <b>Kỹ thuật viên trong nhóm</b>
+          {saved.groupAssignments.map((member) => (
+            <div key={member.techId}>
+              {member.image && <img src={imageUrl(member.image)} alt="" />}
+              <span>{member.name || 'Kỹ thuật viên'}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {saved?.groupAssignments && saved.groupAssignments.length > 1 && (
+        <div className="group-assignment-list">
+          <b>Kỹ thuật viên trong nhóm</b>
+          {saved.groupAssignments.map((member) => (
+            <div key={member.techId}>
+              {member.image && <img src={imageUrl(member.image)} alt="" />}
+              <span>{member.name || 'Kỹ thuật viên'}</span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="result-total">
         Dự kiến
-        <strong>{money(saved?.price ?? price(b.service, b.mode, b.duration, b.spaId))}</strong>
+        <strong>{money(saved?.price ?? priceOverride ?? price(b.service, b.mode, b.duration, b.spaId))}</strong>
       </div>
+      {saved?.promoCode && <p>Mã {saved.promoCode} · giảm {money(saved.promoDiscount ?? 0)}</p>}
+      {saved?.pointsUsed ? <p>Dùng {saved.pointsUsed} điểm · giảm {money(saved.pointsDiscount ?? 0)}</p> : null}
+      {saved?.pointsEarned ? <p>Điểm nhận được {saved.pointsEarned}</p> : null}
     </div>
   )
 }
 export function Checkout({
   booking,
   today,
+  session,
   send,
   busy,
   error,
 }: {
   booking: Search
   today: string
+  session: Session
   send: (data: object) => void
   busy: boolean
   error: string
 }) {
   const [point, setPoint] = useState<Point | null>(null)
+  const basePrice = price(booking.service, booking.mode, booking.duration, booking.spaId, booking.partySize ?? 1)
+  const [promoCode, setPromoCode] = useState('')
+  const [pointsUse, setPointsUse] = useState(0)
+  const [quote, setQuote] = useState<BookingQuote>()
+  const [quoteError, setQuoteError] = useState('')
+  const [quoting, setQuoting] = useState(false)
+  const quoteKey = promoCode.trim().toUpperCase() + ':' + pointsUse
+  useEffect(() => {
+    let active = true
+    api<BookingQuote>('/quote', session, {
+      ...booking,
+      basePrice,
+      promoCode: '',
+      pointsUse: 0,
+    })
+      .then((value) => {
+        if (active) setQuote(value)
+      })
+      .catch((e) => {
+        if (active) setQuoteError(e.message)
+      })
+    return () => {
+      active = false
+    }
+  }, [session, basePrice])
+  async function updateQuote() {
+    setQuoting(true)
+    setQuoteError('')
+    try {
+      const value = await api<BookingQuote>('/quote', session, {
+        ...booking,
+        basePrice,
+        promoCode,
+        pointsUse,
+      })
+      setQuote(value)
+      setPromoCode(value.promoCode)
+      setPointsUse(value.pointsUsed)
+    } catch (e) {
+      setQuoteError((e as Error).message)
+      setQuote(undefined)
+    } finally {
+      setQuoting(false)
+    }
+  }
   const [requestKey] = useState(() => crypto.randomUUID())
   return (
     <form
@@ -396,11 +559,46 @@ export function Checkout({
           phone: data.get('phone'),
           address: data.get('address'),
           ...point,
-          price: price(booking.service, booking.mode, booking.duration, booking.spaId),
+          basePrice,
+          price: quote?.total ?? basePrice,
+          promoCode: quote?.promoCode ?? '',
+          pointsUse: quote?.pointsUsed ?? 0,
         })
       }}
     >
-      <Summary booking={booking} today={today} />
+      <Summary booking={booking} today={today} priceOverride={quote?.total} />
+      <section className="discount-box" aria-label="Mã giảm giá và điểm thưởng">
+        <h3>Ưu đãi</h3>
+        <label>
+          Mã khuyến mãi
+          <input
+            value={promoCode}
+            onChange={(event) => setPromoCode(event.target.value.toUpperCase())}
+            maxLength={24}
+            placeholder="Nhập mã nếu có"
+          />
+        </label>
+        <label>
+          Điểm muốn dùng · đang có {quote?.pointsBalance ?? 0} điểm
+          <input
+            type="number"
+            min={0}
+            max={quote?.pointsBalance ?? 0}
+            step={100}
+            value={pointsUse}
+            onChange={(event) => setPointsUse(Number(event.target.value))}
+          />
+        </label>
+        <button type="button" className="outline" disabled={quoting} onClick={updateQuote}>
+          {quoting ? 'Đang tính…' : 'Áp dụng ưu đãi'}
+        </button>
+        {quote && quoteKey === quote.promoCode + ':' + quote.pointsUsed && (
+          <p className="muted">
+            Giảm {money(quote.promoDiscount + quote.pointsDiscount)} · Giá sau ưu đãi {money(quote.total)}
+          </p>
+        )}
+        {quoteError && <p className="warning" role="alert">{quoteError}</p>}
+      </section>
       <label>
         Họ và tên
         <input
@@ -466,7 +664,7 @@ export function Checkout({
         <input name="terms" type="checkbox" value="2026-12-v1" required /> Tôi đồng ý điều khoản,
         chính sách hủy và việc xử lý thông tin đặt lịch.
       </label>
-      <button className="primary full" disabled={busy}>
+      <button className="primary full" disabled={busy || quoting || !quote || quoteKey !== quote.promoCode + ':' + quote.pointsUsed}>
         {busy ? 'Đang gửi…' : 'Gửi yêu cầu đặt lịch'}
       </button>
     </form>
@@ -616,7 +814,17 @@ export function History({
             {active && !past && b.moveNotice && (
               <p className="notice">
                 {b.moveNotice}{' '}
-                {b.change && b.change.hour + ' · ' + b.change.day.split('-').reverse().join('/')}
+                {b.change &&
+                  b.change.hour +
+                  ' · ' +
+                  b.change.day.split('-').reverse().join('/') +
+                  (b.change.expiresAt
+                    ? ' · Giữ đến ' +
+                      new Date(b.change.expiresAt).toLocaleTimeString('vi-VN', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })
+                    : '')}
               </p>
             )}
             {session.email && !past && active && !b.change && (

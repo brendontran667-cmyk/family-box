@@ -38,6 +38,7 @@ type Spa = {
   address: string
   area: number
   services: number[]
+  rooms?: number
   open: string
   close: string
 }
@@ -92,15 +93,15 @@ export let services: Service[] = [
     spa: [500, 640, 800],
   },
 ]
-export function price(id: number, mode: Mode, duration: number, spaId?: number) {
+export function price(id: number, mode: Mode, duration: number, spaId?: number, partySize = 1) {
   if (mode === 'spa' && spaId != null) {
     const offer = catalog?.spas
       .find((s) => s.id === spaId)
       ?.prices?.find((p) => p.service === id && p.duration === duration)
-    if (offer) return offer.price
+    if (offer) return offer.price * partySize
   }
   const service = services[id]
-  return service[mode][service.minutes.indexOf(duration)] * (catalog ? 1 : 1000)
+  return service[mode][service.minutes.indexOf(duration)] * (catalog ? 1 : 1000) * partySize
 }
 export const money = (value: number) => value.toLocaleString('vi-VN') + 'đ'
 
@@ -139,6 +140,7 @@ export type Search = {
   spaId?: number
   techId?: number
   techName?: string
+  partySize?: number
   area: Area
   service: number
   duration: number
@@ -148,7 +150,7 @@ export type Search = {
 export type Point = { lat: number; lng: number }
 export type Booking = Search & {
   progress?: string
-  change?: { day: string; hour: string }
+  change?: { day: string; hour: string; expiresAt?: number }
   moveNotice?: string
   id: string
   price: number
@@ -159,6 +161,17 @@ export type Booking = Search & {
   city?: string
   paidAt?: number
   stars?: number
+  basePrice?: number
+  promoCode?: string
+  promoDiscount?: number
+  pointsUsed?: number
+  pointsDiscount?: number
+  pointsEarned?: number
+  groupId?: string
+  groupSize?: number
+  groupIndex?: number
+  groupTotal?: number
+  groupAssignments?: { techId: number | null; name: string | null; image: string | null; spaId: number | null }[]
   suggested?: string
   requestedVenue?: string
   technician: string | null
