@@ -300,7 +300,7 @@ function Shifts({ data, run, busy }) {
         </label>
         <div className="strip">
           {days.slice(start, start + 7).map((d) => (
-            <button key={d} onClick={() => pick(d)} aria-pressed={day === d}>
+            <button aria-label={weekday(d) + ' · ' + date(d)} key={d} onClick={() => pick(d)} aria-pressed={day === d}>
               {weekday(d)}
               <b>{d.slice(-2)}</b>
             </button>
@@ -557,7 +557,7 @@ function App() {
       {tab === 1 && <Shifts {...{ data, run, busy }} />}
       {tab === 2 && <Income rows={data.income} />}
       {tab === 3 && <Phone team call={pushApi} />}
-      <nav>
+      <nav aria-label="Chuyên mục kỹ thuật viên">
         {names.map((name, i) => {
           const Icon = icons[i]
           return (

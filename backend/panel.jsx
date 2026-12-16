@@ -1033,11 +1033,17 @@ function Panel() {
           {c?.theme?.logo ? <PrivatePhoto image={c.theme.logo} /> : <Flower2 size={30} />}
           <span>{c?.brand || 'FamilyBox'}</span>
         </div>
-        <nav>
+        <label className="section-picker">
+          Chuyên mục quản trị
+          <select value={view} onChange={(event) => navigate(event.target.value)}>
+            {Object.entries(navNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <nav aria-label="Chuyên mục quản trị">
           {Object.keys(navNames).map((k) => {
             const Icon = icons[Object.keys(names).indexOf(k)]
             return (
-              <button key={k} className={view === k ? 'on' : ''} onClick={() => navigate(k)}>
+              <button key={k} aria-current={view === k ? 'page' : undefined} className={view === k ? 'on' : ''} onClick={() => navigate(k)}>
                 <Icon size={19} />
                 {navNames[k]}
               </button>

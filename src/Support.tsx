@@ -118,6 +118,7 @@ export function Support({
                 key={thread.id}
                 className={`conversation-item${recipient === thread.id ? ' active' : ''}`}
                 aria-current={recipient === thread.id ? 'true' : undefined}
+                disabled={sending}
                 onClick={() => choose(thread.id)}
               >
                 <span className="conversation-avatar" aria-hidden="true">{initials(thread.email)}</span>
@@ -146,7 +147,7 @@ export function Support({
         <div className="conversation-pane">
           {owner && selected && (
             <header className="conversation-topbar">
-              <button type="button" className="conversation-back" onClick={() => choose('')} aria-label="Quay lại danh sách">
+              <button type="button" className="conversation-back" disabled={sending} onClick={() => choose('')} aria-label="Quay lại danh sách">
                 <ArrowLeft size={19} />
               </button>
               <span className="conversation-avatar" aria-hidden="true">{initials(selected.email)}</span>
@@ -165,7 +166,7 @@ export function Support({
               follow.current = box.scrollHeight - box.clientHeight - box.scrollTop < 64
             }}
           >
-            {embedded && !messages.length && (
+            {embedded && !owner && !messages.length && (
               <div className="chat-welcome">
                 <span aria-hidden="true"><Flower2 size={28} /></span>
                 <h3>Spa có thể giúp gì cho bạn?</h3>
@@ -239,7 +240,7 @@ export function Support({
           <p>Chọn khách hàng trong danh sách để đọc và trả lời tin nhắn.</p>
         </div>
       )}
-      {!owner && open && error && <p className="chat-error" role="alert">{error}</p>}
+      {owner && !recipient && open && error && <p className="chat-error" role="alert">{error}</p>}
     </section>
   )
 }

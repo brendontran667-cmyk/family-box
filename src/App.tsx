@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Clock3,
   Heart,
+  Flower2,
   Menu,
   MessageCircle,
   ReceiptText,
@@ -348,10 +349,11 @@ export default function App() {
   )
   return (
     <div id="top">
+      <a className="skip-content" href="#noi-dung">Đến phần đặt lịch</a>
       <header>
         <div className="wrap navbar">
           <Brand />
-          <nav>{nav}</nav>
+          <nav aria-label="Điều hướng chính">{nav}</nav>
           <div className="tools">
             <button
               className="icon"
@@ -375,7 +377,7 @@ export default function App() {
           </div>
         </div>
       </header>
-      <main>
+      <main id="noi-dung">
         <section aria-label="Đặt lịch massage" className="hero">
           <div className="wrap">
             <div className="intro">
@@ -489,6 +491,13 @@ export default function App() {
           Nhắn tin với spa
         </button>
       )}
+      {!view && (
+        <nav className="mobile-actions" aria-label="Thao tác nhanh">
+          <a href="#dich-vu"><Flower2 />Dịch vụ</a>
+          <button onClick={() => setView('history')}><CalendarDays />Lịch của tôi</button>
+          {catalog.firebase && <button onClick={() => setView('chat')}><MessageCircle />Nhắn tin</button>}
+        </nav>
+      )}
       <footer>
         <div className="wrap">
           <Brand />
@@ -540,7 +549,7 @@ export default function App() {
             ) : (
               <p>Đăng nhập bằng email đã xác minh để nhắn tin trực tiếp với spa.</p>
             ))}
-          {view === 'menu' && <nav>{nav}</nav>}
+          {view === 'menu' && <nav aria-label="Điều hướng chính">{nav}</nav>}
           {view === 'phone' && (
             <Phone call={session?.email ? phoneApi : undefined} login={() => setView('history')} />
           )}

@@ -21,6 +21,7 @@ import { startPhone } from './Phone'
 startPhone()
 const root = createRoot(document.getElementById('root')!)
 async function start() {
+  root.render(<p className="empty" role="status">Đang tải dịch vụ và lịch hẹn…</p>)
   try {
     const data = await api<Catalog>('/catalog', null)
     data.theme = { ...defaultTheme, ...data.theme }

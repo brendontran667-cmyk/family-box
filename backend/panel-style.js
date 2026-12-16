@@ -106,4 +106,17 @@ main:has(.messenger-page){padding:28px 32px;max-width:1440px}
 ${typeof __MAIL_CSS__ !== 'undefined' ? __MAIL_CSS__ : ''}
 .login .notice{color:#155441}.login .link{color:#155441}
 @media(max-width:900px){.owner-exit{grid-area:1/2;padding:6px}.login{margin:5vh auto;padding:22px}}
+
+.section-picker{display:none}
+.conversation-topbar{justify-content:flex-start;flex-wrap:nowrap;margin:0}
+.conversation-topbar>div{flex:1}
+.conversation-search:focus-within{outline:2px solid #316149}
+@media(max-width:900px){
+  #root>aside>nav{display:none}
+  .section-picker{display:block;grid-column:1/-1;background:#123f36;color:white}
+  .section-picker select{color:#163f32}
+  #root>aside .brand{min-width:0;overflow-wrap:anywhere}
+  #root>aside{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .record-actions{flex-wrap:wrap}
+}
 `

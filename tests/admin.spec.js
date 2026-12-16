@@ -4,6 +4,14 @@ import { bundleAdmin } from '../backend/build.mjs'
 import worker from '../backend/worker.js'
 import { database } from './db.mjs'
 const url = 'https://operator.example.test'
+async function clickControl(page, name) {
+  const picker = page.locator('.section-picker select')
+  if (await picker.isVisible() && await picker.getByRole('option', { name, exact: true }).count()) {
+    await picker.selectOption({ label: name })
+    return
+  }
+  await page.getByRole('button', { name, exact: true }).click()
+}
 async function admin(page, withOrder = false) {
   const env = database()
   env.ADMIN_JS = await bundleAdmin()
@@ -64,7 +72,7 @@ test('owner can review, approve a spa request and see its assigned technician', 
 test('owner configures business, area, spa, staff and price on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const env = await admin(page)
-  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const click = (name) => clickControl(page, name)
   const field = (name) => page.getByLabel(name, { exact: true })
   async function save() {
     await click('Lưu thay đổi')
@@ -130,7 +138,7 @@ test('owner cancels, confirms and verifies deletions on a phone, then edits the 
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const env = await admin(page)
-  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const click = (name) => clickControl(page, name)
   const dialog = page.getByRole('dialog')
   const save = async () => {
     await click('Lưu thay đổi')
@@ -205,7 +213,7 @@ test('owner previews and publishes colors, text and uploaded photos to the custo
   test.skip(!baseURL?.startsWith('http://127.0.0.1:5188'), 'isolated database only')
   await page.setViewportSize({ width: 1440, height: 950 })
   const env = await admin(page)
-  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const click = (name) => clickControl(page, name)
   const field = (name) => page.getByLabel(name, { exact: true })
   const upload = async (name, file = 'public/images/spa.webp') => {
     await field(name).setInputFiles(file)
@@ -413,7 +421,7 @@ test('customer picks an actual spa and shift, owner collects cash and reads one 
   await client.goto('./')
   const modal = client.getByRole('dialog')
   const customer = (name) => modal.getByRole('button', { name }).click()
-  const op = (name) => page.getByRole('button', { name, exact: true }).click()
+  const op = (name) => clickControl(page, name)
   await client.getByRole('button', { name: /Chọn giờ hẹn/ }).click()
   await customer(/Tại spa/)
   await modal.getByLabel('Ngày hẹn').selectOption({ index: 1 })
@@ -457,7 +465,7 @@ test('customer picks an actual spa and shift, owner collects cash and reads one 
 test('mobile owner can cancel then confirm deletion of a service and reload', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await admin(page)
-  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const click = (name) => clickControl(page, name)
   await click('Dịch vụ')
   await click('Xóa Massage cổ vai gáy')
   await click('Hủy')
