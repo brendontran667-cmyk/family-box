@@ -141,6 +141,20 @@ service cloud.firestore {
       allow get: if isOwner();
       allow create,update: if isOwner() && request.resource.data.keys().hasOnly(['lat','lng','at','started','tech']);
     }
+    match /waitlists/{id} {
+      allow read, delete: if isOwner();
+      allow create: if isOwner() && uidNotModified(id)
+        && request.resource.data.customer is string
+        && request.resource.data.created_at is int
+        && request.resource.data.expires_at > request.resource.data.created_at
+        && request.resource.data.notified_at == null;
+      allow update: if isOwner() && resource.data.notified_at == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notified_at','available_hour'])
+        && request.resource.data.notified_at is int && request.resource.data.available_hour is string;
+    }
+    match /holds/{id} {
+      allow list: if isOwner();
+    }
     match /audit/{id} {
       allow read: if isOwner();
       allow create: if isOwner() && validAudit();
