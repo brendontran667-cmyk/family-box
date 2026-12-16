@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Clock3, MapPin, Store } from 'lucide-react'
-import { catalog, services } from './booking'
+import { Modal } from './Controls'
+import { catalog, services, money, price, locationLabel } from './booking'
 import { imageUrl } from './Media'
 import './guest-venues.css'
 
@@ -10,7 +11,8 @@ function VenuePhoto({ name, src }: { name: string; src?: string }) {
     <div className="venue-placeholder"><Store size={34}/><small>Chưa có ảnh tiệm</small></div>
 }
 
-export function PartnerSpas({ book }: { book: (spaId: number, area: string, ids: number[]) => void }) {
+export function PartnerSpas({ book }: { book: (spaId: number, area: string, ids: number[], duration?: number) => void }) {
+  const [detailId, show] = useState<number | null>(null)
   if (!catalog.spas.length) return null
   return <section id="spa-lien-ket" className="wrap partner-spas">
     <h2>Spa liên kết</h2>
@@ -18,14 +20,40 @@ export function PartnerSpas({ book }: { book: (spaId: number, area: string, ids:
       const area = catalog.areas.find(item => item.id === spa.area)
       const ids = spa.services.filter(id => services[id]?.active)
       const groups = [...new Set(ids.map(id => services[id].category).filter(Boolean))]
+      const address = [spa.address, locationLabel(area?.name || '', catalog.city)].filter(Boolean).join(', ')
+      const destination = encodeURIComponent(address)
       return <article className="venue-card" key={spa.id}>
         <VenuePhoto name={spa.name} src={imageUrl(spa.image)}/>
         <div><h3>{spa.name}</h3>
           <p><MapPin aria-hidden="true"/>{[spa.address, area?.name].filter(Boolean).join(', ')}</p>
           <p><Clock3 aria-hidden="true"/>{spa.open} – {spa.close}</p>
           {groups.length > 0 && <details><summary>Dịch vụ tại tiệm ({ids.length})</summary><p>{groups.join(' · ')}</p></details>}
+          <button className="outline venue-more" onClick={() => show(spa.id)}>Xem chi tiết</button>
           {area && ids.length > 0 && <button className="primary" onClick={() => book(spa.id, area.name, ids)}>Chọn tiệm này</button>}
         </div>
+        {detailId === spa.id && <Modal title={spa.name} close={() => show(null)}>
+          <div className="venue-details">
+            <VenuePhoto name={spa.name} src={imageUrl(spa.image)}/>
+            <p><MapPin size={18}/>{address}</p>
+            <p><Clock3 size={18}/>{spa.open} – {spa.close}</p>
+            <iframe title={'Bản đồ ' + spa.name} src={'https://maps.google.com/maps?q=' + destination + '&output=embed'}
+              loading="lazy" referrerPolicy="no-referrer-when-downgrade"/>
+            <a className="link" target="_blank" rel="noreferrer" href={'https://www.google.com/maps/dir/?api=1&destination=' + destination}>Chỉ đường trên Google Maps</a>
+            <h3>Dịch vụ và bảng giá</h3>
+            {!ids.length && <p>Tiệm chưa mở dịch vụ đặt lịch.</p>}
+            {Array.from(new Set(ids.map(id => services[id].category || 'Dịch vụ'))).map(group =>
+              <section key={group}><h4>{group}</h4>{ids.filter(id => (services[id].category || 'Dịch vụ') === group).map(id =>
+                <div className="venue-offer" key={id}><b>{services[id].name}</b>
+                  {services[id].minutes.map(duration => <button key={duration} className="venue-rate"
+                    aria-label={'Chọn ' + services[id].name + ', ' + duration + ' phút'}
+                    onClick={() => { if (area) { show(null); book(spa.id, area.name, [id], duration) } }}>
+                    <span>{services[id].estimatedDuration && 'Dự kiến '}{duration} phút</span>
+                    <strong>{money(price(id,'spa',duration,spa.id))}{services[id].unit && ' / ' + services[id].unit}</strong>
+                    <span>Chọn giờ</span>
+                  </button>)}
+                </div>)}</section>)}
+          </div>
+        </Modal>}
       </article>
     })}</div>
   </section>

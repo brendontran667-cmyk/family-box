@@ -430,9 +430,9 @@ export default function App() {
         </section>
         <ServiceCatalog mode={query.mode} favorite={favorite} toggle={toggle} saving={savingFavorite}
           select={(id) => showDetails(changed(query, { service: id }))} />
-        <PartnerSpas book={(spaId, area, ids) => {
+        <PartnerSpas book={(spaId, area, ids, duration) => {
           const next = changed(query, { mode: 'spa', area, service: ids.includes(query.service) ? query.service : ids[0], hour: '' })
-          showResults({ ...next, spaId })
+          showResults({ ...next, spaId, duration: duration ?? next.duration })
         }} />
         {theme.benefits && (
           <section className="wrap benefits" aria-label="Tiện ích">
