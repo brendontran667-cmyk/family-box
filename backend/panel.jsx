@@ -72,6 +72,7 @@ const icons = [
   Clock3,
   Users,
   ChartColumn,
+  MessageCircle,
 ]
 const statusText = {
   pending: 'Chờ duyệt',
@@ -1042,25 +1043,27 @@ function Panel() {
             <Support owner embedded request={api} />
           </section>
         )}
-        <header>
-          <div>
-            <div className="meta">{c?.brand} · QUẢN TRỊ</div>
-            <h1>{names[view]}</h1>
-          </div>
-          {!editing && (
-            <button
-              disabled={busy}
-              className="alt"
-              onClick={() => {
-                reload((n) => n + 1)
-                tell('')
-              }}
-            >
-              <RefreshCw size={18} />
-              Tải lại
-            </button>
-          )}
-        </header>
+        {view !== 'chat' && (
+          <header>
+            <div>
+              <div className="meta">{c?.brand} · QUẢN TRỊ</div>
+              <h1>{names[view]}</h1>
+            </div>
+            {!editing && (
+              <button
+                disabled={busy}
+                className="alt"
+                onClick={() => {
+                  reload((n) => n + 1)
+                  tell('')
+                }}
+              >
+                <RefreshCw size={18} />
+                Tải lại
+              </button>
+            )}
+          </header>
+        )}
         {busy && <p role="status">Đang cập nhật…</p>}
         {note && (
           <p role="status" className="note">
