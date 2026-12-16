@@ -1,6 +1,22 @@
 import { useEffect, useState, useRef } from 'react'
-import { Flower2, Send } from 'lucide-react'
+import { ArrowLeft, Flower2, MessageCircle, Search, Send } from 'lucide-react'
+
 type Message = { id: string; message: string; owner: boolean; at: number }
+type Thread = { id: string; email: string; preview?: string; lastAt?: number; lastOwner?: boolean }
+
+function initials(value: string) {
+  return value.split('@')[0].slice(0, 1).toUpperCase() || 'K'
+}
+
+function timeLabel(value?: number) {
+  if (!value) return ''
+  const date = new Date(value)
+  const today = new Date()
+  if (date.toDateString() === today.toDateString())
+    return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+  return date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })
+}
+
 export function Support({
   owner = false,
   embedded = false,
@@ -12,20 +28,25 @@ export function Support({
 }) {
   const [open, show] = useState(embedded),
     [recipient, select] = useState(''),
-    [threads, list] = useState<{ id: string; email: string }[]>([]),
+    [threads, list] = useState<Thread[]>([]),
     [messages, set] = useState<Message[]>([]),
     [draft, edit] = useState(''),
+    [query, search] = useState(''),
     [error, notice] = useState(''),
     [sending, busy] = useState(false)
   const call = useRef(request)
   const log = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   const latest = messages.at(-1)?.id
+  const selected = threads.find((thread) => thread.id === recipient)
+  const visibleThreads = threads.filter((thread) => thread.email.toLowerCase().includes(query.trim().toLowerCase()))
+  const path = owner ? 'chat/' + recipient : '/chat'
+
   useEffect(() => {
     if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight
   }, [latest, open])
+
   call.current = request
-  const path = owner ? 'chat/' + recipient : '/chat'
   useEffect(() => {
     if (!open) return
     let active = true
@@ -52,114 +73,173 @@ export function Support({
       clearTimeout(timer)
     }
   }, [open, owner, path, recipient])
+
+  function choose(id: string) {
+    select(id)
+    set([])
+    edit('')
+    notice('')
+    follow.current = true
+  }
+
   return (
-    <section className={embedded ? 'guest-chat' : undefined} aria-label="Tin nhắn hỗ trợ">
+    <section
+      className={`guest-chat${owner ? ' owner-chat' : ''}${owner && recipient ? ' has-selection' : ''}`}
+      aria-label="Tin nhắn hỗ trợ"
+    >
       {!embedded && (
-        <button type="button" onClick={() => show(!open)}>
+        <button type="button" className="support-toggle" onClick={() => show(!open)}>
           {open ? 'Đóng trò chuyện' : 'Nhắn tin với ' + (owner ? 'khách hàng' : 'spa')}
         </button>
       )}
-      {open && (
-        <div>
-          {owner && (
-            <label>
-              Khách hàng
-              <select
-                disabled={sending}
-                value={recipient}
-                onChange={(e) => {
-                  select(e.target.value)
-                  set([])
-                  edit('')
-                }}
+      {open && owner && (
+        <aside className="conversation-list" aria-label="Danh sách hội thoại">
+          <div className="conversation-list-heading">
+            <div>
+              <span className="conversation-kicker">HỘP THƯ HỖ TRỢ</span>
+              <h3>Tin nhắn</h3>
+            </div>
+            <span className="conversation-count">{threads.length}</span>
+          </div>
+          <label className="conversation-search">
+            <Search size={17} aria-hidden="true" />
+            <span className="visually-hidden">Tìm khách hàng</span>
+            <input
+              type="search"
+              placeholder="Tìm khách hàng"
+              value={query}
+              onChange={(event) => search(event.target.value)}
+            />
+          </label>
+          <div className="conversation-items">
+            {visibleThreads.map((thread) => (
+              <button
+                type="button"
+                key={thread.id}
+                className={`conversation-item${recipient === thread.id ? ' active' : ''}`}
+                aria-current={recipient === thread.id ? 'true' : undefined}
+                onClick={() => choose(thread.id)}
               >
-                <option value="">Chọn hội thoại</option>
-                {threads.map((t) => (
-                  <option value={t.id} key={t.id}>
-                    {t.email}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {(!owner || recipient) && (
-            <>
-              <div
-                role="log"
-                ref={log}
-                aria-label="Nội dung hội thoại"
-                onScroll={(e) => {
-                  const box = e.currentTarget
-                  follow.current = box.scrollHeight - box.clientHeight - box.scrollTop < 64
-                }}
-              >
-                {embedded && !messages.length && (
-                  <div className="chat-welcome">
-                    <span aria-hidden="true">
-                      <Flower2 size={30} />
-                    </span>
-                    <h3>Spa có thể giúp gì cho bạn?</h3>
-                    <p>Hỏi về dịch vụ, giờ trống hoặc lịch hẹn của bạn.</p>
-                  </div>
-                )}
-                {messages.map((m) => (
-                  <div
-                    key={m.id}
-                    className={'chat-message ' + (m.owner === owner ? 'outgoing' : 'incoming')}
-                  >
-                    <small>
-                      {m.owner === owner ? 'Bạn' : m.owner ? 'Spa' : 'Khách'} ·{' '}
-                      <time dateTime={new Date(m.at).toISOString()}>
-                        {new Date(m.at).toLocaleTimeString('vi-VN', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </time>
-                    </small>
-                    <p>{m.message}</p>
-                  </div>
-                ))}
+                <span className="conversation-avatar" aria-hidden="true">{initials(thread.email)}</span>
+                <span className="conversation-copy">
+                  <span className="conversation-item-top">
+                    <strong>{thread.email}</strong>
+                    <time>{timeLabel(thread.lastAt)}</time>
+                  </span>
+                  <span className="conversation-preview">
+                    {thread.preview
+                      ? `${thread.lastOwner ? 'Bạn: ' : ''}${thread.preview}`
+                      : 'Bắt đầu cuộc trò chuyện'}
+                  </span>
+                </span>
+              </button>
+            ))}
+            {!visibleThreads.length && (
+              <div className="conversation-list-empty">
+                {threads.length ? 'Không tìm thấy khách hàng.' : 'Chưa có cuộc trò chuyện nào.'}
               </div>
-              <form
-                className="chat-compose"
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  if (sending || !draft.trim()) return
-                  busy(true)
-                  try {
-                    follow.current = true
-                    set(await call.current(path, { message: draft }))
-                    edit('')
-                    notice('')
-                  } catch (e) {
-                    notice((e as Error).message)
-                  } finally {
-                    busy(false)
-                  }
-                }}
-              >
-                <label>
-                  <span>Tin nhắn</span>
-                  <textarea
-                    placeholder="Nhập tin nhắn…"
-                    rows={2}
-                    maxLength={1000}
-                    required
-                    value={draft}
-                    disabled={sending}
-                    onChange={(e) => edit(e.target.value)}
-                  />
-                </label>
-                <button disabled={sending || !draft.trim()}>
-                  <Send size={16} aria-hidden="true" />
-                  {sending ? 'Đang gửi' : 'Gửi'}
-                </button>
-              </form>
-            </>
+            )}
+          </div>
+        </aside>
+      )}
+      {open && (!owner || recipient) && (
+        <div className="conversation-pane">
+          {owner && selected && (
+            <header className="conversation-topbar">
+              <button type="button" className="conversation-back" onClick={() => choose('')} aria-label="Quay lại danh sách">
+                <ArrowLeft size={19} />
+              </button>
+              <span className="conversation-avatar" aria-hidden="true">{initials(selected.email)}</span>
+              <div>
+                <strong>{selected.email}</strong>
+                <span>Trao đổi với khách hàng</span>
+              </div>
+            </header>
           )}
-          {error && <p role="alert">{error}</p>}
+          <div
+            role="log"
+            ref={log}
+            aria-label="Nội dung hội thoại"
+            onScroll={(event) => {
+              const box = event.currentTarget
+              follow.current = box.scrollHeight - box.clientHeight - box.scrollTop < 64
+            }}
+          >
+            {embedded && !messages.length && (
+              <div className="chat-welcome">
+                <span aria-hidden="true"><Flower2 size={28} /></span>
+                <h3>Spa có thể giúp gì cho bạn?</h3>
+                <p>Hỏi về dịch vụ, giờ trống hoặc lịch hẹn của bạn.</p>
+              </div>
+            )}
+            {owner && !messages.length && (
+              <div className="chat-empty-state">
+                <span aria-hidden="true"><MessageCircle size={26} /></span>
+                <b>Chưa có tin nhắn</b>
+                <p>Gửi lời chào để bắt đầu hỗ trợ khách hàng.</p>
+              </div>
+            )}
+            {messages.map((message) => (
+              <div
+                key={message.id}
+                className={'chat-message ' + (message.owner === owner ? 'outgoing' : 'incoming')}
+              >
+                <small>
+                  {message.owner === owner ? 'Bạn' : message.owner ? 'Spa' : 'Khách'} ·{' '}
+                  <time dateTime={new Date(message.at).toISOString()}>
+                    {new Date(message.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}
+                  </time>
+                </small>
+                <p>{message.message}</p>
+              </div>
+            ))}
+          </div>
+          {error && <p className="chat-error" role="alert">{error}</p>}
+          <form
+            className="chat-compose"
+            onSubmit={async (event) => {
+              event.preventDefault()
+              if (sending || !draft.trim()) return
+              busy(true)
+              try {
+                follow.current = true
+                set(await call.current(path, { message: draft }))
+                edit('')
+                notice('')
+              } catch (e) {
+                notice((e as Error).message)
+              } finally {
+                busy(false)
+              }
+            }}
+          >
+            <label>
+              <span className="visually-hidden">Tin nhắn</span>
+              <textarea
+                placeholder="Nhập tin nhắn…"
+                rows={1}
+                maxLength={1000}
+                required
+                value={draft}
+                disabled={sending}
+                onChange={(event) => edit(event.target.value)}
+              />
+            </label>
+            <button type="submit" aria-label="Gửi tin nhắn" disabled={sending || !draft.trim()}>
+              <Send size={18} aria-hidden="true" />
+              <span>{sending ? 'Đang gửi' : 'Gửi'}</span>
+            </button>
+          </form>
         </div>
       )}
+      {open && owner && !recipient && (
+        <div className="conversation-placeholder">
+          <span aria-hidden="true"><MessageCircle size={30} /></span>
+          <h3>Chọn một cuộc trò chuyện</h3>
+          <p>Chọn khách hàng trong danh sách để đọc và trả lời tin nhắn.</p>
+        </div>
+      )}
+      {!owner && open && error && <p className="chat-error" role="alert">{error}</p>}
     </section>
   )
 }
