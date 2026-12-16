@@ -1,3 +1,5 @@
+import { BookingServices } from './BookingServices'
+import './booking-panel.css'
 import { TripMap } from './TripMap'
 import { lazy, Suspense, useState, useEffect } from 'react'
 import { imageUrl, ServiceImage } from './Media'
@@ -100,6 +102,9 @@ export function Results({
   login: () => void
   select: (value: Search) => void
 }) {
+  const [editingService, setEditingService] = useState(false)
+  const [byPerson, setByPerson] = useState(false)
+  const service = services[query.service]
   const [waitError, setWaitError] = useState('')
   const [waitSaved, setWaitSaved] = useState(false)
   const [waitBusy, setWaitBusy] = useState(false)
@@ -159,25 +164,28 @@ export function Results({
   const otherMode = query.mode === 'home' ? 'spa' : 'home'
   const alternative = !times.length && slots({ ...query, mode: otherMode }, now).length > 0
   return (
-    <>
-      <Switch query={query} update={update} showPrices />
-      <div className="selects">
-        <label>
-          Dịch vụ
-          <select
-            value={query.service}
-            onChange={(e) => update({ service: Number(e.target.value) })}
-          >
-            {services.map(
-              (item, index) =>
-                item.active && (
-                  <option value={index} key={index}>
-                    {item.name}
-                  </option>
-                ),
-            )}
-          </select>
-        </label>
+    <div className="booking-panel">
+      <section className="booking-config" aria-label="Thông tin lịch hẹn">
+        <div className="booking-current">
+          <div className="booking-current-heading">
+            <small>{service.category || 'Dịch vụ đã chọn'}</small>
+            <button className="booking-edit" aria-expanded={editingService}
+              onClick={() => setEditingService(!editingService)}>{editingService ? 'Đóng danh sách' : 'Đổi dịch vụ'}</button>
+          </div>
+          <h3>{service.name}</h3>
+          <span>{service.estimatedDuration ? 'Dự kiến ' : ''}{query.duration} phút</span>
+          {service.description && service.description !== service.name && <details>
+            <summary>Chi tiết dịch vụ</summary><p>{service.description}</p>
+          </details>}
+        </div>
+        {editingService && <BookingServices query={query} update={patch => {
+          update(patch)
+          setEditingService(false)
+        }}/>}
+      <div className="booking-fields">
+      <h3>Địa điểm</h3>
+      <Switch query={query} update={update} />
+      <div className="booking-area">
         <label>
           Khu vực
           <select value={query.area} onChange={(e) => update({ area: e.target.value as Area })}>
@@ -228,19 +236,18 @@ export function Results({
             ))}
         </div>
       )}
-      <Duration query={query} update={update} />
+      {service.minutes.length > 1 && <>
+        <h3>Thời lượng</h3>
+        <Duration query={query} update={update} />
+      </>}
       {catalog.bookingExtras && catalog.managedStaff && (
-        <label className="group-size-choice">
-          Số khách cùng đặt
-          <select
-            value={groupSize}
-            onChange={(event) => update({ partySize: Number(event.target.value), techId: undefined, techName: undefined })}
-          >
-            {[1, 2, 3, 4].map((size) => (
-              <option key={size} value={size}>{size === 1 ? '1 khách' : `${size} khách`}</option>
-            ))}
-          </select>
-        </label>
+        <fieldset className="booking-party">
+          <legend>Số khách cùng đặt</legend>
+          <div>{[1, 2, 3, 4].map(size => <button key={size} aria-pressed={groupSize === size}
+            onClick={() => update({ partySize: size, techId: undefined, techName: undefined })}>
+            {size} khách
+          </button>)}</div>
+        </fieldset>
       )}
       <When
         query={query}
@@ -249,20 +256,14 @@ export function Results({
         }
         dates={dates}
       />
-      <div className="result-total">
-        <MapPin />
-        <span>
-          {modes[query.mode]} · {query.area}
-        </span>
-        <strong>{needSpa ? 'Giá theo tiệm' : money(total)}</strong>
       </div>
-
-      <p className="muted">
-        Thanh toán trực tiếp sau buổi.{' '}
-        {managed
-          ? 'Giờ trống cập nhật mỗi 20 giây, cần điều phối duyệt.'
-          : 'Chọn giờ mong muốn để điều phối kiểm tra.'}
-      </p>
+      <div className="booking-total">
+        <span>Tổng dự kiến<small>{groupSize} khách · {modes[query.mode]}</small></span>
+        <strong>{needSpa ? 'Chọn tiệm để xem giá' : money(total)}</strong>
+      </div>
+      </section>
+      <section className="booking-times" aria-label="Lịch trống">
+      <div className="booking-day"><CalendarDays size={20}/><h3>{dayLabel(query.day || dates[0], dates[0])}</h3></div>
       {!catalog.accepting ? (
         <p className="notice">Đang tạm ngừng nhận lịch.</p>
       ) : needSpa ? (
@@ -279,38 +280,18 @@ export function Results({
         </p>
       ) : times.length > 0 ? (
         <>
-          <h3>
-            {managed && people.size > 0
-              ? groupSize > 1
-                ? `Chọn giờ cho nhóm ${groupSize} khách`
-                : 'Chọn kỹ thuật viên và giờ'
-              : managed
-                ? 'Chọn giờ hẹn'
-                : 'Giờ mong muốn'}
-          </h3>
-          {groupSize > 1 ? (
-            <p className="muted availability-hint">
-              Mỗi khách được ghép với kỹ thuật viên riêng. Nhóm được xác nhận cùng lúc.
-            </p>
-          ) : managed && people.size > 0 ? (
-            <p className="muted availability-hint">
-              Chọn giờ ngay trong hồ sơ của người bạn muốn đặt.
-            </p>
-          ) : (
-            <>
-              {managed && query.mode === 'home' && (
-                <small>Thêm ghim ở bước tiếp theo để ưu tiên người gần bạn.</small>
-              )}
-              <div className="pills">
-                {times.map((hour) => (
-                  <button key={hour} aria-label={'Chọn lúc ' + hour} onClick={() => choose(hour)}>
-                    {hour}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          {groupSize === 1 && Array.from(people.values()).map((o) => (
+          {groupSize === 1 && people.size > 0 && <div className="booking-tabs" role="group" aria-label="Cách chọn giờ">
+            <button aria-pressed={!byPerson} onClick={() => setByPerson(false)}>Theo giờ</button>
+            <button aria-pressed={byPerson} onClick={() => setByPerson(true)}>Theo kỹ thuật viên</button>
+          </div>}
+          {groupSize > 1 && <p>Mỗi khách có một kỹ thuật viên riêng. Chọn một giờ chung cho cả nhóm.</p>}
+          {(groupSize > 1 || !byPerson || !people.size) && <>
+            <h4>Giờ còn trống</h4>
+            <div className="pills">{times.map(hour => <button key={hour}
+              aria-label={'Chọn lúc ' + hour} onClick={() => choose(hour)}>{hour}</button>)}</div>
+            <small>Spa xác nhận sau khi bạn gửi yêu cầu đặt lịch.</small>
+          </>}
+          {groupSize === 1 && byPerson && Array.from(people.values()).map((o) => (
             <article key={o.techId} className="appointment">
               <div className="tech">
                 <TechnicianPhoto name={o.name || 'Kỹ thuật viên'} image={o.image} />
@@ -322,7 +303,9 @@ export function Results({
                   </small>
                 </div>
               </div>
-              {o.bio && <p>{o.bio}</p>}
+              {o.bio && !o.bio.startsWith('Dịch vụ phụ trách · ') && <details>
+                <summary>Giới thiệu</summary><p>{o.bio}</p>
+              </details>}
               <small className="availability-label">Giờ còn trống</small>
               <div className="pills">
                 {current?.slots.map((slot) => {
@@ -398,7 +381,8 @@ export function Results({
           </div>
         </div>
       )}
-    </>
+      </section>
+    </div>
   )
 }
 export function Summary({

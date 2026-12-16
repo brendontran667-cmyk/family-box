@@ -1,5 +1,5 @@
+import { BookingServices } from './BookingServices'
 import { useEffect, useRef, type ReactNode } from 'react'
-import { ServiceImage } from './Media'
 import {
   ArrowLeft,
   Building2,
@@ -238,24 +238,7 @@ export function Picker({
     )
   return (
     <>
-      {services.map(
-        (item, service) =>
-          item.active && (
-            <button
-              className="choice"
-              key={service}
-              aria-pressed={service === query.service}
-              onClick={() => update({ service })}
-            >
-              <ServiceImage id={service} />
-              <span>
-                {item.name}
-                <small>Từ {money(Math.min(...item[query.mode]))}</small>
-              </span>
-              {service === query.service && <Check />}
-            </button>
-          ),
-      )}
+      <BookingServices query={query} update={update} />
       <h3>Thời lượng</h3>
       <Duration query={query} update={update} />
       <div className="footer-actions">

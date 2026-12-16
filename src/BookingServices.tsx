@@ -1,0 +1,64 @@
+import { useId, useState } from 'react'
+import { Check, Search as SearchIcon } from 'lucide-react'
+import { money, services } from './booking'
+import type { Settings } from './Controls'
+
+const searchable = (value: string) =>
+  value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd').trim()
+
+export function BookingServices({ query, update }: Settings) {
+  const [term, setTerm] = useState('')
+  const heading = useId()
+  const groups = new Map<string, number[]>()
+  const search = searchable(term)
+  services.forEach((item, id) => {
+    if (!item.active) return
+    const group = item.category || 'Dịch vụ'
+    if (!searchable(item.name + ' ' + group).includes(search)) return
+    const ids = groups.get(group) || []
+    ids.push(id)
+    groups.set(group, ids)
+  })
+  return (
+    <div className="booking-services">
+      <label className="booking-search">
+        <SearchIcon size={18} aria-hidden="true" />
+        <input
+          type="search"
+          aria-label="Tìm dịch vụ"
+          placeholder="Tìm tên dịch vụ hoặc nhóm"
+          value={term}
+          onChange={(event) => setTerm(event.target.value)}
+        />
+      </label>
+      <div className="booking-options">
+        {Array.from(groups, ([group, ids], index) => (
+          <section key={group} aria-labelledby={heading + index}>
+            <h4 id={heading + index}>{group}</h4>
+            {ids.map((id) => {
+              const item = services[id]
+              const selected = id === query.service
+              return (
+                <button
+                  type="button"
+                  key={id}
+                  aria-pressed={selected}
+                  onClick={() => update({ service: id })}
+                >
+                  <span>{item.name}</span>
+                  <small>
+                    {item.minutes.length > 1 && 'Từ '}
+                    {money(Math.min(...item[query.mode]))}
+                    {item.unit && ' / ' + item.unit}
+                  </small>
+                  {selected && <Check size={16} aria-hidden="true" />}
+                </button>
+              )
+            })}
+          </section>
+        ))}
+        {!groups.size && <p role="status">Chưa tìm thấy dịch vụ phù hợp.</p>}
+      </div>
+    </div>
+  )
+}
