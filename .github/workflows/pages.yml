@@ -47,7 +47,5 @@ jobs:
           if [[ ! "$key" =~ ^[0-9a-f]{64}$ ]]; then
             openssl rand -hex 32 | tr -d '\n' | npx -y firebase-tools@latest functions:secrets:set AUTH_KEY --data-file=- --project tn-spa-bmt-667 --force
           fi
-      - name: Clean up deployment images after seven days
-        run: npx -y firebase-tools@latest functions:artifacts:setpolicy --location asia-southeast1 --days 7 --project tn-spa-bmt-667 --non-interactive
       - name: Deploy Firebase Hosting and Functions
         run: npx -y firebase-tools@latest deploy --only hosting,functions --project tn-spa-bmt-667 --non-interactive
