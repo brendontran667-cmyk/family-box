@@ -52,6 +52,7 @@ const names = {
         audit: 'Nhật ký quản trị',
         directory: 'Danh bạ khách hàng',
         costs: 'Chi phí và lợi nhuận',
+        chat: 'Tin nhắn',
       }
     : {}),
 }
@@ -1028,7 +1029,18 @@ function Panel() {
         )}
       </aside>
       <main>
-        {auth && <Support owner request={api} />}
+        {auth && view === 'chat' && (
+          <section className="messenger-page">
+            <div className="messenger-heading">
+              <div>
+                <div className="meta">HỖ TRỢ KHÁCH HÀNG</div>
+                <h2>Hộp thư</h2>
+              </div>
+              <span>Trả lời trực tiếp trong TN Spa</span>
+            </div>
+            <Support owner embedded request={api} />
+          </section>
+        )}
         <header>
           <div>
             <div className="meta">{c?.brand} · QUẢN TRỊ</div>

@@ -49,6 +49,20 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:10px;text
 @media(max-width:900px){aside{position:static;width:100%;padding:12px 16px;display:grid;grid-template-columns:1fr auto;align-items:center}.brand{font-size:24px;padding:0}aside a{grid-area:1/2;padding:6px}nav{display:flex;overflow:auto;grid-column:1/-1;margin-top:10px}nav button{padding:9px 12px;font-size:14px}main{margin:0;padding:20px 16px}h1{font-size:27px}.metric{padding:16px}}
 @media(max-width:540px){.grid{grid-template-columns:1fr;gap:12px}article,form.editor{padding:15px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric strong{font-size:18px}.filters select,.filters input{max-width:none}fieldset{min-width:0}.row>label{flex-basis:120px}}
 ${appearanceStyle}
+main:has(.messenger-page){padding:34px 38px;max-width:1360px}
+.messenger-page{height:calc(100dvh - 68px);min-height:480px;display:flex;flex-direction:column;background:#fff;border:1px solid #e6e9e4;border-radius:20px;overflow:hidden;box-shadow:0 8px 28px #233b2910}
+.messenger-heading{display:flex;align-items:center;justify-content:space-between;padding:20px 26px;border-bottom:1px solid #e9ece7}
+.messenger-heading h2{margin:2px 0 0;font:600 25px/1.3 Lora,Georgia,serif;color:#3b5142}
+.messenger-heading>span{color:#657568;font-size:13px}
+.messenger-page .guest-chat{display:grid;grid-template-columns:minmax(230px,310px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);flex:1;min-height:0}
+.messenger-page .guest-chat>label{grid-column:1;grid-row:1;margin:0;padding:20px 16px;background:#f7f8f5;border-right:1px solid #e5e9e2;color:#405344;font-weight:600}
+.messenger-page .guest-chat>label select{width:100%;margin-top:10px;padding:12px;border:1px solid #d9e0d7;border-radius:10px;background:white}
+.messenger-page .guest-chat [role=log]{grid-column:2;grid-row:1;min-height:0;overflow:auto;padding:26px clamp(18px,4vw,54px);background:#fbfcfa}
+.messenger-page .guest-chat .chat-compose{grid-column:2;grid-row:2;align-self:end;background:white;border-top:1px solid #edf0eb;padding:18px clamp(18px,4vw,54px) 22px}
+.messenger-page .guest-chat .chat-welcome{max-width:400px;margin:auto}
+.messenger-page .guest-chat .chat-message p{font-size:15px}
+.messenger-page .guest-chat>label:not(:has(select)){display:none}
+@media(max-width:900px){main:has(.messenger-page){padding:16px 12px}.messenger-page{height:calc(100dvh - 210px);min-height:430px}.messenger-heading{padding:16px}.messenger-heading>span{display:none}.messenger-page .guest-chat{grid-template-columns:minmax(0,1fr)}.messenger-page .guest-chat>label{grid-column:1;grid-row:1;padding:12px 14px;border-right:0;border-bottom:1px solid #e5e9e2}.messenger-page .guest-chat>label select{margin-top:5px}.messenger-page .guest-chat [role=log]{grid-column:1;grid-row:2;padding:18px 14px}.messenger-page .guest-chat .chat-compose{grid-column:1;grid-row:3;padding:12px 14px max(14px,env(safe-area-inset-bottom))}}
 ${typeof __MAIL_CSS__ !== 'undefined' ? __MAIL_CSS__ : ''}
 .login .notice{color:#155441}.login .link{color:#155441}
 @media(max-width:900px){.owner-exit{grid-area:1/2;padding:6px}.login{margin:5vh auto;padding:22px}}
