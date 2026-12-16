@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { check } from './auth.js'
 import { alertTechnician } from './push.js'
+import { notifyWaitlist } from './waitlist.js'
 
 const issuer = 'https://token.actions.githubusercontent.com'
 const publicKeys = createRemoteJWKSet(new URL(issuer + '/.well-known/jwks'))
@@ -43,27 +44,29 @@ export async function reminders(env, now) {
     )
     .sort((a, b) => a.start_at - b.start_at)
     .slice(0, 5)
-  if (!due.length) return { ok: true }
-  await store.save(
-    ...due.map((b) => ['bookings/' + b.id, { ...b, remindedStart: b.start_at }, true]),
-  )
-  const sent = await Promise.allSettled(
-    due.map((b) =>
-      alertTechnician(env, b, 'Bạn có ca sắp tới. Mở ứng dụng để xem giờ và địa điểm.'),
-    ),
-  )
-  for (const [i, outcome] of sent.entries()) {
-    if (outcome.status === 'fulfilled') continue
-    const key = 'bookings/' + due[i].id
-    await store.begin()
-    const current = await store.get(key)
-    if (current?.remindedStart === due[i].start_at)
-      await store.save([key, { ...current, remindedStart: null }, true])
+  if (due.length) {
+    await store.save(
+      ...due.map((b) => ['bookings/' + b.id, { ...b, remindedStart: b.start_at }, true]),
+    )
+    const sent = await Promise.allSettled(
+      due.map((b) =>
+        alertTechnician(env, b, 'Bạn có ca sắp tới. Mở ứng dụng để xem giờ và địa điểm.'),
+      ),
+    )
+    for (const [i, outcome] of sent.entries()) {
+      if (outcome.status === 'fulfilled') continue
+      const key = 'bookings/' + due[i].id
+      await store.begin()
+      const current = await store.get(key)
+      if (current?.remindedStart === due[i].start_at)
+        await store.save([key, { ...current, remindedStart: null }, true])
+    }
+    check(
+      sent.every((r) => r.status === 'fulfilled'),
+      503,
+      'Chưa gửi được toàn bộ lời nhắc.',
+    )
   }
-  check(
-    sent.every((r) => r.status === 'fulfilled'),
-    503,
-    'Chưa gửi được toàn bộ lời nhắc.',
-  )
-  return { ok: true }
+  const waitlist = await notifyWaitlist(env, now, 5)
+  return { ok: true, waitlist }
 }

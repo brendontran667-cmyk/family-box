@@ -89,7 +89,7 @@ export function Switch({ query, update, showPrices = false }: Settings & { showP
           <span>
             {modes[mode]}
             {showPrices && (
-              <small>{money(price(query.service, mode, query.duration, query.spaId))}</small>
+              <small>{money(price(query.service, mode, query.duration, query.spaId, query.partySize ?? 1))}</small>
             )}
           </span>
         </button>

@@ -42,6 +42,9 @@ import { move, observe, mailReady } from './phase4.js'
 import { trip } from './trip.js'
 import { chat } from './chat.js'
 import { costs, directory } from './operations.js'
+import { addWaitlist, listWaitlist, removeWaitlist } from './waitlist.js'
+import { managePromotions, quoteBooking } from './promotions.js'
+import { manageAccess, roleAllows, roleFor, scopedBusiness, scopedOrders } from './access.js'
 export default {
   async fetch(request, env) {
     const { pathname: path, origin: host } = new URL(request.url)
@@ -107,18 +110,29 @@ export default {
               request.headers.get('oai-authenticated-user-email')?.toLowerCase() ===
                 env.OWNER_EMAIL)
         )
+        const role = owner ? { role: 'owner' } : firebase ? await roleFor(env.store, emailUser.email) : null
         if (path === '/admin' && method === 'GET')
           return adminPage(
-            owner,
+          owner || !!role,
             env.ADMIN_JS,
             (await settings(env)).brand,
             new URL(request.url).searchParams.get('view'),
           )
         check(
-          owner && (method === 'GET' ? !origin || origin === host : origin === host),
+          (owner || roleAllows(role, path, method)) &&
+            (method === 'GET' ? !origin || origin === host : origin === host),
           403,
-          'Chỉ chủ sở hữu được thực hiện thao tác này.',
+          'Tài khoản không có quyền thực hiện thao tác này.',
         )
+        const assertOrderScope = async (id) => {
+          if (role?.role !== 'partner') return
+          const row = await env.store.get('bookings/' + id)
+          check(
+            row?.mode === 'spa' && row.detail?.spaId === role.spaId,
+            403,
+            'Đơn không thuộc spa được giao cho tài khoản này.',
+          )
+        }
         if (
           firebase &&
           path.startsWith('/ops/trip/') &&
@@ -199,15 +213,32 @@ export default {
               .sort((a, b) => b.at - a.at)
               .slice(0, 200),
           })
+        if (firebase && path === '/ops/promotions' && ['GET', 'POST'].includes(method)) {
+          if (method === 'POST') await env.store.begin()
+          return reply(await managePromotions(env.store, method === 'POST' ? await input(request) : null, now))
+        }
+        if (firebase && path === '/ops/access' && ['GET', 'POST'].includes(method)) {
+          check(owner, 403, 'Chỉ chủ sở hữu được quản lý tài khoản phụ.')
+          if (method === 'POST') await env.store.begin()
+          return reply(await manageAccess(env.store, method === 'POST' ? await input(request) : null, await settings(env), now))
+        }
+        if (firebase && method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/move$/.test(path)) {
+          const id = path.split('/')[2]
+          await assertOrderScope(id)
+          await env.store.begin()
+          observe(env, path, emailUser.email, now)
+          return reply(await move(env, id, null, await input(request), now))
+        }
         if (firebase && method === 'POST') {
           await env.store.begin()
           observe(env, path, emailUser.email, now)
-          if (/^\/ops\/[0-9a-f-]{36}\/move$/.test(path))
-            return reply(await move(env, path.split('/')[2], null, await input(request), now))
         }
         if (firebase && path === '/ops/identity' && method === 'GET')
-          return reply({ email: emailUser.email })
-        if (path === '/ops/config' && method === 'GET') return reply(await settings(env))
+          return reply({ email: emailUser.email, role: role?.role ?? 'owner', spaId: role?.spaId ?? null })
+        if (path === '/ops/config' && method === 'GET') {
+          const c = await settings(env)
+          return reply(owner ? c : scopedBusiness(c, role))
+        }
         if (path.startsWith('/ops/media/') && method === 'GET')
           return await readImage(
             env,
@@ -223,16 +254,19 @@ export default {
         if (path === '/ops/report' && method === 'GET')
           return reply(await report(env, new URL(request.url).searchParams.get('month')))
         if (path === '/ops/orders' && method === 'GET')
-          return reply(await list(env, null, now, true))
+          return reply(scopedOrders(await list(env, null, now, true), role))
         if (method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/cancel$/.test(path))
           return reply(await cancelByOwner(env, path.split('/')[2], now))
         if (method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/collect$/.test(path))
           return reply(await collect(env, path.split('/')[2], await input(request), now))
         if (method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/settle$/.test(path))
           return reply(await settle(env, path.split('/')[2], now, await input(request)))
-        if (path === '/ops' && method === 'GET') return reply(await list(env, null, now))
-        if (/^\/ops\/[0-9a-f-]{36}$/.test(path) && method === 'POST')
+        if (path === '/ops' && method === 'GET')
+          return reply(scopedOrders(await list(env, null, now), role))
+        if (/^\/ops\/[0-9a-f-]{36}$/.test(path) && method === 'POST') {
+          await assertOrderScope(path.slice(5))
           return reply(await decide(env, path.slice(5), await input(request), now))
+        }
         return reply({ error: 'Không tìm thấy.' }, 404)
       }
       if (path === '/' && method === 'GET')
@@ -367,8 +401,20 @@ export default {
         }
         return reply([...ids])
       }
+      if (firebase && path === '/waitlist' && method === 'GET')
+        return reply(await listWaitlist(env.store, user.id, now))
+      if (firebase && path === '/waitlist' && method === 'POST') {
+        await env.store.begin()
+        return reply(await addWaitlist(env, user.id, await input(request), now), 201)
+      }
+      if (firebase && method === 'POST' && /^\/waitlist\/[0-9a-f-]{36}\/cancel$/.test(path)) {
+        await env.store.begin()
+        return reply(await removeWaitlist(env.store, user.id, path.split('/')[2]))
+      }
       if (firebase && method === 'POST' && path === '/identity')
         return reply(await saveCustomer(env.store, user, now))
+      if (firebase && method === 'POST' && path === '/quote')
+        return reply(await quoteBooking(env, user.id, await input(request), now))
       if (firebase && method === 'POST' && path === '/link-legacy')
         return reply(await linkLegacy(env, ip, await input(request), now, user.id))
       if (firebase && method === 'POST' && path === '/bookings')

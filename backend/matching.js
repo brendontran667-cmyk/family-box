@@ -40,10 +40,20 @@ export function working(p, day, hour, end) {
 }
 export async function schedule(env, from, to) {
   if (env.store) {
-    const rows = await env.store.query('bookings', 'end_at', 'GREATER_THAN', from - 86400000)
-    return rows
+    const [rows, holds] = await Promise.all([
+      env.store.query('bookings', 'end_at', 'GREATER_THAN', from - 86400000),
+      env.store.query('holds', 'start_at', 'GREATER_THAN', from - 86400000),
+    ])
+    const booked = rows
       .filter((b) => b.status === 'confirmed' && b.start_at < to + 86400000)
       .map((b) => ({ ...b, ...b.detail }))
+    const reserved = holds
+      .filter(
+        (hold) =>
+          hold.expires_at > Date.now() && hold.start_at < to + 86400000 && hold.end_at > from - 86400000,
+      )
+      .map((hold) => ({ ...hold, status: 'confirmed' }))
+    return [...booked, ...reserved]
   }
   return (
     await env.DB.prepare(

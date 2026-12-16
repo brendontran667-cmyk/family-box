@@ -18,7 +18,12 @@ export async function move(env, id, customer, body, now) {
     409,
     'Lịch không còn có thể đổi.',
   )
-  const original = row.change
+  check(
+    (row.detail?.groupSize ?? 1) === 1,
+    409,
+    'Đặt nhóm cần được điều phối cùng lúc. Vui lòng liên hệ spa để đổi lịch cho cả nhóm.',
+  )
+  const original = row.change?.expiresAt > now ? row.change : null
   if (owner)
     check(
       original && body.ref === original.ref && typeof body.approve === 'boolean',
@@ -30,11 +35,13 @@ export async function move(env, id, customer, body, now) {
     await limit(env, 'move:' + customer, 8, 3600000, now)
   }
   const { day, hour } = owner ? original : body
-  const next = { ...row, updated_at: now }
+  const next = { ...row, change: original, updated_at: now }
   if (owner && !body.approve) {
     next.change = null
     next.moveNotice = 'Yêu cầu đổi giờ bị từ chối. Lịch cũ vẫn giữ nguyên.'
   } else {
+    if (owner)
+      check(original.expiresAt > now, 409, 'Thời gian giữ giờ mới đã hết. Khách cần gửi lại yêu cầu.')
     check(
       typeof day === 'string' &&
         typeof hour === 'string' &&
@@ -49,10 +56,11 @@ export async function move(env, id, customer, body, now) {
       end = start + row.duration * 60000
     const slots = await availableTimes(env, c, b, now, b.lat == null ? null : b, id)
     const tech = row.status === 'confirmed' ? b.techId : b.preferred
+    const option = slots[0]?.options.find(
+      (o) => (tech == null || o.techId === tech) && (b.spaId == null || o.spaId === b.spaId),
+    )
     check(
-      slots[0]?.options.some(
-        (o) => (tech == null || o.techId === tech) && (b.spaId == null || o.spaId === b.spaId),
-      ),
+      option,
       409,
       'Kỹ thuật viên hoặc phòng chưa trống giờ này. Vui lòng chọn giờ khác.',
     )
@@ -81,11 +89,30 @@ export async function move(env, id, customer, body, now) {
         moveNotice: 'Đã đổi giờ từ ' + row.hour + ' ngày ' + row.day + '.',
       })
     } else {
-      next.change = { day, hour, ref: crypto.randomUUID() }
-      next.moveNotice = 'Đang chờ duyệt đổi giờ. Lịch cũ vẫn giữ nguyên.'
+      const ref = crypto.randomUUID()
+      const expiresAt = now + 15 * 60000
+      next.change = { day, hour, ref, expiresAt }
+      next.moveNotice = 'Đang chờ duyệt đổi giờ. Giờ mới được giữ trong 15 phút; lịch cũ vẫn giữ nguyên.'
+      await store.save(
+        ['bookings/' + id, next, true],
+        [
+          'holds/' + id,
+          {
+            id,
+            booking: id,
+            mode: b.mode,
+            spaId: option.spaId,
+            techId: option.techId,
+            start_at: start,
+            end_at: end,
+            expires_at: expiresAt,
+          },
+        ],
+      )
+      return { id, expiresAt }
     }
   }
-  await store.save(['bookings/' + id, next, true])
+  await store.save(['bookings/' + id, next, true], ['holds/' + id, null])
   return { id }
 }
 
@@ -103,7 +130,7 @@ export async function notify(env, row, event, eventId) {
         row.change.hour +
         ' ngày ' +
         row.change.day +
-        '. Giờ cũ được giữ đến khi duyệt.'
+        '. Giờ mới được giữ trong 15 phút; lịch cũ vẫn giữ đến khi duyệt.'
       : ''
   const title = event + ' · #' + code
   const deliveries = await Promise.allSettled(

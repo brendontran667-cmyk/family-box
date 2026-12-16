@@ -29,6 +29,7 @@ import { Guide, History, Results, Checkout, Cancel, Receipt } from './Schedule'
 import { Auth } from './Auth'
 import { EmailForm } from './EmailForm'
 import { LinkHistory } from './LinkHistory'
+import { Waitlist } from './Waitlist'
 import { imageUrl, ServiceImage } from './Media'
 import { api, currentSession, persist, LoginRequired, type Session } from './api'
 
@@ -561,6 +562,8 @@ export default function App() {
               {...settings}
               dates={dates}
               now={now}
+              session={session}
+              login={() => setView('history')}
               select={(b) => {
                 setQuery(b)
                 setView('review')
@@ -600,7 +603,7 @@ export default function App() {
               </>
             )}
           {session && view === 'review' && (
-            <Checkout booking={query} today={dates[0]} send={save} busy={busy} error={error} />
+            <Checkout booking={query} today={dates[0]} session={session} send={save} busy={busy} error={error} />
           )}
           {selected && view === 'booked' && (
             <Receipt booking={selected} today={dates[0]} history={() => setView('history')} />
@@ -638,6 +641,7 @@ export default function App() {
               {session.email && (
                 <LinkHistory session={session} refresh={() => setRefresh((n) => n + 1)} />
               )}
+              {session.email && <Waitlist session={session} />}
               {loading ? (
                 <p role="status">Đang tải lịch…</p>
               ) : error ? (

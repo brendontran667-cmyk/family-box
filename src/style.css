@@ -696,6 +696,42 @@ select {
   text-align: center;
   padding-block: 24px;
 }
+.waitlist-list {
+  margin: 18px 0 24px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.waitlist-list h3 {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.waitlist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+}
+.waitlist-row > div {
+  min-width: 0;
+}
+.waitlist-row small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.waitlist-row small svg {
+  width: 15px;
+  height: 15px;
+  color: var(--green);
+}
+.waitlist-row .icon {
+  width: 36px;
+  height: 36px;
+}
 .empty > svg {
   width: 42px;
   height: 42px;
@@ -789,3 +825,6 @@ select {
 .guest-chat .chat-compose button { min-height: 44px; display: inline-flex; align-items:center; justify-content:center; gap: 7px; padding: 0 15px; border-radius: 12px; background: #315747; color: white; font-weight: 600; }
 .guest-chat .chat-compose button:disabled { background: #e5eae2; color: #586557; }
 .guest-chat [role="alert"] { padding: 0 20px 12px; color: #92351c; }
+.group-assignment-list { display: grid; gap: 8px; margin: 12px 0; }
+.group-assignment-list > div { display: flex; align-items: center; gap: 8px; }
+.group-assignment-list img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
