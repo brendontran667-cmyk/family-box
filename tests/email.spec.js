@@ -309,3 +309,39 @@ test('KTV mobile login, accept a shift and open directions, calendar, income, no
   await click(page, 'Thông báo')
   await expect(page.getByText(/Cài lên màn hình chính/).first()).toBeVisible()
 })
+
+test('customer chat keeps its composer visible on mobile and desktop', async ({ page }) => {
+  const auth = await stub(page)
+  auth.verify()
+  const c = publicConfig(await settings(database()))
+  await page.route('**/catalog', (r) => r.fulfill({ json: { ...c, firebase: web } }))
+  await page.route('**/identity', (r) => r.fulfill({ json: { id: user.localId, email } }))
+  await page.route('**/favorites', (r) => r.fulfill({ json: [] }))
+  let messages = []
+  await page.route('**/chat', (r) => {
+    if (r.request().method() === 'POST')
+      messages = [
+        { id: 'm1', at: Date.now(), owner: false, message: r.request().postDataJSON().message },
+        { id: 'm2', at: Date.now(), owner: true, message: 'Spa đã nhận được tin của bạn.' },
+      ]
+    return r.fulfill({ json: messages })
+  })
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto('./?chat=1')
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Mật khẩu', { exact: true }).fill('ExampleTestOnly')
+  await click(page, 'Đăng nhập')
+  const chat = page.locator('.guest-chat')
+  await expect(chat.getByText('Spa có thể giúp gì cho bạn?')).toBeVisible()
+  await expect(chat.getByRole('button', { name: 'Gửi' })).toBeDisabled()
+  await chat.getByRole('textbox').fill('Tôi muốn hỏi về dịch vụ.')
+  await chat.getByRole('button', { name: 'Gửi' }).click()
+  await expect(chat.locator('.incoming')).toContainText('Spa đã nhận được tin')
+  await expect(chat.locator('.outgoing')).toContainText('Tôi muốn hỏi')
+  for (const width of [360, 1280]) {
+    await page.setViewportSize({ width, height: 740 })
+    const box = await chat.getByRole('button', { name: 'Gửi' }).boundingBox()
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    expect(box.y + box.height).toBeLessThanOrEqual(740)
+  }
+})

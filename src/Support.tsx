@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
+import { Flower2, Send } from 'lucide-react'
 type Message = { id: string; message: string; owner: boolean; at: number }
 export function Support({
   owner = false,
@@ -17,6 +18,12 @@ export function Support({
     [error, notice] = useState(''),
     [sending, busy] = useState(false)
   const call = useRef(request)
+  const log = useRef<HTMLDivElement>(null)
+  const follow = useRef(true)
+  const latest = messages.at(-1)?.id
+  useEffect(() => {
+    if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight
+  }, [latest, open])
   call.current = request
   const path = owner ? 'chat/' + recipient : '/chat'
   useEffect(() => {
@@ -46,7 +53,7 @@ export function Support({
     }
   }, [open, owner, path, recipient])
   return (
-    <section aria-label="Tin nhắn hỗ trợ">
+    <section className={embedded ? 'guest-chat' : undefined} aria-label="Tin nhắn hỗ trợ">
       {!embedded && (
         <button type="button" onClick={() => show(!open)}>
           {open ? 'Đóng trò chuyện' : 'Nhắn tin với ' + (owner ? 'khách hàng' : 'spa')}
@@ -77,19 +84,50 @@ export function Support({
           )}
           {(!owner || recipient) && (
             <>
-              <div role="log">
+              <div
+                role="log"
+                ref={log}
+                aria-label="Nội dung hội thoại"
+                onScroll={(e) => {
+                  const box = e.currentTarget
+                  follow.current = box.scrollHeight - box.clientHeight - box.scrollTop < 64
+                }}
+              >
+                {embedded && !messages.length && (
+                  <div className="chat-welcome">
+                    <span aria-hidden="true">
+                      <Flower2 size={30} />
+                    </span>
+                    <h3>Spa có thể giúp gì cho bạn?</h3>
+                    <p>Hỏi về dịch vụ, giờ trống hoặc lịch hẹn của bạn.</p>
+                  </div>
+                )}
                 {messages.map((m) => (
-                  <p key={m.id}>
-                    <strong>{m.owner ? 'Spa' : 'Khách'}</strong> · {m.message}
-                  </p>
+                  <div
+                    key={m.id}
+                    className={'chat-message ' + (m.owner === owner ? 'outgoing' : 'incoming')}
+                  >
+                    <small>
+                      {m.owner === owner ? 'Bạn' : m.owner ? 'Spa' : 'Khách'} ·{' '}
+                      <time dateTime={new Date(m.at).toISOString()}>
+                        {new Date(m.at).toLocaleTimeString('vi-VN', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </time>
+                    </small>
+                    <p>{m.message}</p>
+                  </div>
                 ))}
               </div>
               <form
+                className="chat-compose"
                 onSubmit={async (e) => {
                   e.preventDefault()
                   if (sending || !draft.trim()) return
                   busy(true)
                   try {
+                    follow.current = true
                     set(await call.current(path, { message: draft }))
                     edit('')
                     notice('')
@@ -101,8 +139,10 @@ export function Support({
                 }}
               >
                 <label>
-                  Tin nhắn
+                  <span>Tin nhắn</span>
                   <textarea
+                    placeholder="Nhập tin nhắn…"
+                    rows={2}
                     maxLength={1000}
                     required
                     value={draft}
@@ -110,7 +150,10 @@ export function Support({
                     onChange={(e) => edit(e.target.value)}
                   />
                 </label>
-                <button disabled={sending}>Gửi</button>
+                <button disabled={sending || !draft.trim()}>
+                  <Send size={16} aria-hidden="true" />
+                  {sending ? 'Đang gửi' : 'Gửi'}
+                </button>
               </form>
             </>
           )}
