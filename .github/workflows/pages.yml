@@ -38,13 +38,11 @@ jobs:
       - name: Store Firebase runtime secrets
         env:
           FIREBASE_WEB: ${{ secrets.TN_FIREBASE_WEB }}
-          AUTH_KEY: ${{ secrets.TN_AUTH_KEY }}
           RESEND_API_KEY: ${{ secrets.TN_RESEND_API_KEY }}
           RESEND_FROM: ${{ secrets.TN_RESEND_FROM }}
         run: |
           set -euo pipefail
           test -n "$FIREBASE_WEB" || { echo 'Missing GitHub secret TN_FIREBASE_WEB'; exit 1; }
-          test -n "$AUTH_KEY" || { echo 'Missing GitHub secret TN_AUTH_KEY'; exit 1; }
           set_secret() {
             local name="$1" value="$2" current
             if [ -z "$value" ]; then value='__DISABLED__'; fi
@@ -53,6 +51,8 @@ jobs:
               printf '%s' "$value" | npx -y firebase-tools@latest functions:secrets:set "$name" --data-file=- --project tn-spa-bmt-667 --force >/dev/null
             fi
           }
+          AUTH_KEY="$(npx -y firebase-tools@latest functions:secrets:access AUTH_KEY --project tn-spa-bmt-667 2>/dev/null || true)"
+          if [ -z "$AUTH_KEY" ]; then AUTH_KEY="$(openssl rand -hex 32)"; fi
           set_secret FIREBASE_WEB "$FIREBASE_WEB"
           set_secret AUTH_KEY "$AUTH_KEY"
           set_secret RESEND_API_KEY "$RESEND_API_KEY"

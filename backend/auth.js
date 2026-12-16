@@ -8,7 +8,8 @@ async function sign(key, data, hash = 'SHA-256') {
   const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash }, false, ['sign'])
   return new Uint8Array(await crypto.subtle.sign('HMAC', k, data))
 }
-export const derive = (env, label) => sign(utf8.encode(env.AUTH_KEY), utf8.encode(label))
+export const derive = (env, label) =>
+  sign(utf8.encode(env.AUTH_KEY), utf8.encode(label))
 const seed = async (env, id) => (await derive(env, 'totp:v1:' + id)).slice(0, 20)
 const digest = async (env, token) => hex(await derive(env, 'session:' + token))
 function base32(bytes) {

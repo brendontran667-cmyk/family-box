@@ -3,10 +3,15 @@ import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { defineSecret } from 'firebase-functions/params'
 import { initializeApp, getApps } from 'firebase-admin/app'
 import { getMessaging } from 'firebase-admin/messaging'
+import { getFirestore } from 'firebase-admin/firestore'
+import { adminFirestore } from './firestore-admin.js'
 import worker, { runScheduledReminders } from './worker.bundle.js'
 
 const adminApp = getApps()[0] || initializeApp()
 const messaging = getMessaging(adminApp)
+const database = getFirestore(adminApp)
+database.settings({ ignoreUndefinedProperties: true })
+const store = adminFirestore(database)
 
 const FIREBASE_WEB = defineSecret('FIREBASE_WEB')
 const AUTH_KEY = defineSecret('AUTH_KEY')
@@ -26,6 +31,7 @@ const runtimeEnv = () => {
   return {
     FIREBASE_WEB: value(FIREBASE_WEB),
     AUTH_KEY: value(AUTH_KEY),
+    store,
     OWNER_EMAIL: 'brendontran667@gmail.com',
     RESEND_API_KEY: value(RESEND_API_KEY),
     RESEND_FROM: value(RESEND_FROM),

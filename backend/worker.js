@@ -80,7 +80,7 @@ export default {
       check(firebase || env.LOCAL_ORIGIN, 503, 'Chưa cấu hình Firebase.')
       if (firebase && method !== 'OPTIONS' && path !== '/') {
         check(env.AUTH_KEY?.length >= 64, 503, 'Máy chủ chưa sẵn sàng.')
-        const store = firestore(env)
+        const store = env.store || firestore(env)
         env = { ...env, DB: undefined, BUCKET: photos(store), store }
       }
       if (firebase && method === 'POST' && path === '/internal/ktv-reminders') {
@@ -283,7 +283,11 @@ export default {
           'Access-Control-Max-Age': '600',
         })
       if (method === 'OPTIONS') return new Response(null, { status: 204, headers: header })
-      check((firebase || env.DB) && env.AUTH_KEY?.length >= 64, 503, 'Dịch vụ chưa sẵn sàng.')
+      check(
+        (firebase || env.DB) && env.AUTH_KEY?.length >= 64,
+        503,
+        'Dịch vụ chưa sẵn sàng.',
+      )
       if (path === '/health' && method === 'GET') {
         if (firebase) {
           await settings(env)
@@ -446,6 +450,6 @@ export default {
 }
 
 export async function runScheduledReminders(env, now = Date.now()) {
-  const store = firestore(env)
+  const store = env.store || firestore(env)
   return reminders({ ...env, DB: undefined, BUCKET: photos(store), store }, now)
 }
