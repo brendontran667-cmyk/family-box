@@ -60,7 +60,7 @@ Chưa có hồ sơ đối tác thì điều phối nhập tên người phục v
 
 1. Chọn hình thức, dịch vụ, khu vực, ngày giờ và tiệm nếu có. Khung giờ hiển thị theo giờ Việt Nam. Chọn kỹ thuật viên cụ thể hoặc chọn giờ để hệ thống gợi ý. Ca trống được kiểm tra định kỳ mỗi 20 giây và kiểm tra lại trước khi duyệt.
 2. Chọn **Lần đầu? Tạo tài khoản**. Điền email và mật khẩu ít nhất 8 ký tự. Mở liên kết Firebase gửi, rồi quay lại chọn **Tôi đã xác nhận email**. Kiểm tra thư rác hoặc bấm **Gửi lại email xác nhận** nếu cần.
-3. Khi quay lại, dùng email và mật khẩu. Nếu từng dùng Authenticator, đăng nhập bằng email đã xác minh rồi vào **Lịch hẹn của tôi → Liên kết lịch cũ từ Authenticator**. Nhập mã tài khoản 16 ký tự và OTP để chuyển lịch một lần sang email này.
+3. Khi quay lại, dùng email và mật khẩu. Nếu không thấy lịch cũ trong tài khoản, liên hệ spa để được hỗ trợ kiểm tra.
 4. Nhập họ tên và số điện thoại liên hệ. Nếu đặt tại nhà, nhập địa chỉ và tùy chọn ghim bản đồ. Định vị chỉ chạy khi bấm nút. Các ô bản đồ khu vực đang xem do [OpenStreetMap](https://www.openstreetmap.org/copyright) cung cấp.
 5. Mở **Lịch hẹn của tôi** để tải lại trạng thái, hủy hoặc đặt lại. Đơn chờ duyệt được hủy miễn phí. Với lịch đã xác nhận, phí hủy hiển thị chỉ là dự kiến, hệ thống không trừ tiền.
 

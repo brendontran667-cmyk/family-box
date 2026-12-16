@@ -29,7 +29,6 @@ import { Finder, Modal, Picker, Switch, titles, type Field } from './Controls'
 import { Guide, History, Results, Checkout, Cancel, Receipt } from './Schedule'
 import { Auth } from './Auth'
 import { EmailForm } from './EmailForm'
-import { LinkHistory } from './LinkHistory'
 import { Waitlist } from './Waitlist'
 import { imageUrl, ServiceImage } from './Media'
 import { api, currentSession, persist, LoginRequired, type Session } from './api'
@@ -659,9 +658,6 @@ export default function App() {
                 <button className="link" onClick={() => setView('phone')}>
                   Cài ứng dụng & thông báo
                 </button>
-              )}
-              {session.email && (
-                <LinkHistory session={session} refresh={() => setRefresh((n) => n + 1)} />
               )}
               {catalog.bookingExtras && session.email && <Waitlist session={session} />}
               {loading ? (

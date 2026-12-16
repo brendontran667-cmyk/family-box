@@ -877,7 +877,7 @@ export function Guide() {
       {catalog.firebase ? (
         <p>
           Tạo tài khoản bằng email và mật khẩu. Mở liên kết xác nhận trong thư, rồi quay lại để tiếp
-          tục. Nếu có lịch cũ, hãy liên kết Authenticator trong mục Lịch hẹn của tôi.
+          tục.
         </p>
       ) : (
         <p>

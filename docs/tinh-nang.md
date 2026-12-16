@@ -28,7 +28,7 @@ Thông báo hiển thị trạng thái chung. Chạm vào thông báo để mở
 | Tính năng | Tình trạng sử dụng |
 |---|---|
 | Xem danh mục, mô tả, ảnh, giá và thời lượng | Dùng được. Có toàn thân, cổ vai gáy, chân và đá nóng. Giá riêng của tiệm được áp dụng khi chọn tiệm. |
-| Đăng ký, xác nhận email, đăng nhập, đặt lại mật khẩu | Dùng được với Firebase. Có thể liên kết lịch Authenticator cũ một lần. |
+| Đăng ký, xác nhận email, đăng nhập, đặt lại mật khẩu | Dùng được với Firebase. Tài khoản đăng nhập bằng email đã xác minh. |
 | Đặt tại nhà | Có ca ở vùng trung tâm. Sau khi gửi cần chủ spa duyệt. Đặt trước 60 phút theo cấu hình. |
 | Đặt tại tiệm | Có chức năng chọn tiệm và phòng trống. Cần gán KTV tại 56 Thủ Khoa Huân trước khi nhận ca. Đặt trước 15 phút. |
 | Bản đồ, ghim, dùng vị trí hiện tại | Dùng được khi cho phép định vị hoặc tự ghim. 5 tâm vùng tham khảo, bán kính 4–5 km. 4 vùng ngoài trung tâm chưa được gán người. |
