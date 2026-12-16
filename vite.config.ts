@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 import { assets } from './pwa/assets.mjs'
-const files = assets()
+const files = { ...assets(), ...assets(true) }
 export default defineConfig({
   // Keep assets relative so previews and the hosted app work at any base path.
   base: './',

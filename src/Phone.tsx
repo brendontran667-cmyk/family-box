@@ -34,9 +34,9 @@ export function startPhone(admin = false) {
     window.dispatchEvent(new Event('install-ready'))
   })
   if (!('serviceWorker' in navigator)) return
-  messagingRegistration = navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/', updateViaCache: 'none' })
+  messagingRegistration = navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/firebase-cloud-messaging-push-scope/', updateViaCache: 'none' })
   registration = navigator.serviceWorker
-    .register(admin ? '/admin-sw.js' : './sw.js', { updateViaCache: 'none' })
+    .register(admin ? '/admin-sw.js' : './sw.js', { ...(admin ? { scope: '/admin' } : {}), updateViaCache: 'none' })
     .then(async (reg) => {
       if (reg.active) return reg
       const worker = reg.installing || reg.waiting
