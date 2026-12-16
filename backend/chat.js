@@ -5,7 +5,16 @@ export async function chat(env, user, owner, path, body, now) {
   const id = owner ? path.split('/')[3] : user.id
   if (owner && !id && !body) {
     const threads = await env.store.query('supportThreads', 'updated', 'GREATER_THAN', 0)
-    return threads.sort((a, b) => b.updated - a.updated).map(({ id, email }) => ({ id, email }))
+    return threads.sort((a, b) => b.updated - a.updated).map(({ id, email, messages, updated }) => {
+      const latest = messages?.at(-1)
+      return {
+        id,
+        email,
+        preview: latest?.message ?? '',
+        lastAt: latest?.at ?? updated,
+        lastOwner: latest?.owner ?? false,
+      }
+    })
   }
   check(typeof id === 'string' && /^[\w-]{1,128}$/.test(id), 400, 'Hội thoại không hợp lệ.')
   const key = 'supportThreads/' + id
