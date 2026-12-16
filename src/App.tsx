@@ -1,3 +1,4 @@
+import { PartnerSpas } from './PartnerSpas'
 import { ServiceDetails } from './ServiceDetails'
 import { ServiceCatalog } from './ServiceCatalog'
 import { Support } from './Support'
@@ -353,6 +354,7 @@ export default function App() {
       <a href="#dich-vu" onClick={close}>
         Dịch vụ
       </a>
+      {catalog.spas.length > 0 && <a href="#spa-lien-ket" onClick={close}>Spa liên kết</a>}
       <button onClick={() => setView('history')}>{session ? 'Tài khoản' : 'Đăng nhập'}</button>
       <button onClick={() => setView('guide')}>Cách đặt lịch</button>
       {view === 'menu' && (
@@ -428,6 +430,10 @@ export default function App() {
         </section>
         <ServiceCatalog mode={query.mode} favorite={favorite} toggle={toggle} saving={savingFavorite}
           select={(id) => showDetails(changed(query, { service: id }))} />
+        <PartnerSpas book={(spaId, area, ids) => {
+          const next = changed(query, { mode: 'spa', area, service: ids.includes(query.service) ? query.service : ids[0], hour: '' })
+          showResults({ ...next, spaId })
+        }} />
         {theme.benefits && (
           <section className="wrap benefits" aria-label="Tiện ích">
             <div>

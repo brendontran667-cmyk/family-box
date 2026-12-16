@@ -166,33 +166,20 @@ export function Duration({ query, update }: Settings) {
   )
 }
 export function When({ query, update, dates }: Settings & { dates: string[] }) {
-  return (
-    <div className="selects">
-      <label>
-        Ngày hẹn
-        <select value={query.day} onChange={(e) => update({ day: e.target.value, hour: '' })}>
-          {!query.day && <option value="">Sớm nhất</option>}
-          {dates.map((day) => (
-            <option key={day} value={day}>
-              {dayLabel(day, dates[0])}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Giờ bắt đầu
-        <select
-          value={query.hour}
-          onChange={(e) => update({ hour: e.target.value, day: query.day || dates[0] })}
-        >
-          <option value="">Bất kỳ</option>
-          {hours.map((h) => (
-            <option key={h}>{h}</option>
-          ))}
-        </select>
-      </label>
-    </div>
-  )
+  return <div className="guest-time">
+    <fieldset><legend>Ngày hẹn</legend><div className="day-strip">
+      {dates.map(day => {
+        const [weekday, date] = dayLabel(day, dates[0]).split(', ')
+        return <button type="button" key={day} aria-pressed={query.day === day}
+          onClick={() => update({ day, hour: '' })}><small>{weekday}</small><b>{date}</b></button>
+      })}
+    </div></fieldset>
+    <fieldset><legend>Giờ bắt đầu</legend>
+      <button type="button" aria-pressed={!query.hour} onClick={() => update({ hour: '' })}>Bất kỳ</button>
+      <div className="hour-grid">{hours.map(hour => <button type="button" key={hour}
+        aria-pressed={query.hour === hour} onClick={() => update({ hour, day: query.day || dates[0] })}>{hour}</button>)}</div>
+    </fieldset>
+  </div>
 }
 export function Picker({
   field,
