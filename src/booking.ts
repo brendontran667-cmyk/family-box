@@ -18,7 +18,11 @@ export function locationLabel(area: string, city?: string) {
   if (zone.endsWith(', ' + place)) return area
   return area + ', ' + city
 }
-type Service = {
+export type Service = {
+  category?: string
+  featured?: boolean
+  estimatedDuration?: boolean
+  unit?: string
   name: string
   description: string
   minutes: number[]

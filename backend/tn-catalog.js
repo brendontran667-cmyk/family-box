@@ -1,0 +1,48 @@
+// Prices are in VND. Unlisted durations are scheduling estimates.
+const rows = [
+['Cắt tóc Nam',50,'Salon',30],
+['Cạo mặt',20,'Salon',10],
+['Ráy tai',50,'Salon',20],
+['Đánh mắt',30,'Salon',10],
+['Se lỗ gèn',30,'Chăm sóc da',10],
+['Làm móng tay + chân',60,'Salon',30],
+['Ngâm chân thảo dược',30,'Chăm sóc chân',15],
+['Chà hồng gót chân',100,'Chăm sóc chân',30],
+['Gội cổ vai gáy',50,'Gội dưỡng sinh',30,true],
+['Gội dưỡng sinh vai gáy + massage mặt + mặt nạ',120,'Gội dưỡng sinh',45,true],
+['Gội dưỡng sinh vai gáy + massage mặt + mặt nạ + tay + chân',150,'Gội dưỡng sinh',60,true],
+['Gội dưỡng sinh toàn diện',300,'Gội dưỡng sinh',90,true,'Gội vai gáy, massage mặt, đắp mặt nạ, massage tay chân, lưng, đá nóng và ngâm chân thảo dược.'],
+['Chăm sóc da mặt cơ bản',100,'Chăm sóc da',30,true],
+['Chăm sóc da mụn chuyên sâu',200,'Chăm sóc da',60,true],
+['Massage vai gáy',200,'Massage body',45,true],
+['Massage vai gáy + lưng',250,'Massage body',60,true],
+['Massage vai gáy trị liệu',350,'Massage body',90,true],
+['Body thư giãn',250,'Massage body',60,true],
+['Body thư giãn đá nóng',300,'Massage body',75,true],
+['Body trị liệu + đắp thuốc',400,'Massage body',90,true],
+['Giác hơi lạnh',50,'Dịch vụ thêm',15],
+['Giác hơi nóng',80,'Dịch vụ thêm',15],
+['Cạo gió',50,'Dịch vụ thêm',15],
+['Tẩy tế bào chết/detox da đầu',50,'Dịch vụ thêm',15],
+['Tẩy tế bào chết da mặt',30,'Dịch vụ thêm',10],
+['Đắp mặt nạ thiên nhiên',30,'Dịch vụ thêm',15],
+['Ủ tóc dầu dừa',50,'Dịch vụ thêm',20],
+['Massage đầu/mặt thêm 10 phút',50,'Dịch vụ thêm',10,true],
+['Massage thêm 15 phút',100,'Dịch vụ thêm',15,true],
+['Đá nóng Thụy Điển (viên)',50,'Dịch vụ thêm',10],
+['Massage chân - ngâm chân thảo dược',200,'Chăm sóc chân',45,true],
+['Ngâm chân thảo dược - massage chân - đá nóng Thụy Điển',300,'Chăm sóc chân',60,true],
+['Massage chân chuyên sâu',400,'Chăm sóc chân',90,true,'Massage chân úp, chân ngửa, đá nóng Thụy Điển, đắp thuốc vùng bắp chân, làm ấm chân và ngâm chân thảo dược.'],
+['Chà hồng gót chân - massage chân đá nóng Thụy Điển',250,'Chăm sóc chân',60,true],
+['Massage body Four Hand SuperVIP',800,'Combo',120,true,'Đả huyệt body khô, massage lưng, cổ vai gáy, chân úp và ngửa, tay, đá nóng toàn thân, cốc ngải, mộc ấn, ngâm chân thảo dược, tẩy tế bào chết và dưỡng gót chân.'],
+['Dưỡng sinh cặp đôi TN Nồng Cháy',699,'Combo',120,true,'Giá một cặp. Massage lưng eo, tay, chân, cổ vai gáy, cạo gió, đá nóng body, mộc ấn, chải lược và khai huyệt vùng đầu, chăm sóc mặt, gội đầu thảo dược/keratin, dưỡng tóc, sấy tạo kiểu và ngâm chân thảo dược.'],
+]
+const listed = new Set([8,9,10,11,14,15,16,17,18,19,27,28,30,31,32,33,34,35])
+export function tnServices(start) {
+  return rows.map(([name, amount, category, duration, featured, description], i) => ({
+    id: start+i, name, category, featured: !!featured, estimatedDuration: !listed.has(i),
+    unit: i === 35 ? 'cặp' : undefined,
+    description: description || name, minutes: [duration], home: [amount*1000],
+    spa: [amount*1000], active: true, photo: category === 'Chăm sóc chân' ? 2 : category === 'Massage body' || category === 'Combo' ? 0 : 1,
+  }))
+}

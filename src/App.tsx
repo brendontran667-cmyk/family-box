@@ -1,3 +1,4 @@
+import { ServiceCatalog } from './ServiceCatalog'
 import { Support } from './Support'
 import { useEffect, useState, useRef } from 'react'
 import {
@@ -419,52 +420,8 @@ export default function App() {
             {canSearch ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults()} /> : <p className="notice">Spa chưa mở lịch đặt.</p>}
           </div>
         </section>
-        <section className="wrap services" id="dich-vu">
-          <div className="section-title">
-            <h2>{theme.servicesTitle}</h2>
-            <button className="link" onClick={() => setView('all')}>
-              Xem tất cả <ArrowRight />
-            </button>
-          </div>
-          <div className="cards">
-            {services.map(
-              (item, id) =>
-                item.active && (
-                  <article key={item.name} className="card">
-                    <button
-                      className="card-main"
-                      onClick={() => showResults(changed(query, { service: id }))}
-                    >
-                      <ServiceImage id={id} />
-                      <span className="card-body">
-                        <b>{item.name}</b>
-                        <span>
-                          <Clock3 />
-                          {item.minutes.length === 1
-                            ? item.minutes[0]
-                            : item.minutes[0] + '–' + item.minutes.at(-1)}{' '}
-                          phút
-                        </span>
-                        <span>
-                          Từ <strong>{money(Math.min(...item[query.mode]))}</strong>
-                          <ArrowRight />
-                        </span>
-                      </span>
-                    </button>
-                    <button
-                      className="heart"
-                      aria-label={'Yêu thích ' + item.name}
-                      disabled={savingFavorite}
-                      aria-pressed={favorite.includes(id)}
-                      onClick={() => toggle(id)}
-                    >
-                      <Heart fill={favorite.includes(id) ? 'currentColor' : 'none'} />
-                    </button>
-                  </article>
-                ),
-            )}
-          </div>
-        </section>
+        <ServiceCatalog mode={query.mode} favorite={favorite} toggle={toggle} saving={savingFavorite}
+          select={(id) => showResults(changed(query, { service: id }))} />
         {theme.benefits && (
           <section className="wrap benefits" aria-label="Tiện ích">
             <div>
