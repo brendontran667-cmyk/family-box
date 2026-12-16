@@ -8,7 +8,11 @@ export function imageUrl(key?: string) {
 
 export function ServiceImage({ id, photo }: { id: number; photo?: number }) {
   const item = services[id]
-  const image = imageUrl(item?.image)
+  // IDs 5–40 belong to the 36 services in the published TN Spa menu.
+  const catalogPhoto = id >= 5 && id <= 40
+    ? import.meta.env.BASE_URL + 'images/tn-services/' + id + '.jpg'
+    : undefined
+  const image = imageUrl(item?.image) || catalogPhoto
   return (
     <span className={'picture p' + (photo ?? item?.photo ?? 0)}>
       {image && (
@@ -17,7 +21,9 @@ export function ServiceImage({ id, photo }: { id: number; photo?: number }) {
           alt=""
           loading="lazy"
           onError={(event) => {
-            event.currentTarget.hidden = true
+            const img = event.currentTarget
+            if (catalogPhoto && img.getAttribute('src') !== catalogPhoto) img.src = catalogPhoto
+            else img.hidden = true
           }}
         />
       )}
