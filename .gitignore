@@ -1,6 +1,7 @@
 node_modules/
 functions/node_modules/
 functions/worker.bundle.js
+functions/firebase-config.js
 dist/
 .DS_Store
 .tmp/

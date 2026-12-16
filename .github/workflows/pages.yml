@@ -24,7 +24,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run build:functions
+      - name: Build Functions
+        env:
+          TN_FIREBASE_WEB: ${{ secrets.TN_FIREBASE_WEB }}
+        run: |
+          test -n "$TN_FIREBASE_WEB" || { echo 'Missing GitHub secret TN_FIREBASE_WEB'; exit 1; }
+          npm run build:functions
       - run: npm run build
       - name: Install Functions dependencies
         run: npm install --prefix functions --no-package-lock --no-audit --no-fund
@@ -35,27 +40,16 @@ jobs:
           test -n "$FIREBASE_SERVICE_ACCOUNT" || { echo 'Missing GitHub secret FIREBASE_SERVICE_ACCOUNT_TN_SPA_BMT_667'; exit 1; }
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
-      - name: Store Firebase runtime secrets
-        env:
-          FIREBASE_WEB: ${{ secrets.TN_FIREBASE_WEB }}
-          RESEND_API_KEY: ${{ secrets.TN_RESEND_API_KEY }}
-          RESEND_FROM: ${{ secrets.TN_RESEND_FROM }}
+      - name: Create or keep server authentication key
         run: |
           set -euo pipefail
-          test -n "$FIREBASE_WEB" || { echo 'Missing GitHub secret TN_FIREBASE_WEB'; exit 1; }
-          set_secret() {
-            local name="$1" value="$2" current
-            if [ -z "$value" ]; then value='__DISABLED__'; fi
-            current="$(npx -y firebase-tools@latest functions:secrets:access "$name" --project tn-spa-bmt-667 2>/dev/null || true)"
-            if [ "$current" != "$value" ]; then
-              printf '%s' "$value" | npx -y firebase-tools@latest functions:secrets:set "$name" --data-file=- --project tn-spa-bmt-667 --force >/dev/null
-            fi
-          }
           AUTH_KEY="$(npx -y firebase-tools@latest functions:secrets:access AUTH_KEY --project tn-spa-bmt-667 2>/dev/null || true)"
-          if [ -z "$AUTH_KEY" ]; then AUTH_KEY="$(openssl rand -hex 32)"; fi
-          set_secret FIREBASE_WEB "$FIREBASE_WEB"
-          set_secret AUTH_KEY "$AUTH_KEY"
-          set_secret RESEND_API_KEY "$RESEND_API_KEY"
-          set_secret RESEND_FROM "$RESEND_FROM"
+          if [ -z "$AUTH_KEY" ]; then
+            echo 'Creating a random server key in Firebase Secret Manager.'
+            AUTH_KEY="$(openssl rand -hex 32)"
+            printf '%s' "$AUTH_KEY" | npx -y firebase-tools@latest functions:secrets:set AUTH_KEY --data-file=- --project tn-spa-bmt-667 --force
+          else
+            echo 'Keeping the existing server key in Firebase Secret Manager.'
+          fi
       - name: Deploy Firebase Hosting and Functions
         run: npx -y firebase-tools@latest deploy --only hosting,functions --project tn-spa-bmt-667 --non-interactive

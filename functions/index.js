@@ -4,6 +4,7 @@ import { defineSecret } from 'firebase-functions/params'
 import { initializeApp, getApps } from 'firebase-admin/app'
 import { getMessaging } from 'firebase-admin/messaging'
 import { getFirestore } from 'firebase-admin/firestore'
+import { FIREBASE_WEB } from './firebase-config.js'
 import { adminFirestore } from './firestore-admin.js'
 import worker, { runScheduledReminders } from './worker.bundle.js'
 
@@ -13,31 +14,15 @@ const database = getFirestore(adminApp)
 database.settings({ ignoreUndefinedProperties: true })
 const store = adminFirestore(database)
 
-const FIREBASE_WEB = defineSecret('FIREBASE_WEB')
 const AUTH_KEY = defineSecret('AUTH_KEY')
-const RESEND_API_KEY = defineSecret('RESEND_API_KEY')
-const RESEND_FROM = defineSecret('RESEND_FROM')
-const secrets = [
+const secrets = [AUTH_KEY]
+const runtimeEnv = () => ({
   FIREBASE_WEB,
-  AUTH_KEY,
-  RESEND_API_KEY,
-  RESEND_FROM,
-]
-const runtimeEnv = () => {
-  const value = (secret) => {
-    const result = secret.value()
-    return result && result !== '__DISABLED__' ? result : undefined
-  }
-  return {
-    FIREBASE_WEB: value(FIREBASE_WEB),
-    AUTH_KEY: value(AUTH_KEY),
-    store,
-    OWNER_EMAIL: 'brendontran667@gmail.com',
-    RESEND_API_KEY: value(RESEND_API_KEY),
-    RESEND_FROM: value(RESEND_FROM),
-    messaging,
-  }
-}
+  AUTH_KEY: AUTH_KEY.value(),
+  store,
+  OWNER_EMAIL: 'brendontran667@gmail.com',
+  messaging,
+})
 
 export const api = onRequest(
   { region: 'asia-southeast1', timeoutSeconds: 120, memory: '512MiB', secrets },

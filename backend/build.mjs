@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { assets } from '../pwa/assets.mjs'
 import { build } from 'esbuild'
 import { pathToFileURL } from 'node:url'
@@ -52,6 +52,14 @@ async function apiBundle(outfile, platform) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const target = process.argv[2]
   if (target === 'firebase') {
+    const webConfig = process.env.TN_FIREBASE_WEB || '{}'
+    const parsed = JSON.parse(webConfig)
+    if (process.env.CI && parsed.projectId !== 'tn-spa-bmt-667')
+      throw new Error('TN_FIREBASE_WEB must contain the Firebase web config for tn-spa-bmt-667')
+    await writeFile(
+      'functions/firebase-config.js',
+      'export const FIREBASE_WEB = ' + JSON.stringify(webConfig) + '\n',
+    )
     await apiBundle('functions/worker.bundle.js', 'node')
   } else {
     await apiBundle('.tmp/familybox-api/worker/index.js', 'browser')
