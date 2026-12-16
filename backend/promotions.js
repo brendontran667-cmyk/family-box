@@ -72,7 +72,8 @@ export async function quoteBooking(env, customer, booking, now) {
     mode === 'spa'
       ? c.spas[spaId]?.prices.find((price) => price.service === service && price.duration === duration)
       : null
-  const basePrice = (override?.price ?? item[mode][item.minutes.indexOf(duration)]) * partySize
+  if (item.unit === 'cặp') check(partySize === 2, 400, 'Combo cặp đôi dành cho 2 khách.')
+  const basePrice = (override?.price ?? item[mode][item.minutes.indexOf(duration)]) * (item.unit === 'cặp' ? 1 : partySize)
   const promoCode = typeof booking.promoCode === 'string' ? booking.promoCode.trim().toUpperCase() : ''
   let promo = null
   let promoDiscount = 0

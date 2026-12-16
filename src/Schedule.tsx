@@ -240,7 +240,8 @@ export function Results({
         <h3>Thời lượng</h3>
         <Duration query={query} update={update} />
       </>}
-      {catalog.bookingExtras && catalog.managedStaff && (
+      {service.unit === 'cặp' && <p><strong>2 khách</strong> · Giá trọn gói cho cả cặp</p>}
+      {service.unit !== 'cặp' && catalog.bookingExtras && catalog.managedStaff && (
         <fieldset className="booking-party">
           <legend>Số khách cùng đặt</legend>
           <div>{[1, 2, 3, 4].map(size => <button key={size} aria-pressed={groupSize === size}

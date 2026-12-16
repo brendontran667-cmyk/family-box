@@ -99,14 +99,15 @@ export let services: Service[] = [
   },
 ]
 export function price(id: number, mode: Mode, duration: number, spaId?: number, partySize = 1) {
+  const units = services[id]?.unit === 'cặp' ? 1 : partySize
   if (mode === 'spa' && spaId != null) {
     const offer = catalog?.spas
       .find((s) => s.id === spaId)
       ?.prices?.find((p) => p.service === id && p.duration === duration)
-    if (offer) return offer.price * partySize
+    if (offer) return offer.price * units
   }
   const service = services[id]
-  return service[mode][service.minutes.indexOf(duration)] * (catalog ? 1 : 1000) * partySize
+  return service[mode][service.minutes.indexOf(duration)] * (catalog ? 1 : 1000) * units
 }
 export const money = (value: number) => value.toLocaleString('vi-VN') + 'đ'
 

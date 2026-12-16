@@ -61,6 +61,7 @@ function initial(): Search {
     mode: 'home',
     area: areas[0],
     service,
+    partySize: services[service]?.unit === 'cặp' ? 2 : 1,
     duration: services[service]?.minutes[0] ?? 0,
     day: '',
     hour: '',
@@ -69,6 +70,8 @@ function initial(): Search {
 function changed(query: Search, patch: Partial<Search>) {
   const next = { ...query, ...patch }
   if (!services[next.service]?.active) next.service = initial().service
+  if (services[next.service]?.unit === 'cặp') next.partySize = 2
+  else if (services[query.service]?.unit === 'cặp') next.partySize = 1
   if (!areas.includes(next.area)) next.area = areas[0]
   if (next.mode !== query.mode || next.area !== query.area || next.service !== query.service)
     delete next.spaId
