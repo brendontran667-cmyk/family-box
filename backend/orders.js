@@ -12,7 +12,7 @@ import {
 } from './matching.js'
 import { quoteBooking } from './promotions.js'
 
-const fields = 'id,mode,area,service,duration,day,hour,price,status,technician,venue,address,detail'
+const fields = 'created_at,id,mode,area,service,duration,day,hour,price,status,technician,venue,address,detail'
 const versionSQL = 'COALESCE((SELECT version FROM business WHERE id=1),0)=?'
 function unpack(row) {
   const { detail, ...b } = row
@@ -122,6 +122,7 @@ function forGuest(row, now = Date.now()) {
   })
   return {
     ...safe,
+    created_at: row.created_at,
     progress: row.progress,
     change: row.change?.expiresAt > now
       ? { day: row.change.day, hour: row.change.hour, expiresAt: row.change.expiresAt }

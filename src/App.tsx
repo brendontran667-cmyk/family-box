@@ -119,6 +119,12 @@ export default function App() {
   const favoriteVersion = useRef(0)
   const [session, setSession] = useState<Session | null>(currentSession)
   const [bookings, setBookings] = useState<Booking[]>([])
+  const [chatDraft, setChatDraft] = useState('')
+  function chatAbout(b: Booking) {
+    setChatDraft('Tôi muốn hỏi về lịch #' + b.id.slice(0, 8).toUpperCase() + ' ngày ' + b.day + ' lúc ' + b.hour + '. ')
+    setView('chat')
+  }
+  useEffect(() => { if (view !== 'chat') setChatDraft('') }, [view])
   const [selected, setSelected] = useState<Booking>()
   const [busy, setBusy] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -550,6 +556,7 @@ export default function App() {
               <Support
                 key={session.id}
                 embedded
+                initialDraft={chatDraft}
                 request={(path, body) => api(path, session, body)}
               />
             ) : (
@@ -621,7 +628,7 @@ export default function App() {
             <Checkout booking={query} today={dates[0]} session={session} send={save} busy={busy} error={error} />
           )}
           {selected && view === 'booked' && (
-            <Receipt booking={selected} today={dates[0]} history={() => setView('history')} />
+            <Receipt contact={session?.email ? chatAbout : undefined} booking={selected} today={dates[0]} history={() => setView('history')} />
           )}
           {selected && view === 'cancel' && (
             <Cancel
@@ -665,6 +672,7 @@ export default function App() {
                 </p>
               ) : (
                 <History
+                  contact={session.email ? chatAbout : undefined}
                   bookings={bookings}
                   now={now}
                   today={dates[0]}

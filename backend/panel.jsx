@@ -465,10 +465,18 @@ function Orders({ rows, c, action, busy }) {
   const [filter, setFilter] = useState('open'),
     [text, setText] = useState(''),
     [day, setDay] = useState('')
+  const now = Date.now()
+  const today = localDate(now)
+  const buckets = {
+    pendingToday: ['Chờ duyệt', b => state(b) === 'pending'],
+    unaccepted: ['KTV chưa nhận', b => b.status === 'confirmed' && ['offered','refused'].includes(b.progress)],
+    starting: ['Trong 60 phút tới', b => b.status === 'confirmed' && b.start_at >= now && b.start_at <= now + 3600000],
+    uncollected: ['Chờ thu tiền', b => !b.paidAt && (state(b) === 'due' || b.progress === 'finished')],
+  }
   const list = rows
     .filter(
       (b) =>
-        (filter === 'all' ||
+        ((buckets[filter] && b.day === today && buckets[filter][1](b)) || filter === 'all' ||
           (filter === 'open'
             ? ['pending', 'confirmed', 'due'].includes(state(b))
             : state(b) === filter)) &&
@@ -478,15 +486,27 @@ function Orders({ rows, c, action, busy }) {
           .toLowerCase()
           .includes(text.toLowerCase()),
     )
-    .sort((a, b) => a.start_at - b.start_at)
+    .sort((a, b) => ['pendingToday', 'pending'].includes(filter)
+      ? (a.created_at ?? a.start_at) - (b.created_at ?? b.start_at)
+      : a.start_at - b.start_at)
   const count = (k) => rows.filter((b) => state(b) === k).length
   return (
     <>
+      <h2>Ca hôm nay</h2>
+      <div className="metrics">
+        {Object.entries(buckets).map(([key, [title, matches]]) => (
+          <button key={key} className="alt" aria-pressed={filter === key}
+            onClick={() => { setFilter(key); setDay(''); setText('') }}>
+            {title} · {rows.filter(b => b.day === today && matches(b)).length}
+          </button>
+        ))}
+      </div>
       <Metrics
         items={['pending', 'confirmed', 'due', 'paid'].map((k) => [statusText[k], count(k)])}
       />
       <div className="row filters">
         <select aria-label="Trạng thái" value={filter} onChange={(e) => setFilter(e.target.value)}>
+          {Object.entries(buckets).map(([key, [title]]) => <option value={key} key={key}>Hôm nay · {title}</option>)}
           <option value="open">Cần theo dõi</option>
           <option value="all">Tất cả trạng thái</option>
           {Object.entries(statusText).map(([k, v]) => (
@@ -509,7 +529,10 @@ function Orders({ rows, c, action, busy }) {
         />
       </div>
       {list.map((b) => (
-        <Card key={b.id} {...{ b, c, action, busy }} />
+        <div key={b.id}>
+          {state(b) === 'pending' && b.created_at && <small>Đã chờ {Math.max(0, Math.floor((now - b.created_at) / 60000))} phút · {now - b.created_at >= 900000 ? 'Ưu tiên liên hệ khách' : 'Chờ điều phối'}</small>}
+          <Card {...{ b, c, action, busy }} />
+        </div>
       ))}
       {!list.length && <Blank text="Chưa có đơn phù hợp" />}
     </>

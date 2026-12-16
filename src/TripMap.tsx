@@ -97,6 +97,7 @@ export function TripMap({
               {share ? 'Dừng gửi vị trí' : 'Chia sẻ vị trí với khách và quản trị khi đang đi'}
             </button>
           )}
+          {travel && <p>Khách của lịch và quản trị viên thấy vị trí khi bạn bật chia sẻ và mở bản đồ. Điểm cũ tự ẩn sau 2 phút hoặc khi kết thúc di chuyển.</p>}
           <small>{error}</small>
         </>
       )}

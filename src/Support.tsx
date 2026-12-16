@@ -21,7 +21,9 @@ export function Support({
   owner = false,
   embedded = false,
   request,
+  initialDraft = '',
 }: {
+  initialDraft?: string
   embedded?: boolean
   owner?: boolean
   request: (path: string, body?: object) => Promise<any>
@@ -30,7 +32,7 @@ export function Support({
     [recipient, select] = useState(''),
     [threads, list] = useState<Thread[]>([]),
     [messages, set] = useState<Message[]>([]),
-    [draft, edit] = useState(''),
+    [draft, edit] = useState(initialDraft),
     [query, search] = useState(''),
     [error, notice] = useState(''),
     [sending, busy] = useState(false)

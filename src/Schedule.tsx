@@ -664,7 +664,9 @@ export function Receipt({
   booking,
   today,
   history,
+  contact,
 }: {
+  contact?: (value: Booking) => void
   booking: Booking
   today: string
   history: () => void
@@ -676,7 +678,9 @@ export function Receipt({
         Đơn #{booking.id.slice(0, 8).toUpperCase()} đang chờ duyệt. Vui lòng đợi {catalog.brand}{' '}
         liên hệ trước giờ hẹn.
       </div>
+      <p className="muted">Trong giờ mở cửa ({catalog.open}–{catalog.close}), spa đặt mục tiêu phản hồi trong 15 phút. Yêu cầu ngoài giờ được xử lý khi mở cửa lại.</p>
       <Summary booking={booking} today={today} />
+      {contact && <button className="link" onClick={() => contact(booking)}>Nhắn spa về lịch này</button>}
       <p className="muted">Bạn có thể theo dõi trạng thái trong Lịch hẹn của tôi.</p>
       <button className="primary full" onClick={history}>
         Xem lịch hẹn của tôi
@@ -730,6 +734,7 @@ const states = {
   cancelled: 'Đã hủy',
 }
 export function History({
+  contact,
   session,
   refresh,
   bookings,
@@ -742,6 +747,7 @@ export function History({
   session: Session
   refresh: () => void
   bookings: Booking[]
+  contact?: (value: Booking) => void
   now: number
   today: string
   cancel: (value: Booking) => void
@@ -761,11 +767,18 @@ export function History({
     )
   return (
     <>
-      {bookings.map((b) => {
+      {[...bookings].sort((a, b) => {
+        const isUpcoming = (item: Booking) => ['pending', 'confirmed'].includes(item.status) && timestamp(item.day, item.hour) > now
+        const aNext = isUpcoming(a), bNext = isUpcoming(b)
+        if (aNext !== bNext) return aNext ? -1 : 1
+        const delta = timestamp(a.day, a.hour) - timestamp(b.day, b.hour)
+        return aNext ? delta : -delta
+      }).map((b, index) => {
         const past = timestamp(b.day, b.hour) <= now
         const active = ['pending', 'confirmed'].includes(b.status)
         return (
           <article key={b.id} className="appointment">
+            {index === 0 && active && !past && <h3>Lịch sắp tới</h3>}
             {b.status === 'confirmed' &&
               b.progress &&
               !['offered', 'finished'].includes(b.progress) && (
@@ -823,6 +836,7 @@ export function History({
             {b.paidAt && <Rating b={b} session={session} refresh={refresh} />}
 
             <div className="footer-actions">
+              {contact && <button className="link" onClick={() => contact(b)}>Nhắn spa về lịch này</button>}
               {!past && active && (
                 <button className="link" onClick={() => cancel(b)}>
                   Hủy lịch

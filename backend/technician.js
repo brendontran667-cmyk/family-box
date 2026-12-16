@@ -60,6 +60,7 @@ async function dashboard(env, c, t, now) {
     name: t.name,
     brand: c.brand,
     city: c.city,
+    dispatchPhone: c.phone,
     ready: !t.paused,
     version: c.version,
     orders,

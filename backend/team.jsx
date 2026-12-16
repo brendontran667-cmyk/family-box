@@ -221,8 +221,10 @@ function Job({ b, busy, run, city, now }) {
 }
 function Jobs({ data, busy, run, now }) {
   const [filter, set] = useState(0)
+  const active = data.orders.filter(b => b.stage !== 'finished').sort((a,b) => a.start - b.start)
+  const next = active.find(b => ['travel','arrived','started'].includes(b.stage)) ?? active.find(b => b.end > now)
   const groups = [
-    data.orders.filter((b) => b.stage !== 'finished'),
+    next ? [next, ...active.filter(b => b.id !== next.id)] : active,
     data.orders.filter((b) => b.stage === 'offered'),
     data.orders.filter((b) => b.stage === 'finished'),
   ]
@@ -257,7 +259,11 @@ function Jobs({ data, busy, run, now }) {
         ))}
       </div>
       {groups[filter].map((b) => (
-        <Job key={b.id + ':' + b.revision} {...{ b, busy, run, city: data.city, now }} />
+        <section key={b.id + ':' + b.revision}>
+          {filter === 0 && next?.id === b.id && <h2>Ca tiếp theo</h2>}
+          <Job {...{ b, busy, run, city: data.city, now }} />
+          {data.dispatchPhone && <a className="pale" href={'tel:' + data.dispatchPhone}>Gọi điều phối</a>}
+        </section>
       ))}
       {!groups[filter].length && (
         <div className="empty">
