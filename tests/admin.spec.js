@@ -32,6 +32,9 @@ async function admin(page, withOrder = false) {
   }
   const intercept = async (route) => {
     const req = route.request()
+    if (new URL(req.url()).pathname === '/ops/locate') {
+      return route.fulfill({ json: { label: 'Buôn Ma Thuột', lat: 12.68, lng: 108.04 } })
+    }
     const response = await worker.fetch(
       new Request(req.url(), {
         method: req.method(),
@@ -316,7 +319,7 @@ test('owner previews and publishes colors, text and uploaded photos to the custo
   await client.locator('.finder .primary').click()
   const modal = client.getByRole('dialog')
   await modal.getByLabel('Ngày hẹn').selectOption({ index: 1 })
-  await expect(modal.locator('.portrait')).toHaveAttribute('alt', 'Mẫu A')
+  await expect(modal.locator('.portrait')).toHaveAttribute('alt', 'Ảnh kỹ thuật viên Mẫu A')
   await modal.locator('.portrait').evaluate((img) => img.decode())
   await modal.getByRole('button', { name: /Tại spa/ }).click()
   await modal.locator('.spa-details img').evaluate((img) => img.decode())

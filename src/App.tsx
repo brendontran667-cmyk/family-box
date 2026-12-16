@@ -58,7 +58,7 @@ function initial(): Search {
     mode: 'home',
     area: areas[0],
     service,
-    duration: services[service].minutes[0],
+    duration: services[service]?.minutes[0] ?? 0,
     day: '',
     hour: '',
   }
@@ -102,6 +102,7 @@ function Brand() {
 }
 export default function App() {
   const { theme } = catalog
+  const canSearch = services.some((item) => item.active) && areas.length > 0
   const [now, setNow] = useState(Date.now)
   const dates = dateOptions(now)
   const [view, setView] = useState<View | null>(() =>
@@ -294,6 +295,11 @@ export default function App() {
     setView(field)
   }
   function showResults(value = query) {
+    if (!canSearch) {
+      setMessage('Spa chưa mở lịch đặt.')
+      setView(null)
+      return
+    }
     const time = Date.now()
     setNow(time)
     const search = changed(value, {})
@@ -403,9 +409,9 @@ export default function App() {
                   </>
                 )}
               </p>
-              <Switch {...settings} />
+              {canSearch && <Switch {...settings} />}
             </div>
-            <Finder query={query} today={dates[0]} choose={choose} search={() => showResults()} />
+            {canSearch ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults()} /> : <p className="notice">Spa chưa mở lịch đặt.</p>}
           </div>
         </section>
         <section className="wrap services" id="dich-vu">
@@ -689,7 +695,7 @@ export default function App() {
                 </div>
               ) : (
                 <>
-                  <Switch {...settings} />
+                  {canSearch && <Switch {...settings} />}
                   {services.map(
                     (s, id) =>
                       s.active &&

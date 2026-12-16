@@ -1035,7 +1035,7 @@ function Panel() {
         </div>
         <label className="section-picker">
           Chuyên mục quản trị
-          <select value={view} onChange={(event) => navigate(event.target.value)}>
+          <select aria-label="Chuyên mục quản trị" value={view} onChange={(event) => navigate(event.target.value)}>
             {Object.entries(navNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </label>
