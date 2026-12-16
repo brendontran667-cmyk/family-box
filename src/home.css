@@ -151,6 +151,13 @@
   font: 600 13px 'Be Vietnam Pro', sans-serif;
   border-radius: 22px;
 }
+.locale-flag { font-size: 19px; line-height: 1; }
+.locale-name { white-space: nowrap; }
+.locale-short { display: none; }
+@media (max-width: 1310px) {
+  .locale-name { display: none; }
+  .locale-short { display: inline; }
+}
 .locale-picker:is(:hover,:focus-within) { background: #fff9; outline: 1px solid currentColor; }
 .locale-picker select {
   position: absolute;
@@ -176,7 +183,6 @@
   .locale-picker { padding: 0 4px; }
 }
 @media (max-width: 360px) {
-  .locale-picker svg { display: none; }
-  .locale-picker { min-width: 40px; }
-  #top > header .brand { max-width: calc(100% - 120px); }
+  .locale-picker { min-width: 48px; gap: 3px; padding: 0 2px; }
+  #top > header .brand { max-width: calc(100% - 128px); }
 }

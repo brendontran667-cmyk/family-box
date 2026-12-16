@@ -1,4 +1,3 @@
-import { Globe2 } from 'lucide-react'
 import { chooseLanguage, languages, language } from './i18n'
 import { t, dayLabel } from './i18n'
 import { PartnerSpas } from './PartnerSpas'
@@ -388,14 +387,15 @@ export default function App() {
           <nav aria-label={t("Điều hướng chính")}>{nav}</nav>
           <div className="tools">
             <label className="locale-picker">
-              <Globe2 size={17} aria-hidden="true" />
-              <span aria-hidden="true">{locale === 'zh-CN' ? '中' : locale.toUpperCase()}</span>
+              <span className="locale-flag" aria-hidden="true">{languages[locale].flag}</span>
+              <span className="locale-name" aria-hidden="true">{languages[locale].name}</span>
+              <span className="locale-short" aria-hidden="true">{languages[locale].short}</span>
               <select aria-label={t('Ngôn ngữ')} value={locale} onChange={event => {
                 chooseLanguage(event.target.value)
                 setLocale(language)
               }}>
-                {Object.entries(languages).map(([code, label]) =>
-                  <option key={code} lang={code} value={code}>{label}</option>
+                {Object.entries(languages).map(([code, { flag, name }]) =>
+                  <option key={code} lang={code} value={code}>{flag} {name}</option>
                 )}
               </select>
             </label>

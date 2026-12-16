@@ -2,10 +2,10 @@ import { translations } from './translations'
 import { dayLabel as vietnameseDay } from './booking'
 
 export const languages = {
-  vi: 'Tiếng Việt',
-  en: 'English',
-  ko: '한국어',
-  'zh-CN': '简体中文',
+  vi: { flag: '🇻🇳', name: 'Tiếng Việt', short: 'VI' },
+  en: { flag: '🇬🇧', name: 'English', short: 'EN' },
+  ko: { flag: '🇰🇷', name: '한국어', short: 'KO' },
+  'zh-CN': { flag: '🇨🇳', name: '简体中文', short: '中' },
 }
 type Language = keyof typeof languages
 const columns = { en: 0, ko: 1, 'zh-CN': 2 } as const
