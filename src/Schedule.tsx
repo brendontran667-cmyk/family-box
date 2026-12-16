@@ -229,7 +229,7 @@ export function Results({
         </div>
       )}
       <Duration query={query} update={update} />
-      {catalog.managedStaff && (
+      {catalog.bookingExtras && catalog.managedStaff && (
         <label className="group-size-choice">
           Số khách cùng đặt
           <select
@@ -356,7 +356,7 @@ export function Results({
             Vui lòng đặt trước ít nhất {query.mode === 'home' ? catalog.homeLead : catalog.spaLead}{' '}
             phút.
           </p>
-          {waitSaved ? (
+          {!catalog.bookingExtras ? null : waitSaved ? (
             <p className="notice">Đã thêm vào danh sách chờ. Mình sẽ báo khi có giờ phù hợp.</p>
           ) : session?.email ? (
             <button
@@ -461,17 +461,6 @@ export function Summary({
           ))}
         </div>
       )}
-      {saved?.groupAssignments && saved.groupAssignments.length > 1 && (
-        <div className="group-assignment-list">
-          <b>Kỹ thuật viên trong nhóm</b>
-          {saved.groupAssignments.map((member) => (
-            <div key={member.techId}>
-              {member.image && <img src={imageUrl(member.image)} alt="" />}
-              <span>{member.name || 'Kỹ thuật viên'}</span>
-            </div>
-          ))}
-        </div>
-      )}
       <div className="result-total">
         Dự kiến
         <strong>{money(saved?.price ?? priceOverride ?? price(b.service, b.mode, b.duration, b.spaId))}</strong>
@@ -507,6 +496,7 @@ export function Checkout({
   const quoteKey = promoCode.trim().toUpperCase() + ':' + pointsUse
   useEffect(() => {
     let active = true
+    if (!catalog.bookingExtras) return
     api<BookingQuote>('/quote', session, {
       ...booking,
       basePrice,
@@ -567,7 +557,7 @@ export function Checkout({
       }}
     >
       <Summary booking={booking} today={today} priceOverride={quote?.total} />
-      <section className="discount-box" aria-label="Mã giảm giá và điểm thưởng">
+      {catalog.bookingExtras && <section className="discount-box" aria-label="Mã giảm giá và điểm thưởng">
         <h3>Ưu đãi</h3>
         <label>
           Mã khuyến mãi
@@ -598,7 +588,7 @@ export function Checkout({
           </p>
         )}
         {quoteError && <p className="warning" role="alert">{quoteError}</p>}
-      </section>
+      </section>}
       <label>
         Họ và tên
         <input
@@ -664,7 +654,7 @@ export function Checkout({
         <input name="terms" type="checkbox" value="2026-12-v1" required /> Tôi đồng ý điều khoản,
         chính sách hủy và việc xử lý thông tin đặt lịch.
       </label>
-      <button className="primary full" disabled={busy || quoting || !quote || quoteKey !== quote.promoCode + ':' + quote.pointsUsed}>
+      <button className="primary full" disabled={busy || quoting || (catalog.bookingExtras && (!quote || quoteKey !== quote.promoCode + ':' + quote.pointsUsed))}>
         {busy ? 'Đang gửi…' : 'Gửi yêu cầu đặt lịch'}
       </button>
     </form>

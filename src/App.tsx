@@ -656,7 +656,7 @@ export default function App() {
               {session.email && (
                 <LinkHistory session={session} refresh={() => setRefresh((n) => n + 1)} />
               )}
-              {session.email && <Waitlist session={session} />}
+              {catalog.bookingExtras && session.email && <Waitlist session={session} />}
               {loading ? (
                 <p role="status">Đang tải lịch…</p>
               ) : error ? (

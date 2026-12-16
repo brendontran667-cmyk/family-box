@@ -226,7 +226,7 @@ test('owner signs in through the email form and protected API before viewing ser
     if (req.method() === 'POST' && req.url().endsWith('config'))
       Object.assign(c, req.postDataJSON(), { version: c.version + 1 })
     await r.fulfill({
-      json: req.url().endsWith('config') ? c : req.url().endsWith('identity') ? { email } : [],
+      json: req.url().endsWith('config') ? c : req.url().endsWith('identity') ? { email, role: 'owner' } : [],
     })
   })
   await page.goto(host + '/admin?view=services')

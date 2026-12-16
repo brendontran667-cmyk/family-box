@@ -43,6 +43,7 @@ type Spa = {
   close: string
 }
 export type Catalog = Policy & {
+  bookingExtras?: boolean
   firebase?: import('firebase/app').FirebaseOptions
   theme: Theme
   version: number

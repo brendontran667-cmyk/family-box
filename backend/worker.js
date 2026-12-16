@@ -298,6 +298,7 @@ export default {
       if (path === '/catalog' && method === 'GET') {
         const data = publicConfig(await settings(env))
         if (firebase) data.firebase = webConfig(env)
+        data.bookingExtras = firebase
         return reply(data)
       }
       if (path.startsWith('/media/') && method === 'GET')
