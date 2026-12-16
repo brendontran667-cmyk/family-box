@@ -2,12 +2,14 @@ import { useEffect, useState, useRef } from 'react'
 type Message = { id: string; message: string; owner: boolean; at: number }
 export function Support({
   owner = false,
+  embedded = false,
   request,
 }: {
+  embedded?: boolean
   owner?: boolean
   request: (path: string, body?: object) => Promise<any>
 }) {
-  const [open, show] = useState(false),
+  const [open, show] = useState(embedded),
     [recipient, select] = useState(''),
     [threads, list] = useState<{ id: string; email: string }[]>([]),
     [messages, set] = useState<Message[]>([]),
@@ -45,9 +47,11 @@ export function Support({
   }, [open, owner, path, recipient])
   return (
     <section aria-label="Tin nhắn hỗ trợ">
-      <button type="button" onClick={() => show(!open)}>
-        {open ? 'Đóng trò chuyện' : 'Nhắn tin với ' + (owner ? 'khách hàng' : 'spa')}
-      </button>
+      {!embedded && (
+        <button type="button" onClick={() => show(!open)}>
+          {open ? 'Đóng trò chuyện' : 'Nhắn tin với ' + (owner ? 'khách hàng' : 'spa')}
+        </button>
+      )}
       {open && (
         <div>
           {owner && (

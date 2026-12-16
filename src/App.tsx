@@ -9,6 +9,7 @@ import {
   Clock3,
   Heart,
   Menu,
+  MessageCircle,
   ReceiptText,
 } from 'lucide-react'
 import {
@@ -34,6 +35,7 @@ import { api, currentSession, persist, LoginRequired, type Session } from './api
 import { Policies } from './Policies'
 import { Phone, stopPhone } from './Phone'
 const headings = {
+  chat: 'Nhắn tin với spa',
   phone: 'Cài ứng dụng & thông báo',
   policies: 'Điều khoản và chính sách',
   ...titles,
@@ -101,7 +103,11 @@ export default function App() {
   const [now, setNow] = useState(Date.now)
   const dates = dateOptions(now)
   const [view, setView] = useState<View | null>(() =>
-    new URLSearchParams(location.search).has('history') ? 'history' : null,
+    new URLSearchParams(location.search).has('chat')
+      ? 'chat'
+      : new URLSearchParams(location.search).has('history')
+        ? 'history'
+        : null,
   )
   const [query, setQuery] = useState(initial)
   const [draft, setDraft] = useState(initial)
@@ -476,10 +482,11 @@ export default function App() {
           Cài ứng dụng & thông báo <ChevronRight size={17} />
         </button>
       </div>
-      {session?.email && (
-        <div className="wrap">
-          <Support key={session.id} request={(path, body) => api(path, session, body)} />
-        </div>
+      {catalog.firebase && !view && (
+        <button className="support-launch" onClick={() => setView('chat')}>
+          <MessageCircle aria-hidden="true" size={20} />
+          Nhắn tin với spa
+        </button>
       )}
       <footer>
         <div className="wrap">
@@ -522,6 +529,16 @@ export default function App() {
           }
         >
           {toast}
+          {view === 'chat' &&
+            (session?.email ? (
+              <Support
+                key={session.id}
+                embedded
+                request={(path, body) => api(path, session, body)}
+              />
+            ) : (
+              <p>Đăng nhập bằng email đã xác minh để nhắn tin trực tiếp với spa.</p>
+            ))}
           {view === 'menu' && <nav>{nav}</nav>}
           {view === 'phone' && (
             <Phone call={session?.email ? phoneApi : undefined} login={() => setView('history')} />
@@ -551,36 +568,37 @@ export default function App() {
               }}
             />
           )}
-          {!session && (view === 'review' || view === 'history') && (
-            <>
-              {view === 'review' && (
-                <div className="login-context">
-                  <b>
-                    {services[query.service].name} · {query.duration} phút
-                  </b>
-                  <span>
-                    {dayLabel(query.day, dates[0])} · {query.hour} ·{' '}
-                    {money(price(query.service, query.mode, query.duration, query.spaId))}
-                  </span>
-                </div>
-              )}
-              {catalog.firebase ? (
-                <EmailForm
-                  done={async (user) => {
-                    const next = {
-                      id: user.uid,
-                      email: user.email!,
-                      expires: Date.now() + 12 * 3600000,
-                    }
-                    await api('/identity', next, {})
-                    signIn(next)
-                  }}
-                />
-              ) : (
-                <Auth done={signIn} />
-              )}
-            </>
-          )}
+          {(!session || (view === 'chat' && !session.email)) &&
+            (view === 'review' || view === 'history' || view === 'chat') && (
+              <>
+                {view === 'review' && (
+                  <div className="login-context">
+                    <b>
+                      {services[query.service].name} · {query.duration} phút
+                    </b>
+                    <span>
+                      {dayLabel(query.day, dates[0])} · {query.hour} ·{' '}
+                      {money(price(query.service, query.mode, query.duration, query.spaId))}
+                    </span>
+                  </div>
+                )}
+                {catalog.firebase ? (
+                  <EmailForm
+                    done={async (user) => {
+                      const next = {
+                        id: user.uid,
+                        email: user.email!,
+                        expires: Date.now() + 12 * 3600000,
+                      }
+                      await api('/identity', next, {})
+                      signIn(next)
+                    }}
+                  />
+                ) : (
+                  <Auth done={signIn} />
+                )}
+              </>
+            )}
           {session && view === 'review' && (
             <Checkout booking={query} today={dates[0]} send={save} busy={busy} error={error} />
           )}
