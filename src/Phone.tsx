@@ -6,7 +6,6 @@ type FirebaseConfig = { apiKey: string; authDomain: string; projectId: string; a
 type Call = (body?: object) => Promise<{ firebaseConfig?: FirebaseConfig; active?: boolean }>
 type Install = Event & { prompt: () => Promise<void> }
 let promptInstall: Install | undefined
-let registration: Promise<ServiceWorkerRegistration | null> | undefined
 let messagingRegistration: Promise<ServiceWorkerRegistration> | undefined
 const messagingApp = (config: FirebaseConfig) => {
   const name = 'tn-spa-push'
@@ -27,6 +26,59 @@ const canPush = () =>
     'Notification' in window
   )
 
+function waitForMessagingWorker(reg: ServiceWorkerRegistration) {
+  if (reg.active?.state === 'activated') return Promise.resolve(reg)
+  const worker = reg.active || reg.installing || reg.waiting
+  if (!worker) return Promise.reject(Error('Không khởi động được dịch vụ thông báo.'))
+  return new Promise<ServiceWorkerRegistration>((resolve, reject) => {
+    const finish = (error?: Error) => {
+      clearTimeout(timeout)
+      worker.removeEventListener('statechange', check)
+      if (error) reject(error)
+      else resolve(reg)
+    }
+    const check = () => {
+      if (worker.state === 'activated') finish()
+      else if (worker.state === 'redundant') finish(Error('Dịch vụ thông báo đã dừng.'))
+    }
+    const timeout = setTimeout(() => finish(Error('Dịch vụ thông báo phản hồi quá chậm.')), 20000)
+    worker.addEventListener('statechange', check)
+    check()
+  })
+}
+
+function messagingWorker() {
+  if (!messagingRegistration) {
+    messagingRegistration = navigator.serviceWorker
+      .register('/firebase-messaging-sw.js', {
+        scope: '/firebase-cloud-messaging-push-scope/',
+        updateViaCache: 'none',
+      })
+      .then(waitForMessagingWorker)
+      .catch(() => {
+        messagingRegistration = undefined
+        throw Error('Không khởi động được dịch vụ thông báo. Hãy kiểm tra mạng và thử lại.')
+      })
+  }
+  return messagingRegistration
+}
+
+async function deviceToken(config: FirebaseConfig) {
+  const worker = await messagingWorker()
+  try {
+    return await getToken(getMessaging(messagingApp(config)), { serviceWorkerRegistration: worker })
+  } catch {
+    throw Error('Trình duyệt chưa đăng ký được thông báo. Hãy kiểm tra quyền thông báo, mạng và thử lại.')
+  }
+}
+
+function pushMessage(error: unknown) {
+  const message = error instanceof Error ? error.message : ''
+  if (/load failed|failed to fetch|networkerror/i.test(message))
+    return 'Không kết nối được máy chủ thông báo. Hãy kiểm tra mạng và thử lại.'
+  return message || 'Không thể cập nhật thông báo. Vui lòng thử lại.'
+}
+
 export function startPhone(admin = false) {
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault()
@@ -34,30 +86,17 @@ export function startPhone(admin = false) {
     window.dispatchEvent(new Event('install-ready'))
   })
   if (!('serviceWorker' in navigator)) return
-  messagingRegistration = navigator.serviceWorker.register('/firebase-messaging-sw.js', { scope: '/firebase-cloud-messaging-push-scope/', updateViaCache: 'none' })
-  registration = navigator.serviceWorker
+  navigator.serviceWorker
     .register(admin ? '/admin-sw.js' : './sw.js', { ...(admin ? { scope: '/admin' } : {}), updateViaCache: 'none' })
-    .then(async (reg) => {
-      if (reg.active) return reg
-      const worker = reg.installing || reg.waiting
-      if (!worker) return null
-      return new Promise<ServiceWorkerRegistration | null>((resolve) => {
-        const check = () => {
-          if (!['activated', 'redundant'].includes(worker.state)) return
-          worker.removeEventListener('statechange', check)
-          resolve(reg.active ? reg : null)
-        }
-        worker.addEventListener('statechange', check)
-        check()
-      })
-    })
-    .catch(() => null)
+    .catch(() => {})
 }
 export async function stopPhone(call: Call) {
   const { firebaseConfig } = await call()
   if (!firebaseConfig) return
+  const worker = await messagingWorker()
+  if (!(await worker.pushManager.getSubscription())) return
   const messaging = getMessaging(messagingApp(firebaseConfig))
-  const token = await getToken(messaging, { serviceWorkerRegistration: await messagingRegistration })
+  const token = await deviceToken(firebaseConfig)
   await call({ action: 'disable', token })
   await deleteToken(messaging)
 }
@@ -99,22 +138,26 @@ export function Phone({
     if (!call || !canPush() || iosBrowser() || denied) return
     let current = true
     const init = async () => {
-      const reg = await registration
-      if (!reg) throw Error('Chưa khởi động được thông báo. Hãy tải lại.')
       const { firebaseConfig } = await call()
       if (!firebaseConfig?.messagingSenderId) throw Error('Firebase Messaging chưa được cấu hình.')
-      let enabled = false
+      if (!current) return
+      configure(firebaseConfig)
+      // Prepare the worker before the user taps the permission button.
+      void messagingWorker().catch(() => {})
       if (Notification.permission === 'granted') {
-        const token = await getToken(getMessaging(messagingApp(firebaseConfig)), { serviceWorkerRegistration: await messagingRegistration })
-        enabled = !!(await call({ action: 'status', token })).active
-      }
-      if (current) {
-        configure(firebaseConfig)
-        setActive(!!enabled)
+        try {
+          const worker = await messagingWorker()
+          if (!(await worker.pushManager.getSubscription())) return
+          const token = await deviceToken(firebaseConfig)
+          const result = await call({ action: 'status', token })
+          if (current) setActive(!!result.active)
+        } catch {
+          if (current) say('Chưa kiểm tra được trạng thái trên máy này. Bạn có thể thử bật lại.')
+        }
       }
     }
     init().catch((e) => {
-      if (current) say(e.message)
+      if (current) say(pushMessage(e))
     })
     return () => {
       current = false
@@ -133,8 +176,6 @@ export function Phone({
           return
         }
       }
-      const reg = await registration
-      if (!reg) throw Error('Chưa có kết nối, hãy thử lại.')
       if (action === 'disable') {
         await stopPhone(call)
         setActive(false)
@@ -142,8 +183,7 @@ export function Phone({
         return
       }
       if (!config) throw Error('Chưa kết nối được Firebase Messaging.')
-      const messaging = getMessaging(messagingApp(config))
-      const token = await getToken(messaging, { serviceWorkerRegistration: await messagingRegistration })
+      const token = await deviceToken(config)
       const result = await call({ action, token })
       setActive(!!result.active)
       say(
@@ -152,12 +192,7 @@ export function Phone({
           : 'Đã bật trên thiết bị này.',
       )
     } catch (e) {
-      if (action === 'disable') setActive(false)
-      say(
-        e instanceof DOMException
-          ? 'Không thể đăng ký. Hãy kiểm tra quyền thông báo và kết nối.'
-          : (e as Error).message,
-      )
+      say(pushMessage(e))
     } finally {
       setBusy(false)
     }

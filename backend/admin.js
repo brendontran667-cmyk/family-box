@@ -27,7 +27,7 @@ export function adminPage(allowed, script, brand, view, firebase, team = false) 
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'private, no-store',
-        'Content-Security-Policy': `default-src 'none'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; img-src https://tile.openstreetmap.org 'self' data: blob: https://tn-spa-bmt-667.web.app; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'`,
+        'Content-Security-Policy': `default-src 'none'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://fcmregistrations.googleapis.com; img-src https://tile.openstreetmap.org 'self' data: blob: https://tn-spa-bmt-667.web.app; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; style-src-attr 'unsafe-inline'; base-uri 'none'; form-action 'none'`,
         'Referrer-Policy': 'no-referrer',
         'X-Frame-Options': 'DENY',
       },

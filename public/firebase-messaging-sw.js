@@ -14,8 +14,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      icon: '/lotus-192.png',
+      badge: '/lotus-192.png',
       data: { url: payload.fcmOptions?.link || payload.data?.link || '/' },
     }),
   )
