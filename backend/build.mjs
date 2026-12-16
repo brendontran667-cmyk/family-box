@@ -53,12 +53,33 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const target = process.argv[2]
   if (target === 'firebase') {
     const webConfig = process.env.TN_FIREBASE_WEB || '{}'
-    const parsed = JSON.parse(webConfig)
-    if (process.env.CI && parsed.projectId !== 'tn-spa-bmt-667')
+    let parsed
+    try {
+      parsed = JSON.parse(webConfig)
+    } catch {
+      parsed = {}
+      const allowed = new Set([
+        'apiKey',
+        'authDomain',
+        'databaseURL',
+        'projectId',
+        'storageBucket',
+        'messagingSenderId',
+        'appId',
+        'measurementId',
+      ])
+      const fields = /["']?([A-Za-z][A-Za-z0-9]*)["']?\s*:\s*(["'])(.*?)\2/g
+      for (const match of webConfig.matchAll(fields))
+        if (allowed.has(match[1])) parsed[match[1]] = match[3]
+    }
+    if (
+      process.env.CI &&
+      (parsed.projectId !== 'tn-spa-bmt-667' || !parsed.apiKey || !parsed.messagingSenderId)
+    )
       throw new Error('TN_FIREBASE_WEB must contain the Firebase web config for tn-spa-bmt-667')
     await writeFile(
       'functions/firebase-config.js',
-      'export const FIREBASE_WEB = ' + JSON.stringify(webConfig) + '\n',
+      'export const FIREBASE_WEB = ' + JSON.stringify(JSON.stringify(parsed)) + '\n',
     )
     await apiBundle('functions/worker.bundle.js', 'node')
   } else {
