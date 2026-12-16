@@ -25,7 +25,7 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: {
             <small className="catalog-category">{s.category || 'Dịch vụ'}</small>
             <b>{s.name}</b>
             <span><Clock3/> {s.estimatedDuration ? 'Thời lượng dự kiến ' : ''}{s.minutes[0]} phút</span>
-            <span><strong>{money(Math.min(...s[mode]))}{s.unit ? ' / '+s.unit : ''}</strong><ArrowRight/></span>
+            <span><strong>{money(Math.min(...s[mode]))}{s.unit ? ' / '+s.unit : ''}</strong><small className="detail-link">Chi tiết</small><ArrowRight/></span>
           </span>
         </button>
         <button className="heart" aria-label={'Yêu thích '+s.name} aria-pressed={favorite.includes(id)} disabled={saving} onClick={() => toggle(id)}><Heart fill={favorite.includes(id) ? 'currentColor' : 'none'}/></button>

@@ -1,3 +1,4 @@
+import { ServiceDetails } from './ServiceDetails'
 import { ServiceCatalog } from './ServiceCatalog'
 import { Support } from './Support'
 import { useEffect, useState, useRef } from 'react'
@@ -37,6 +38,7 @@ import { api, currentSession, persist, LoginRequired, type Session } from './api
 import { Policies } from './Policies'
 import { Phone, stopPhone } from './Phone'
 const headings = {
+  details: 'Chi tiết dịch vụ',
   chat: 'Nhắn tin với spa',
   phone: 'Cài ứng dụng & thông báo',
   policies: 'Điều khoản và chính sách',
@@ -296,6 +298,10 @@ export default function App() {
       setMessage('Không thể lưu lâu dài trên thiết bị này.')
     }
   }
+  function showDetails(value: Search) {
+    setDraft(value)
+    setView('details')
+  }
   function choose(field: Field) {
     setDraft(query)
     setView(field)
@@ -417,11 +423,11 @@ export default function App() {
               </p>
               {canSearch && <Switch {...settings} />}
             </div>
-            {canSearch ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults()} /> : <p className="notice">Spa chưa mở lịch đặt.</p>}
+            {canSearch ? <Finder query={query} today={dates[0]} choose={choose} search={() => showDetails(query)} /> : <p className="notice">Spa chưa mở lịch đặt.</p>}
           </div>
         </section>
         <ServiceCatalog mode={query.mode} favorite={favorite} toggle={toggle} saving={savingFavorite}
-          select={(id) => showResults(changed(query, { service: id }))} />
+          select={(id) => showDetails(changed(query, { service: id }))} />
         {theme.benefits && (
           <section className="wrap benefits" aria-label="Tiện ích">
             <div>
@@ -507,6 +513,7 @@ export default function App() {
           }
         >
           {toast}
+          {view === 'details' && <ServiceDetails value={draft} book={() => showResults(draft)} />}
           {view === 'chat' &&
             (session?.email ? (
               <Support
@@ -680,7 +687,7 @@ export default function App() {
                             <button
                               className="rate"
                               key={duration}
-                              onClick={() => showResults({ ...query, service: id, duration })}
+                              onClick={() => showDetails(changed(query, { service: id, duration }))}
                             >
                               {duration} phút <b>{money(price(id, query.mode, duration))}</b>
                               <ChevronRight />

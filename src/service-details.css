@@ -1,0 +1,12 @@
+.modal-body .service-details > .picture { width:100%; aspect-ratio:2.55; border-radius:14px; margin-bottom:16px; }
+.service-details > small { color:var(--page-link); font-weight:600; }
+.modal-body .service-details h3 { margin:5px 0 14px; font:550 clamp(21px,4vw,28px)/1.32 var(--serif); }
+.service-details dl { display:flex; flex-wrap:wrap; gap:12px 30px; background:var(--soft); border-radius:12px; padding:14px 16px; }
+.service-details dt { font-size:14px; }
+.service-details dd { margin:3px 0 0; font-weight:600; color:var(--page-link); }
+.service-details ol { padding-left:26px; }
+.service-details li { padding:6px 0 6px 5px; }
+.service-details li::marker { color:var(--page-link); font-weight:600; }
+.detail-action { position:sticky; bottom:0; background:#fffefa; border-top:1px solid var(--line); padding:12px 0; }
+.detail-action button { width:100%; }
+.card-body .detail-link { margin-left:auto; } .card-body .detail-link + svg { margin-left:0; }
