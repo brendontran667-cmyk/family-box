@@ -1,5 +1,21 @@
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+async function updateBadge() {
+  try {
+    if (!self.navigator.setAppBadge) return
+    const notifications = await self.registration.getNotifications()
+    if (notifications.length) await self.navigator.setAppBadge(notifications.length)
+    else await self.navigator.clearAppBadge()
+  } catch {}
+}
+function safeLink(value) {
+  try {
+    const url = new URL(value || '/', self.location.origin)
+    if (url.origin === self.location.origin && ['/', '/admin', '/ktv/'].includes(url.pathname))
+      return url.href
+  } catch {}
+  return self.location.origin + '/'
+}
 self.addEventListener('push', (event) => {
   if (!event.data) return
   let payload
@@ -11,17 +27,31 @@ self.addEventListener('push', (event) => {
   const notification = payload.notification || payload.data || {}
   const title = notification.title || 'TN Spa & Beauty'
   const body = notification.body || 'Bạn có cập nhật mới.'
-  event.waitUntil(
-    self.registration.showNotification(title, {
+  event.waitUntil((async () => {
+    await self.registration.showNotification(title, {
       body,
       icon: '/lotus-192.png',
       badge: '/lotus-192.png',
-      data: { url: payload.fcmOptions?.link || payload.data?.link || '/' },
-    }),
-  )
+      data: { url: safeLink(payload.data?.link || payload.fcmOptions?.link) },
+    })
+    await updateBadge()
+  })())
 })
+self.addEventListener('notificationclose', (event) => event.waitUntil(updateBadge()))
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = event.notification.data?.url || '/'
-  event.waitUntil(self.clients.openWindow(url))
+  const url = safeLink(event.notification.data?.url)
+  event.waitUntil((async () => {
+    await updateBadge()
+    const target = new URL(url)
+    for (const client of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) {
+      const existing = new URL(client.url)
+      if (existing.origin === target.origin && existing.pathname === target.pathname) {
+        await client.focus()
+        client.postMessage('open-appointments')
+        return
+      }
+    }
+    await self.clients.openWindow(url)
+  })())
 })

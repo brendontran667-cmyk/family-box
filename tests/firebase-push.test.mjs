@@ -42,6 +42,8 @@ test('FCM devices are isolated by recipient and invalid tokens are removed', asy
   assert.equal((await act('tech-5', 'status', token)).active, true)
   await deliver(env, 'tech-5', 'Ca mới')
   assert.equal(sent.length, 2)
+  assert.equal(sent[0].data.link, 'https://tn-spa-bmt-667.web.app/ktv/')
+  assert.equal(sent[0].webpush.fcmOptions.link, sent[0].data.link)
   assert.deepEqual(documents.get('pushDevices/tech-5').devices, [token])
   await act('tech-5', 'disable', token)
   await assert.rejects(act('tech-5', 'test', token))

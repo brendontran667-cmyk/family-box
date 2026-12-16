@@ -2,13 +2,18 @@ import { check, limit } from './auth.js'
 
 const publicPage = 'https://tn-spa-bmt-667.web.app'
 const tokenValid = (token) => typeof token === 'string' && token.length >= 100 && token.length <= 4096
+const notificationLink = (recipient) => publicPage + (recipient === 'owner'
+  ? '/admin?view=orders'
+  : recipient.startsWith('tech-') ? '/ktv/' : '/?history=1')
 
-async function send(env, token, body) {
+async function send(env, token, body, recipient) {
   try {
+    const link = notificationLink(recipient)
     await env.messaging.send({
       token,
       notification: { title: 'TN Spa & Beauty', body },
-      webpush: { fcmOptions: { link: publicPage } },
+      data: { link },
+      webpush: { fcmOptions: { link } },
     })
     return true
   } catch (error) {
@@ -34,7 +39,7 @@ export async function pushSettings(env, user, admin, body, now) {
   if (action === 'status') return { active }
   if (action === 'test') {
     check(active, 409, 'Hãy bật thông báo trước.')
-    await send(env, token, 'Thông báo thử đã đến thiết bị của bạn.')
+    await send(env, token, 'Thông báo thử đã đến thiết bị của bạn.', key.slice('pushDevices/'.length))
     return { active: true }
   }
   const keep = devices.filter((item) => item !== token)
@@ -59,7 +64,7 @@ export async function deliver(env, id, message) {
   const snap = await env.store.snapshot(key)
   if (!snap) return
   const devices = Array.isArray(snap.data.devices) ? snap.data.devices.filter((x) => typeof x === 'string') : []
-  const results = await Promise.all(devices.map((token) => send(env, token, message).catch((error) => {
+  const results = await Promise.all(devices.map((token) => send(env, token, message, id).catch((error) => {
     if (error.code?.includes('registration-token-not-registered') || error.code?.includes('invalid-registration-token')) return false
     throw error
   })))
