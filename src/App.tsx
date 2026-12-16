@@ -13,6 +13,7 @@ import {
   Heart,
   Flower2,
   Menu,
+  MapPin,
   MessageCircle,
   ReceiptText,
 } from 'lucide-react'
@@ -56,7 +57,9 @@ const headings = {
 }
 type View = keyof typeof headings
 function initial(): Search {
-  const service = services.findIndex((s) => s.active)
+  const featured = services.findIndex((s) => s.active && s.featured && s.category === 'Massage body')
+  const firstFeatured = services.findIndex((s) => s.active && s.featured)
+  const service = featured >= 0 ? featured : firstFeatured >= 0 ? firstFeatured : services.findIndex((s) => s.active)
   return {
     mode: 'home',
     area: areas[0],
@@ -401,34 +404,20 @@ export default function App() {
         </div>
       </header>
       <main id="noi-dung">
-        <section aria-label="Đặt lịch massage" className="hero">
+        <section aria-label="Đặt lịch massage" className="hero home-cover">
           <div className="wrap">
             <div className="intro">
+              <div className="home-location">
+                <MapPin aria-hidden="true" /> {catalog.city}
+              </div>
               <h1>
                 {theme.headline}
-                {theme.emphasis && (
-                  <>
-                    <br />
-                    <em>{theme.emphasis}</em>
-                  </>
-                )}
+                {theme.emphasis && <><br /><em>{theme.emphasis}</em></>}
               </h1>
-              <p>
-                {theme.intro && theme.intro + ' '}
-                <span>
-                  {theme.intro && 'ở '}
-                  {catalog.city}.
-                </span>
-                {theme.note && (
-                  <>
-                    <br />
-                    {theme.note}
-                  </>
-                )}
-              </p>
+              <p>{[theme.intro, theme.note].filter(Boolean).join(' · ')}</p>
               {canSearch && <Switch {...settings} />}
             </div>
-            {canSearch ? <Finder query={query} today={dates[0]} choose={choose} search={() => showDetails(query)} /> : <p className="notice">Spa chưa mở lịch đặt.</p>}
+            {canSearch ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults({ ...query, hour: '' })} /> : <p className="notice">Spa chưa mở lịch đặt.</p>}
           </div>
         </section>
         <ServiceCatalog mode={query.mode} favorite={favorite} toggle={toggle} saving={savingFavorite}

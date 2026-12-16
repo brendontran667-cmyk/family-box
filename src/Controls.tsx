@@ -14,9 +14,7 @@ import {
 } from 'lucide-react'
 import {
   catalog,
-  locationLabel,
   dayLabel,
-  hours,
   modes,
   money,
   price,
@@ -26,7 +24,7 @@ import {
 
 export type Field = 'service' | 'area' | 'date'
 export type Settings = { query: Search; update: (change: Partial<Search>) => void }
-export const titles = { service: 'Chọn dịch vụ', area: 'Chọn khu vực', date: 'Chọn thời gian' }
+export const titles = { service: 'Chọn dịch vụ', area: 'Chọn khu vực', date: 'Chọn ngày hẹn' }
 export function Modal({
   title,
   close,
@@ -122,17 +120,17 @@ export function Finder({
         <MapPin />
         <span>
           <b>Khu vực</b>
-          {locationLabel(query.area, catalog.city)}
+          {query.area}
         </span>
         <ChevronDown />
       </button>
       <button onClick={() => choose('date')}>
         <CalendarDays />
         <span>
-          <b>Thời gian</b>
+          <b>Ngày hẹn</b>
           {query.day
             ? dayLabel(query.day, today) + (query.hour ? ' · ' + query.hour : '')
-            : 'Sớm nhất có thể'}
+            : 'Ngày gần nhất'}
         </span>
         <ChevronDown />
       </button>
@@ -141,8 +139,8 @@ export function Finder({
         <span>
           Chọn giờ hẹn
           <small>
-            {query.duration} phút ·{' '}
-            {money(price(query.service, query.mode, query.duration, query.spaId))}
+            {(query.partySize ?? 1) > 1 && query.partySize + " khách · "}{query.duration} phút ·{' '}
+            {money(price(query.service, query.mode, query.duration, query.spaId, query.partySize))}
           </small>
         </span>
       </button>
@@ -174,11 +172,9 @@ export function When({ query, update, dates }: Settings & { dates: string[] }) {
           onClick={() => update({ day, hour: '' })}><small>{weekday}</small><b>{date}</b></button>
       })}
     </div></fieldset>
-    <fieldset><legend>Giờ bắt đầu</legend>
-      <button type="button" aria-pressed={!query.hour} onClick={() => update({ hour: '' })}>Bất kỳ</button>
-      <div className="hour-grid">{hours.map(hour => <button type="button" key={hour}
-        aria-pressed={query.hour === hour} onClick={() => update({ hour, day: query.day || dates[0] })}>{hour}</button>)}</div>
-    </fieldset>
+    {query.hour && <button type="button" onClick={() => update({ hour: '' })}>
+      Xem tất cả giờ thay vì {query.hour}
+    </button>}
   </div>
 }
 export function Picker({
@@ -196,10 +192,10 @@ export function Picker({
     return (
       <>
         <When query={query} update={update} dates={dates} />
-        <p className="muted">Giờ Việt Nam. Nhận yêu cầu trong {catalog.days} ngày tới.</p>
+        <p className="muted">Chọn giờ còn trống sau khi chọn ngày.</p>
         <div className="footer-actions">
           <button className="link" onClick={() => done({ day: '', hour: '' })}>
-            Sớm nhất có thể
+            Ngày gần nhất
           </button>
           <button className="primary" onClick={() => done()}>
             Áp dụng
@@ -229,7 +225,7 @@ export function Picker({
       <h3>Thời lượng</h3>
       <Duration query={query} update={update} />
       <div className="footer-actions">
-        <strong>{money(price(query.service, query.mode, query.duration, query.spaId))}</strong>
+        <strong>{money(price(query.service, query.mode, query.duration, query.spaId, query.partySize))}</strong>
         <button className="primary" onClick={() => done()}>
           Áp dụng
         </button>

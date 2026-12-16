@@ -15,6 +15,7 @@ import './responsive.css'
 import './checkout.css'
 import './appearance.css'
 import './email.css'
+import './home.css'
 import { setupEmail } from './email'
 
 import { startPhone } from './Phone'

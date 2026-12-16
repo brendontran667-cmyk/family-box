@@ -3,7 +3,7 @@ import { Check, Search as SearchIcon } from 'lucide-react'
 import { money, services } from './booking'
 import type { Settings } from './Controls'
 
-const searchable = (value: string) =>
+export const searchable = (value: string) =>
   value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('đ', 'd').trim()
 
 export function BookingServices({ query, update }: Settings) {
