@@ -9,7 +9,7 @@ import '@fontsource-variable/lora/wght-italic.css'
 import { api } from './api'
 import { install, type Catalog } from './booking'
 import App from './App'
-import { defaultTheme, themeVars } from './theme'
+import { defaultTheme, themeVars, customLogo } from './theme'
 import { imageUrl } from './Media'
 import './style.css'
 import './responsive.css'
@@ -34,7 +34,7 @@ async function start() {
     for (const [key, value] of Object.entries(themeVars(theme)))
       document.documentElement.style.setProperty(key, value)
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary)
-    const logo = imageUrl(theme.logo)
+    const logo = imageUrl(customLogo(theme.logo))
     if (logo) document.querySelector('link[rel="icon"]')?.setAttribute('href', logo)
     const hero = imageUrl(theme.hero)
     if (hero) {

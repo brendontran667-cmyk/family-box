@@ -13,7 +13,7 @@ import {
   ArrowUpRight,
   Eye,
 } from 'lucide-react'
-import { defaultTheme, hexColor, textLimits, themeVars } from '../src/theme.ts'
+import { classicHeadline, customLogo, defaultTheme, hexColor, textLimits, themeVars } from '../src/theme.ts'
 import { PhotoInput, usePhoto, shop } from './photos.jsx'
 
 const presets = [
@@ -49,7 +49,8 @@ function Color({ title, value, set }) {
 function Preview({ c, theme: t }) {
   const [mobile, device] = useState(false)
   const services = c.services.filter((s) => s.active).slice(0, 4)
-  const cover = usePhoto(t.hero) || shop + 'images/spa.webp'
+  const classic = classicHeadline(t)
+  const cover = usePhoto(t.hero) || '/images/highlands.jpg'
   return (
     <section className="preview-panel">
       <div className="spread">
@@ -77,7 +78,7 @@ function Preview({ c, theme: t }) {
       </div>
       <div className={'sample' + (mobile ? ' phone' : '')} style={themeVars(t)}>
         <div className="sample-top">
-          <img src={usePhoto(t.logo) || shop + 'lotus.svg'} alt="" />
+          <img src={usePhoto(customLogo(t.logo)) || '/tn-logo.png'} alt="" />
           <b>{c.brand}</b>
           {!mobile && <span>Trang chủ　 Dịch vụ　 Đăng nhập</span>}
           <Heart />
@@ -94,10 +95,10 @@ function Preview({ c, theme: t }) {
           />
           <div>
             <strong>
-              {t.headline}
-              {t.emphasis && <em>{t.emphasis}</em>}
+              {classic?'Chạm vào':t.headline}
+              {t.emphasis && <em>{classic?'bình yên':t.emphasis}</em>}
             </strong>
-            <p>
+            {classic?<p>{c.city}</p>:<p>
               {t.intro && t.intro + ' ở '}
               {c.city}.
               {t.note && (
@@ -106,7 +107,7 @@ function Preview({ c, theme: t }) {
                   {t.note}
                 </>
               )}
-            </p>
+            </p>}
             <div className="sample-switch">
               <b>
                 <House /> Tại nhà

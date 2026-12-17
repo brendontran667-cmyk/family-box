@@ -1,3 +1,4 @@
+import {Mark,PortalLogin} from './Portal'
 import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import {checkConnection} from './connection.js'
 import {ClubAdmin} from './ClubAdmin.jsx'
@@ -1096,8 +1097,8 @@ function Panel() {
     <>
       <aside>
         <div className="brand">
-          {c?.theme?.logo ? <PrivatePhoto image={c.theme.logo} /> : <Flower2 size={30} />}
-          <span>{c?.brand || 'FamilyBox'}</span>
+          <Mark/>
+          <span>{c?.brand || 'TN Spa & Beauty'}</span>
         </div>
         <label className="section-picker">
           Chuyên mục quản trị
@@ -1414,9 +1415,7 @@ function Gate() {
   if (ready === 'panel') return <Panel />
   const brand = decodeURIComponent(root.dataset.brand)
   return (
-    <section className="login">
-      <div className="meta">{brand}</div>
-      <h1>Quản trị kinh doanh</h1>
+    <PortalLogin role="admin" brand={brand} title="Quản trị kinh doanh">
       {error && <p role="alert">{error}</p>}
       {ready === 'loading' ? (
         <p>Đang kiểm tra tài khoản…</p>
@@ -1429,7 +1428,7 @@ function Gate() {
           }}
         />
       )}
-    </section>
+    </PortalLogin>
   )
 }
 createRoot(root).render(auth ? <Gate /> : <Panel />)

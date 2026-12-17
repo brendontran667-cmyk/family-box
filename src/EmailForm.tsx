@@ -160,7 +160,7 @@ export function EmailForm({
               {partner ? 'Dùng email đã được quản trị viên cấp quyền cho tiệm.' : team
                 ? t('Dùng email đã được chủ spa liên kết với hồ sơ của bạn.')
                 : admin
-                  ? t('Đăng nhập bằng email đã xác minh của chủ spa.')
+                  ? t('Dùng email đã được cấp quyền quản trị nền tảng.')
                   : t('Đăng nhập để đặt lịch và theo dõi các lịch hẹn của bạn.')}
             </p>
           )}

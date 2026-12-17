@@ -73,3 +73,12 @@ export function themeVars(theme: Theme) {
     '--focus': theme.focus + '%',
   }
 }
+
+// Prefer the bundled original over the previous low-resolution logo upload.
+export function customLogo(key?: string) {
+  return key === '0dd44b47-d021-455f-8553-4379c0b374b0.png' ? undefined : key
+}
+export function classicHeadline(theme: Theme) {
+  return (theme.headline === 'Hãy để chúng tôi' && theme.emphasis === 'chăm sóc bạn!') ||
+    (theme.headline === 'Massage thư giãn' && theme.emphasis === 'theo cách của bạn')
+}

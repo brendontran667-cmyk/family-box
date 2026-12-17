@@ -1,3 +1,33 @@
+import { readFile } from "node:fs/promises"
+import { readFileSync } from 'node:fs'
+import { portalStyle } from '../backend/portal-style.js'
+
+async function portalFixture(page,host,html,role) {
+  await page.route(host+'/tn-logo.png',r=>r.fulfill({path:'public/tn-logo.png'}))
+  await page.route(host+'/images/highlands.jpg',r=>r.fulfill({path:'public/images/highlands.jpg'}))
+  await page.route(host+'/fonts/*',r=>{
+    const file=new URL(r.request().url()).pathname.split('/').pop()
+    const family=file.startsWith('lora-')?'@fontsource-variable/lora':'@fontsource/be-vietnam-pro'
+    return r.fulfill({path:'node_modules/'+family+'/files/'+file})
+  })
+  const mail=readFileSync('src/email.css','utf8')
+  const base=role==='admin'?mail:role==='team'?readFileSync('backend/team.css','utf8')+mail:mail+readFileSync('backend/partner.css','utf8')
+  return (await html.text()).replace(portalStyle,()=>base+portalStyle)
+}
+async function checkPortal(page,role,screen) {
+  const initial=page.viewportSize()
+  const logo=page.locator('.tn-mark').first()
+  await expect(logo).toBeVisible()
+  await logo.evaluate(img=>img.decode())
+  await expect(logo).toHaveAttribute('src','/tn-logo.png')
+  for(const width of [320,390,820,1440]){
+    await page.setViewportSize({width,height:width>760?950:844})
+    await page.evaluate(()=>document.fonts.ready)
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth),role+' '+screen+' '+width).toBe(width)
+    if(process.env.PORTAL_SHOTS)await page.screenshot({path:'.tmp/tn-'+role+screen+width+'.png',animations:'disabled'})
+  }
+  await page.setViewportSize(initial)
+}
 import { test, expect } from '@playwright/test'
 import { adminPage } from '../backend/admin.js'
 import { bundleAdmin } from '../backend/build.mjs'
@@ -214,6 +244,7 @@ test('owner signs in through the email form and protected API before viewing ser
   auth.verify()
   const env = database(),
     c = await settings(env)
+  c.brand='TN Spa & Beauty'
   const fields = {
     active: true,
     week: [1],
@@ -236,8 +267,8 @@ test('owner signs in through the email form and protected API before viewing ser
   ]
   c.staff = [{ ...fields, name: 'Nhân viên thử', areas: [0], spas: [], home: true }]
   const html = adminPage(true, await bundleAdmin(), c.brand, 'services', web)
-  const pageBody = await html.text()
   const host = 'https://admin.example.test'
+  const pageBody=await portalFixture(page,host,html,'admin')
   await page.route(host + '/admin**', async (r) =>
     r.fulfill({ body: pageBody, headers: Object.fromEntries(html.headers) }),
   )
@@ -264,10 +295,12 @@ test('owner signs in through the email form and protected API before viewing ser
     return r.fulfill({json:{version:uploaded?1:0}})
   })
   await page.goto(host + '/admin?view=services')
+  await checkPortal(page,'admin','login')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Mật khẩu', { exact: true }).fill('ExampleTestOnly')
   await click(page, 'Đăng nhập')
   await expect(page.getByRole('button', { name: 'Xóa Massage chân' })).toBeVisible()
+  await checkPortal(page,'admin','inside')
   await page.evaluate(()=>sessionStorage.clear())
   await page.reload()
   await expect(page.getByRole('button',{name:'Xóa Massage chân'})).toBeVisible()
@@ -315,8 +348,8 @@ test('KTV mobile login, accept a shift and open directions, calendar, income, no
   const login = await stub(page)
   login.verify()
   const host = 'https://staff.example.test'
-  const html = adminPage(true, await bundleAdmin(true), 'TN Spa', null, web, true)
-  const pageBody = await html.text()
+  const html = adminPage(true, await bundleAdmin(true), 'TN Spa & Beauty', null, web, true)
+  const pageBody=await portalFixture(page,host,html,'team')
   const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
   const order = {
     id: crypto.randomUUID(),
@@ -357,11 +390,13 @@ test('KTV mobile login, accept a shift and open directions, calendar, income, no
   })
   await page.route(host + '/team/push', (r) => r.fulfill({ json: {} }))
   await page.goto(host + '/ktv/')
+  await checkPortal(page,'team','login')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Mật khẩu', { exact: true }).fill('ExampleTestOnly')
   await click(page, 'Đăng nhập')
   const notify=booking=>page.evaluate(booking=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{booking}})),booking)
   await expect(page.getByRole('button',{name:'Nhận ca'})).toBeVisible()
+  await checkPortal(page,'team','inside')
   await notify(crypto.randomUUID())
   await expect(page.getByText(/Lịch không còn khả dụng/)).toBeVisible()
   await notify(order.id)
@@ -440,11 +475,9 @@ test('partner signs in, edits own shop, services and team, exports income on a n
  const auth=await stub(page)
  auth.verify()
  const host='https://partner.example.test'
- const {readFile}=await import('node:fs/promises')
- const css=await readFile('backend/partner.css','utf8')+await readFile('src/email.css','utf8')
- const html=adminPage(true,await bundleAdmin('partner'),'TN Spa',null,web,'partner')
-  const pageBody = await html.text()
- await page.route(host+'/partner',async r=>r.fulfill({body:(pageBody).replace('</style>',css+'</style>'),headers:Object.fromEntries(html.headers)}))
+ const html=adminPage(true,await bundleAdmin('partner'),'TN Spa & Beauty',null,web,'partner')
+  const pageBody=await portalFixture(page,host,html,'partner')
+ await page.route(host+'/partner',async r=>r.fulfill({body:pageBody,headers:Object.fromEntries(html.headers)}))
  const week={open:'09:00',close:'19:00',off:[],week:[1,2,3,4,5],services:[0]}
  const data={shop:{...week,id:0,name:'Sen Xanh',rooms:2,address:'Địa chỉ thử',prices:[]},version:1,email,area:'Buôn Ma Thuột',proposals:[],orders:[],staff:[],
  services:[{id:0,name:'Massage chân',minutes:[60],spa:[420000]}],customers:1,returning:0,
@@ -467,10 +500,12 @@ test('partner signs in, edits own shop, services and team, exports income on a n
  await page.route(host+'/partner/push',r=>r.fulfill({json:{firebaseConfig:{...web,messagingSenderId:'123'}}}))
  await page.setViewportSize({width:320,height:820})
  await page.goto(host+'/partner')
+  await checkPortal(page,'partner','login')
  await page.getByLabel('Email',{exact:true}).fill(email)
  await page.getByLabel('Mật khẩu',{exact:true}).fill('ExampleTestOnly')
  await click(page,'Đăng nhập')
  await expect(page.getByText('Sen Xanh')).toBeVisible()
+  await checkPortal(page,'partner','inside')
  const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
  await fits()
  await page.evaluate(()=>sessionStorage.clear())

@@ -400,7 +400,7 @@ export const translations: Record<string, readonly [string, string, string]> = {
   "Đặt lại mật khẩu": ["Reset password","비밀번호 재설정","重置密码"],
   "Nhập email bạn đã đăng ký để nhận liên kết đặt lại mật khẩu.": ["Enter your registered email for a reset link.","재설정 링크를 받을 가입 이메일을 입력하세요.","请输入注册邮箱以接收重置链接。"],
   "Dùng email đã được chủ spa liên kết với hồ sơ của bạn.": ["Use the email linked by the spa.","매장에 등록된 이메일을 사용하세요.","请使用门店关联的邮箱。"],
-  "Đăng nhập bằng email đã xác minh của chủ spa.": ["Sign in with your verified spa owner email.","인증된 매장 소유자 이메일로 로그인하세요.","请使用店主已验证的邮箱登录。"],
+  "Dùng email đã được cấp quyền quản trị nền tảng.": ["Use an email authorized for platform administration.","플랫폼 관리 권한이 있는 이메일을 사용하세요.","请使用已获平台管理权限的邮箱。"],
   "Đăng nhập để đặt lịch và theo dõi các lịch hẹn của bạn.": ["Sign in to book and track appointments.","로그인하여 예약하고 상태를 확인하세요.","登录以预约并查看进度。"],
   "Mật khẩu": ["Password","비밀번호","密码"],
   "Ít nhất 8 ký tự": ["At least 8 characters","8자 이상","至少8个字符"],

@@ -32,8 +32,8 @@ export async function appAsset(store, path) {
         display: 'standalone',
         lang: 'vi',
         icons,
-        theme_color: app === 'team' ? '#2c405d' : '#144b40',
-        background_color: '#fff4e9',
+        theme_color: '#193c29',
+        background_color: '#fffaf1',
       },
       { headers: { ...headers, 'Content-Type': 'application/manifest+json' } },
     )

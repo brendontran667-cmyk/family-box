@@ -1,3 +1,4 @@
+import {Mark,PortalLogin} from './Portal'
 import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import {checkConnection} from './connection.js'
 import { useState, useEffect, useRef } from 'react'
@@ -1038,23 +1039,18 @@ function Portal() {
   }, [!!data])
   if (!data)
     return (
-      <main className="gate">
-        <article>
-          <img width="60" src="/admin-lotus-192.png" alt="" />
-          <small>{brand}</small>
-          <h1>Cổng đối tác</h1>
-          {error && <p role="alert">{error}</p>}
-          {ready ? <EmailForm partner done={load} /> : <p>Đang kết nối…</p>}
-          <p>Chưa được cấp quyền? Liên hệ quản trị viên để liên kết email với tiệm.</p>
-        </article>
-      </main>
+      <PortalLogin role="partner" brand={brand} title="Cổng đối tác"
+        help="Chưa được cấp quyền? Liên hệ quản trị viên để liên kết email với tiệm.">
+        {error && <p role="alert">{error}</p>}
+        {ready ? <EmailForm partner done={load} /> : <p>Đang kết nối…</p>}
+      </PortalLogin>
     )
   const View = views[tab]
   return (
     <div className="portal">
       <aside>
         <div className="brand">
-          <img width="42" height="42" src="/admin-lotus-192.png" alt="" />
+          <Mark/>
           <div>
             <small>CỔNG ĐỐI TÁC</small>
             <b>{data.shop.name}</b>

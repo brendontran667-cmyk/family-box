@@ -1,3 +1,4 @@
+import {Mark,PortalLogin} from './Portal'
 import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import {checkConnection} from './connection.js'
 import { TripMap } from '../src/TripMap'
@@ -476,29 +477,16 @@ function App() {
   }, [!!data, busy])
   if (!data)
     return (
-      <main className="gate">
-        <div className="seal">
-          <img src="./lotus-192.png" alt="" />
-        </div>
-        <small>{brand}</small>
-        <h1>Ứng dụng kỹ thuật viên</h1>
+      <PortalLogin role="team" brand={brand} title="Ứng dụng kỹ thuật viên"
+        help="Chưa có tài khoản? Nhờ chủ spa thêm email vào hồ sơ KTV rồi tạo tài khoản tại đây. Nếu đã dùng email này để đặt lịch, bạn có thể đăng nhập ngay.">
         {message && <p role="alert">{message}</p>}
-        {ready ? (
-          <article>
-            <EmailForm team done={load} />
-          </article>
-        ) : (
-          <p>Đang mở ca làm…</p>
-        )}
-        <p>
-          Chưa có tài khoản? Nhờ chủ spa nhập email vào hồ sơ KTV rồi tạo tài khoản tại đây. Nếu đã
-          dùng email này để đặt lịch, bạn có thể đăng nhập ngay.
-        </p>
-      </main>
+        {ready ? <EmailForm team done={load} /> : <p>Đang mở ca làm…</p>}
+      </PortalLogin>
     )
   return (
     <main>
       <header>
+        <Mark/>
         <div>
           <small>{brand} · KỸ THUẬT VIÊN</small>
           <h1>{data.name}</h1>

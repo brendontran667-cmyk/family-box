@@ -41,6 +41,7 @@ import { Auth } from './Auth'
 import {MemberPanel,forget} from './Club'
 import { EmailForm } from './EmailForm'
 import { Waitlist } from './Waitlist'
+import { classicHeadline, customLogo } from './theme'
 import { imageUrl, ServiceImage } from './Media'
 import { api, currentSession, persist, LoginRequired, type Session } from './api'
 
@@ -112,11 +113,11 @@ function readList<T>(key: string): T[] {
 import { Legacy } from './Legacy'
 const saved = 'familybox:favorites:v1'
 function Brand() {
-  const fallback = import.meta.env.BASE_URL + 'lotus.svg'
+  const fallback = import.meta.env.BASE_URL + 'tn-logo.png'
   return (
     <a className="brand" href="#top">
       <img
-        src={imageUrl(catalog.theme.logo) || fallback}
+        src={imageUrl(customLogo(catalog.theme.logo)) || fallback}
         alt=""
         onError={(event) => {
           if (event.currentTarget.getAttribute('src') !== fallback)
@@ -133,7 +134,7 @@ export default function App() {
     document.title = catalog.brand + t(' — Đặt massage tại nhà và tại spa')
   }, [locale])
   const { theme } = catalog
-  const classic = (theme.headline==='Hãy để chúng tôi'&&theme.emphasis==='chăm sóc bạn!') || (theme.headline==='Massage thư giãn'&&theme.emphasis==='theo cách của bạn')
+  const classic = classicHeadline(theme)
   const canSearch = services.some((item) => item.active) && areas.length > 0
   const [now, setNow] = useState(Date.now)
   const dates = dateOptions(now)

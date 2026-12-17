@@ -519,3 +519,6 @@
   white-space: normal;
   text-align: left;
 }
+
+#top .brand img[src$="tn-logo.png"] {width:36px;height:49px;object-fit:contain}
+@media(max-width:760px){#top .brand img[src$="tn-logo.png"]{width:30px;height:41px}}
