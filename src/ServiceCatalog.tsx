@@ -1,7 +1,7 @@
 import { t } from './i18n'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowRight, Clock3, Heart, Search, X } from 'lucide-react'
-import { services, money, modes, type Mode } from './booking'
+import { services, money, modes, serviceAvailable, type Mode } from './booking'
 import { searchable } from './BookingServices'
 import { ServiceImage } from './Media'
 
@@ -14,7 +14,7 @@ type Props = {
 }
 
 export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props) {
-  const items = services.map((service, id) => ({ service, id })).filter(({ service }) => service.active)
+  const items = services.map((service, id) => ({ service, id })).filter(({ service }) => serviceAvailable(service, mode))
   const categories = [...new Set(items.map(({ service }) => service.category || 'Khác'))]
   const featured = items.filter(({ service }) => service.featured)
   // Give each featured category a place in the first row before repeating it.
@@ -29,6 +29,9 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
   const [term, setTerm] = useState('')
   const [expanded, setExpanded] = useState(false)
   const search = searchable(term)
+  useEffect(() => {
+    if (!tabs.includes(filter)) setFilter(tabs[0])
+  }, [tabs.join('|'), filter])
   const matching = filter === 'Nổi bật'
     ? [...featured.filter(item => highlights.has(item.id)), ...featured.filter(item => !highlights.has(item.id))]
     : items.filter(({ service }) =>

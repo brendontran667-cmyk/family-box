@@ -1,7 +1,7 @@
 import { t } from './i18n'
 import { useId, useState } from 'react'
 import { Check, Search as SearchIcon } from 'lucide-react'
-import { money, services } from './booking'
+import { money, services, serviceAvailable } from './booking'
 import type { Settings } from './Controls'
 
 export const searchable = (value: string) =>
@@ -13,7 +13,7 @@ export function BookingServices({ query, update }: Settings) {
   const groups = new Map<string, number[]>()
   const search = searchable(term)
   services.forEach((item, id) => {
-    if (!item.active) return
+    if (!serviceAvailable(item, query.mode)) return
     const group = item.category || t('Dịch vụ')
     if (!searchable([item.name, group, t(item.name), t(group)].join(' ')).includes(search)) return
     const ids = groups.get(group) || []

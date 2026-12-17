@@ -28,6 +28,7 @@ import {
   money,
   price,
   services,
+  serviceAvailable,
   type Booking,
   type Search,
 } from './booking'
@@ -60,11 +61,12 @@ const headings = {
 }
 type View = keyof typeof headings
 function initial(): Search {
-  const featured = services.findIndex((s) => s.active && s.featured && s.category === 'Massage body')
-  const firstFeatured = services.findIndex((s) => s.active && s.featured)
-  const service = featured >= 0 ? featured : firstFeatured >= 0 ? firstFeatured : services.findIndex((s) => s.active)
+  const mode = services.some((s) => serviceAvailable(s, 'home')) ? 'home' : 'spa'
+  const featured = services.findIndex((s) => serviceAvailable(s, mode) && s.featured && s.category === 'Massage body')
+  const firstFeatured = services.findIndex((s) => serviceAvailable(s, mode) && s.featured)
+  const service = featured >= 0 ? featured : firstFeatured >= 0 ? firstFeatured : services.findIndex((s) => serviceAvailable(s, mode))
   return {
-    mode: 'home',
+    mode,
     area: areas[0],
     service,
     partySize: services[service]?.unit === 'cặp' ? 2 : 1,
@@ -75,7 +77,8 @@ function initial(): Search {
 }
 function changed(query: Search, patch: Partial<Search>) {
   const next = { ...query, ...patch }
-  if (!services[next.service]?.active) next.service = initial().service
+  if (!serviceAvailable(services[next.service], next.mode))
+    next.service = services.findIndex((s) => serviceAvailable(s, next.mode))
   if (services[next.service]?.unit === 'cặp') next.partySize = 2
   else if (services[query.service]?.unit === 'cặp') next.partySize = 1
   if (!areas.includes(next.area)) next.area = areas[0]
@@ -87,8 +90,8 @@ function changed(query: Search, patch: Partial<Search>) {
     }
   delete next.techId
   delete next.techName
-  if (!services[next.service].minutes.includes(next.duration))
-    next.duration = services[next.service].minutes[0]
+  if (!services[next.service]?.minutes.includes(next.duration))
+    next.duration = services[next.service]?.minutes[0] ?? 0
   return next
 }
 function readList<T>(key: string): T[] {
@@ -123,6 +126,7 @@ export default function App() {
   }, [locale])
   const { theme } = catalog
   const canSearch = services.some((item) => item.active) && areas.length > 0
+  const modeHasServices = services.some((item) => serviceAvailable(item, query.mode))
   const [now, setNow] = useState(Date.now)
   const dates = dateOptions(now)
   const [view, setView] = useState<View | null>(() =>
@@ -476,7 +480,7 @@ export default function App() {
               <p>{[t(theme.intro), t(theme.note)].filter(Boolean).join(' · ')}</p>
               {canSearch && <Switch {...settings} />}
             </div>
-            {canSearch ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults({ ...query, hour: '' })} /> : <p className="notice">{t("Spa chưa mở lịch đặt.")}</p>}
+            {canSearch && modeHasServices ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults({ ...query, hour: '' })} /> : <p className="notice">{canSearch ? t('Chưa có dịch vụ tại hình thức này.') : t("Spa chưa mở lịch đặt.")}</p>}
           </div>
         </section>
         <ServiceCatalog mode={query.mode} favorite={favorite} toggle={toggle} saving={savingFavorite}
@@ -715,7 +719,7 @@ export default function App() {
           {(view === 'all' || view === 'favorites') && (
             <>
               {view === 'favorites' && <SavedTechs favorites={favoriteTechs} book={showResults}/>}
-              {view === 'favorites' && !favorite.some((id) => services[id]?.active) ? (
+              {view === 'favorites' && !favorite.some((id) => serviceAvailable(services[id], query.mode)) ? (
                 <div className="empty">
                   <Heart />
                   <h3>{t("Chưa có dịch vụ yêu thích")}</h3>
@@ -729,7 +733,7 @@ export default function App() {
                   {canSearch && <Switch {...settings} />}
                   {services.map(
                     (s, id) =>
-                      s.active &&
+                      serviceAvailable(s, query.mode) &&
                       (view === 'all' || favorite.includes(id)) && (
                         <div key={id} className="catalog">
                           <div className="service-title">

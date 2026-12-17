@@ -20,6 +20,7 @@ export function validateSearch(c, b, now) {
     area &&
       Number.isInteger(b.service) &&
       service?.active &&
+      service?.[b.mode + 'Available'] !== false &&
       (service.unit !== 'cặp' || b.partySize === 2) &&
       service.minutes.includes(b.duration) &&
       ['home', 'spa'].includes(b.mode) &&

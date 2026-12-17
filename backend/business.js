@@ -75,6 +75,9 @@ export function publicConfig(c) {
   // or shift a remaining service into a previously booked slot.
   const catalog = []
   for (const s of c.services) {
+    s.homeAvailable = s.homeAvailable !== false
+    s.spaAvailable = s.spaAvailable !== false
+    valid(!s.active || s.homeAvailable || s.spaAvailable, 'Mỗi dịch vụ đang mở cần áp dụng tại nhà, tại spa hoặc cả hai.')
     while (catalog.length < s.id) catalog.push({ id: catalog.length, active: false })
     catalog.push(s.active ? s : { id: s.id, active: false })
   }

@@ -28,6 +28,8 @@ export type Service = {
   minutes: number[]
   home: number[]
   spa: number[]
+  homeAvailable?: boolean
+  spaAvailable?: boolean
   active?: boolean
   photo?: number
   image?: string
@@ -99,6 +101,8 @@ export let services: Service[] = [
     spa: [500, 640, 800],
   },
 ]
+export const serviceAvailable = (service: Service | undefined, mode: Mode) =>
+  !!service && service.active !== false && (mode === 'home' ? service.homeAvailable : service.spaAvailable) !== false
 export function price(id: number, mode: Mode, duration: number, spaId?: number, partySize = 1) {
   const units = services[id]?.unit === 'cặp' ? 1 : partySize
   if (mode === 'spa' && spaId != null) {
@@ -209,6 +213,7 @@ export function available(search: Search, now: number) {
   if (
     catalog?.accepting === false ||
     services[service]?.active === false ||
+    !serviceAvailable(services[service], mode) ||
     !['home', 'spa'].includes(mode) ||
     !areas.includes(area) ||
     !Number.isInteger(service) ||

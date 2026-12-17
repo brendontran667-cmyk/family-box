@@ -19,7 +19,7 @@ export function PartnerSpas({ book }: { book: (spaId: number, area: string, ids:
     <h2>{t("Spa liên kết")}</h2>
     <div className="venue-list">{catalog.spas.map(spa => {
       const area = catalog.areas.find(item => item.id === spa.area)
-      const ids = spa.services.filter(id => services[id]?.active)
+      const ids = spa.services.filter(id => services[id]?.active && services[id]?.spaAvailable !== false)
       const groups = [...new Set(ids.map(id => services[id].category).filter(Boolean))]
       const address = [spa.address, locationLabel(area?.name || '', catalog.city)].filter(Boolean).join(', ')
       const destination = encodeURIComponent(address)

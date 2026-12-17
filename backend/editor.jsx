@@ -17,7 +17,7 @@ export function fresh(type, c) {
   }
   if (type === 'areas') return { ...base, lat: area.lat, lng: area.lng, radius: 10 }
   if (type === 'services')
-    return { ...base, description: '', minutes: [60], home: [0], spa: [0], photo: 0 }
+    return { ...base, description: '', minutes: [60], home: [0], spa: [0], homeAvailable: true, spaAvailable: true, photo: 0 }
   if (type === 'spas')
     return { ...base, ...shifts, area: area.id, address: '', rooms: 1, share: 0, prices: [] }
   return {
@@ -35,7 +35,13 @@ export function fresh(type, c) {
   }
 }
 export function Editor({ type, initial, c, locate, save, close, busy, error }) {
-  const [v, set] = useState(() => structuredClone(initial))
+  const [v, set] = useState(() => ({
+    ...structuredClone(initial),
+    ...(type === 'services' ? {
+      homeAvailable: initial.homeAvailable !== false,
+      spaAvailable: initial.spaAvailable !== false,
+    } : {}),
+  }))
   const [off, changeOff] = useState('')
   const [processing, process] = useState(false)
   const patch = (changes) => set((old) => ({ ...old, ...changes }))
@@ -277,6 +283,14 @@ export function Editor({ type, initial, c, locate, save, close, busy, error }) {
           )}
           {type === 'services' && (
             <>
+              <fieldset>
+                <legend>Hình thức phục vụ</legend>
+                <div className="row">
+                  {toggle('homeAvailable', 'Có thể đặt tại nhà')}
+                  {toggle('spaAvailable', 'Có thể đặt tại spa')}
+                </div>
+                <small>Khách chỉ thấy dịch vụ khi chọn hình thức đang được mở.</small>
+              </fieldset>
               <label>
                 Mô tả
                 <textarea
