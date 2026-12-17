@@ -37,6 +37,7 @@ export type Service = {
 type Zone = { id: number; name: string; lat: number; lng: number; radius: number }
 type Policy = { early: number; late: number; fee: number; lateFee: number }
 type Spa = {
+  phone?:string; logo?:string; gallery?:string[]; lat?:number; lng?:number; accepting?:boolean
   image?: string
   prices?: { service: number; duration: number; price: number }[]
   id: number
@@ -177,6 +178,7 @@ export type Booking = Search & {
   paidAt?: number
   remindDay?: string
   stars?: number
+  partnerReplies?: {techId:number|null;text:string}[]
   reviewedTechs?: { techId:number|null; stars:number }[]
   basePrice?: number
   promoCode?: string

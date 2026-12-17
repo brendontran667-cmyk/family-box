@@ -1218,6 +1218,7 @@ function Panel() {
                     <button onClick={() => navigate('spas')}>Phân công tại Spa</button>
                   </p>
                 )}
+              {access?.role==='partner' && <p className="note"><a href="/partner">Mở cổng đối tác để quản lý tiệm, KTV và doanh thu</a></p>}
               {view === 'orders' && <Orders {...{ c, rows, action, busy }} />}
               {view === 'calendar' && <Calendar {...{ c, rows, edit: start }} />}
               {['revenue', 'reviews'].includes(view) && (
@@ -1238,7 +1239,7 @@ function Panel() {
               )}
               {view === 'promotions' && <Promotions request={(body) => api('promotions', body)} />}
               {view === 'access' && access?.role === 'owner' && (
-                <AccessPanel request={(body) => api('access', body)} spas={c?.spas ?? []} />
+                <AccessPanel suggestions={body=>api('proposals',body)} request={(body) => api('access', body)} spas={c?.spas ?? []} />
               )}
               {items && (
                 <>

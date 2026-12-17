@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url'
 export async function bundleAdmin(team = false) {
   const result = await build({
     loader: { '.css': 'empty' },
-    entryPoints: [team ? 'backend/team.jsx' : 'backend/panel.jsx'],
+    entryPoints: [team === 'partner' ? 'backend/partner-app.jsx' : team ? 'backend/team.jsx' : 'backend/panel.jsx'],
     bundle: true,
     format: 'iife',
     target: 'es2022',
@@ -42,6 +42,8 @@ async function apiBundle(outfile, platform) {
         (await readFile('node_modules/leaflet/dist/leaflet.css', 'utf8')) +
           '.trip-map{height:300px}',
       ),
+      __PARTNER__: JSON.stringify(await bundleAdmin('partner')),
+      __PARTNER_CSS__: JSON.stringify(await readFile('backend/partner.css','utf8')),
       __TEAM__: JSON.stringify(await bundleAdmin(true)),
       __TEAM_CSS__: JSON.stringify(await readFile('backend/team.css', 'utf8')),
       __PANEL__: JSON.stringify(await bundleAdmin()),

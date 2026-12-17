@@ -21,6 +21,8 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "cleanUrls": false,
     "rewrites": [
+      { "source": "/partner", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/partner/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/admin", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/admin/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/ops", "function": { "functionId": "api", "region": "asia-southeast1" } },

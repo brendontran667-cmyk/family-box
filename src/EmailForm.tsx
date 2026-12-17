@@ -14,10 +14,12 @@ type Stage = 'login' | 'register' | 'forgot' | 'verify'
 export function EmailForm({
   done,
   team = false,
+  partner = false,
   admin = false,
 }: {
   done: (user: User) => Promise<void>
   team?: boolean
+  partner?: boolean
   admin?: boolean
 }) {
   const auth = emailAuth()
@@ -148,7 +150,7 @@ export function EmailForm({
             </>
           ) : (
             <p>
-              {team
+              {partner ? 'Dùng email đã được quản trị viên cấp quyền cho tiệm.' : team
                 ? t('Dùng email đã được chủ spa liên kết với hồ sơ của bạn.')
                 : admin
                   ? t('Đăng nhập bằng email đã xác minh của chủ spa.')

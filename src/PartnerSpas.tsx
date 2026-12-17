@@ -22,21 +22,24 @@ export function PartnerSpas({ book }: { book: (spaId: number, area: string, ids:
       const ids = spa.services.filter(id => services[id]?.active && services[id]?.spaAvailable !== false)
       const groups = [...new Set(ids.map(id => services[id].category).filter(Boolean))]
       const address = [spa.address, locationLabel(area?.name || '', catalog.city)].filter(Boolean).join(', ')
-      const destination = encodeURIComponent(address)
+      const destination = encodeURIComponent(spa.lat!=null&&spa.lng!=null?spa.lat+','+spa.lng:address)
       return <article className="venue-card" key={spa.id}>
         <VenuePhoto name={spa.name} src={imageUrl(spa.image)}/>
-        <div><h3>{spa.name}</h3>
+        <div><h3>{spa.logo&&<img src={imageUrl(spa.logo)} width="36" height="36" alt=""/>} {spa.name}</h3>
+          {spa.accepting===false && <p>{t("Tạm ngừng nhận lịch")}</p>}
           {spa.staffed === false && <p>{t("Chưa có KTV được phân công tại tiệm.")}</p>}
           <p><MapPin aria-hidden="true"/>{[spa.address, area?.name].filter(Boolean).join(', ')}</p>
           <p><Clock3 aria-hidden="true"/>{spa.open} – {spa.close}</p>
           {groups.length > 0 && <details><summary>{t("Dịch vụ tại tiệm (")}{ids.length})</summary><p>{groups.map(g => t(g)).join(' · ')}</p></details>}
           <button className="outline venue-more" onClick={() => show(spa.id)}>{t("Xem chi tiết")}</button>
-          {area && ids.length > 0 && <button className="primary" onClick={() => book(spa.id, area.name, ids)}>{t("Chọn tiệm này")}</button>}
+          {spa.accepting!==false && area && ids.length > 0 && <button className="primary" onClick={() => book(spa.id, area.name, ids)}>{t("Chọn tiệm này")}</button>}
         </div>
         {detailId === spa.id && <Modal title={spa.name} close={() => show(null)}>
           <div className="venue-details">
             <VenuePhoto name={spa.name} src={imageUrl(spa.image)}/>
             <p><MapPin size={18}/>{address}</p>
+            {spa.phone&&<a href={'tel:'+spa.phone}>{spa.phone}</a>}
+            {spa.gallery?.map(img=><VenuePhoto key={img} src={imageUrl(img)} name={spa.name}/>)}
             <p><Clock3 size={18}/>{spa.open} – {spa.close}</p>
             <iframe title={t('Bản đồ ') + spa.name} src={'https://maps.google.com/maps?q=' + destination + '&output=embed'}
               loading="lazy" referrerPolicy="no-referrer-when-downgrade"/>
@@ -46,7 +49,7 @@ export function PartnerSpas({ book }: { book: (spaId: number, area: string, ids:
             {Array.from(new Set(ids.map(id => services[id].category || t('Dịch vụ')))).map(group =>
               <section key={group}><h4>{t(group)}</h4>{ids.filter(id => (services[id].category || t('Dịch vụ')) === group).map(id =>
                 <div className="venue-offer" key={id}><b>{t(services[id].name)}</b>
-                  {services[id].minutes.map(duration => <button key={duration} className="venue-rate"
+                  {services[id].minutes.map(duration => <button key={duration} disabled={spa.accepting===false} className="venue-rate"
                     aria-label={t('Chọn ') + t(services[id].name) + ', ' + duration + t(' phút')}
                     onClick={() => { if (area) { show(null); book(spa.id, area.name, [id], duration) } }}>
                     <span>{services[id].estimatedDuration && t('Dự kiến ')}{duration} {t("phút")}</span>

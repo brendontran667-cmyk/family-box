@@ -20,7 +20,7 @@ export async function manageAccess(store, body, c, now) {
     const spaId = body.role === 'partner' ? body.spaId : null
     if (body.role === 'partner')
       check(Number.isInteger(spaId) && c.spas.some((spa) => spa.id === spaId && spa.active), 400, 'Chọn spa đang hoạt động.')
-    next.push({ email, role: body.role, spaId, active: true, updated_at: now })
+    next.push({ channel:crypto.randomUUID(), email, role: body.role, spaId, active: true, updated_at: now })
   }
   check(next.length <= 100, 400, 'Tối đa 100 tài khoản phụ.')
   await store.save([path, { users: next }, snap?.time ?? false])

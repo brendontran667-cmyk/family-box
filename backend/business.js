@@ -124,11 +124,12 @@ export function publicConfig(c) {
     managedStaff: c.staff.length > 0,
     spas: c.spas
       .filter((s) => s.active && activeAreas.has(s.area))
-      .map(({ id, name, address, area, services, open, close, prices, image, rooms }) => ({
+      .map(({ id, name, address, area, services, open, close, prices, image, rooms, phone,logo,gallery,lat,lng,accepting,profiles }) => ({
+        phone,logo,gallery,lat,lng,accepting,
         id,
         image,
         rooms,
-        staffed: c.staff.some(t => t.active && t.areas.includes(area) && t.spas.includes(id) && t.services.some(n => services.includes(n))),
+        staffed: c.staff.some(t => t.active && !profiles?.some(p=>p.id===t.id&&p.removed) && t.areas.includes(area) && t.spas.includes(id) && t.services.some(n => services.includes(n))),
         name,
         address,
         area,

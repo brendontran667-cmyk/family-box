@@ -45,7 +45,7 @@ function photoUrl(image) {
 }
 
 // Resample locally. This also removes the original file name and EXIF location.
-async function prepare(file, kind) {
+export async function prepare(file, kind) {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type))
     throw new Error('Hãy chọn ảnh JPG, PNG hoặc WebP.')
   if (file.size > 12 * 1024 * 1024) throw new Error('Ảnh gốc vượt quá 12 MB.')

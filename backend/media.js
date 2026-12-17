@@ -18,6 +18,11 @@ function slots(c, visibleOnly = false) {
         !c.areas.some((a) => a.active && row.areas.includes(a.id))
       )
         continue
+      if(type==='spas'){
+        result.push([row,'logo'])
+        for(const index of (row.gallery??[]).keys())result.push([row.gallery,index])
+        for(const p of row.profiles??[])if(!visibleOnly||(!p.removed&&c.staff.some(t=>t.active&&t.id===p.id&&t.spas.includes(row.id))))result.push([p,'image'])
+      }
       result.push([row, 'image'])
     }
   }

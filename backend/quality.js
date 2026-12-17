@@ -57,6 +57,7 @@ export async function submitReview(env, id, user, body, now) {
     stars: body.stars,
     scores,
     again: body.again ?? null,
+    spaComment: b.mode==='spa' ? field(body.spaComment,0,500,'nhận xét cho tiệm') : '',
     comment: field(body.comment, 0, 500, 'nội dung'),
     reviewed_at: now,
   }

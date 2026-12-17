@@ -214,6 +214,7 @@ function MemberRating({
         )}
       </div>
       {favorites.error && <p role="alert">{t(favorites.error)}</p>}
+      {b.partnerReplies?.filter(r=>r.techId===m.techId).map(r=><p key={r.techId}><b>{t('Phản hồi của tiệm')}</b> · {r.text}</p>)}
       {done ? (
         <p>
           {t('Đánh giá của bạn ·')} {done}/5 ★
@@ -226,12 +227,15 @@ function MemberRating({
             if (!stars || busy) return
             setBusy(true)
             fail('')
-            const comment = new FormData(event.currentTarget).get('comment')
+            const form = new FormData(event.currentTarget)
+            const comment = form.get('comment')
+            const spaComment = form.get('spaComment')
             try {
               await api('/bookings/' + b.id + '/review', session, {
                 techId: m.techId,
                 stars,
                 comment,
+                ...(spaComment ? { spaComment } : {}),
                 scores,
                 again,
               })
@@ -278,6 +282,7 @@ function MemberRating({
               </div>
             </>
           )}
+          {b.mode==='spa' && <label>{t('Nhận xét gửi cho tiệm (tùy chọn)')}<textarea name="spaComment" rows={2} maxLength={500}/></label>}
           <label>
             {t('Nhận xét riêng cho điều phối')}
             <textarea name="comment" rows={2} maxLength={500} />

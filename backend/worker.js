@@ -1,3 +1,4 @@
+import { partner, proposals } from './partner.js'
 import { favoriteTechs } from './quality.js'
 import { authenticated, webConfig, saveCustomer } from './firebase.js'
 import { firestore, photos } from './firestore.js'
@@ -99,6 +100,13 @@ export default {
           webConfig(env),
           true,
         )
+      if (firebase && ['/partner','/partner/'].includes(path) && method==='GET')
+        return adminPage(true,typeof __PARTNER__ === 'undefined'?'':__PARTNER__,(await settings(env)).brand,null,webConfig(env),'partner')
+      if (firebase && ['/partner/api','/partner/push'].includes(path)) {
+        check(method==='GET' ? !origin || origin===host : method==='POST' && origin===host,403,'Nguồn không hợp lệ.')
+        const user=await authenticated(env,request,now)
+        return reply(await partner(env,user,method==='POST'?await input(request,4500000):null,now,path.endsWith('/push')))
+      }
       if (admin) {
         if (firebase && path === '/admin' && method === 'GET')
           return adminPage(true, env.ADMIN_JS, (await settings(env)).brand, null, webConfig(env))
@@ -125,6 +133,17 @@ export default {
           403,
           'Tài khoản không có quyền thực hiện thao tác này.',
         )
+        if(role?.role==='partner'){
+          if(method==='POST') await env.store.begin()
+          check((await settings(env)).spas.some(s=>s.active&&s.id===role.spaId),403,'Tiệm đã ngừng hoạt động.')
+          const current=await roleFor(env.store,emailUser.email)
+          check(current?.role==='partner'&&current.spaId===role.spaId,403,'Quyền đã thay đổi.')
+        }
+        if(firebase && path==='/ops/proposals' && ['GET','POST'].includes(method)){
+          check(owner,403,'Chỉ dành cho quản trị tổng.')
+          if(method==='POST')await env.store.begin()
+          return reply(await proposals(env.store,method==='POST'?await input(request):null,emailUser,now))
+        }
         const assertOrderScope = async (id) => {
           if (role?.role !== 'partner') return
           const row = await env.store.get('bookings/' + id)
@@ -267,7 +286,9 @@ export default {
           return reply(scopedOrders(await list(env, null, now), role))
         if (/^\/ops\/[0-9a-f-]{36}$/.test(path) && method === 'POST') {
           await assertOrderScope(path.slice(5))
-          return reply(await decide(env, path.slice(5), await input(request), now))
+          const choice=await input(request)
+          if(role?.role==='partner')check(choice.status==='declined'||choice.spaId===role.spaId,403,'Sai tiệm.')
+          return reply(await decide(env,path.slice(5),choice,now))
         }
         return reply({ error: 'Không tìm thấy.' }, 404)
       }

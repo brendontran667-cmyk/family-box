@@ -96,7 +96,11 @@ export function candidates(c, b, busy, point, areaId) {
       options.push({ spaId: spa?.id ?? null, techId: null })
       continue
     }
-    for (const t of c.staff) {
+    for (const original of c.staff) {
+      const profile=spa?.profiles?.find(p=>p.id===original.id)
+      if(profile?.removed||profile?.paused||original.paused||!original.active||original.off.includes(b.day))continue
+      if(profile&&original.shifts?.some(x=>x.day===b.day)&&!working(original,b.day,b.hour,end))continue
+      const t=profile?{...original,...profile}:original
       if (
         t.paused ||
         !t.areas.includes(areaId) ||
@@ -150,6 +154,7 @@ export async function availableTimes(env, c, b, now, point, excludeId) {
     )
       continue
     const options = candidates(c, { ...b, hour }, busy, point, area.id)
+      .filter(o=>excludeId||o.spaId==null||c.spas[o.spaId]?.accepting!==false)
     if (options.length) result.push({ hour, options })
   }
   return result

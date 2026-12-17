@@ -4,6 +4,7 @@ const publicPage = 'https://tn-spa-bmt-667.web.app'
 const tokenValid = (token) => typeof token === 'string' && token.length >= 100 && token.length <= 4096
 const notificationLink = (recipient, view) => publicPage + (recipient === 'owner'
   ? (view === 'reviews' ? '/admin?view=reviews' : '/admin?view=orders')
+  : recipient.startsWith('partner-') ? '/partner'
   : recipient.startsWith('tech-') ? '/ktv/' : '/?history=1' + (view?.rebook ? '&rebook=' + encodeURIComponent(view.rebook) : ''))
 
 async function send(env, token, body, recipient, view) {
@@ -71,8 +72,18 @@ export async function deliver(env, id, message, view) {
   const remaining = devices.filter((_, i) => results[i])
   if (remaining.length !== devices.length) await env.store.commit([[key, { devices: remaining }, snap.time]])
 }
+export const partnerChannel = role => 'partner-'+role.spaId+'-'+(role.channel || role.updated_at)
+async function alertPartners(env,row,event) {
+  const access=await env.store.get('system/access')
+  const team=(access?.users??[]).filter(r=>r.active&&r.role==='partner'&&r.spaId===row.detail.spaId)
+  if(!team.length)return
+  const config=await env.store.get('system/business')
+  if(!config.spas.some(s=>s.active&&s.id===row.detail.spaId))return
+  await Promise.all(team.map(r=>deliver(env,partnerChannel(r),event+' · Mở lịch hẹn của tiệm.')))
+}
 export async function broadcast(env, row, event, actor) {
   const tasks = [deliver(env, 'u-' + row.customer, event + '. Mở ứng dụng để xem lịch.')]
+  if(row.mode==='spa'&&row.detail?.spaId!=null&&!actor) tasks.push(alertPartners(env,row,event))
   if (row.detail?.techId != null && !row.paidAt)
     tasks.push(alertTechnician(env, row, row.status === 'cancelled'
       ? 'Lịch được phân đã bị hủy.'

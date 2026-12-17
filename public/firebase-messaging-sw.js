@@ -11,7 +11,7 @@ async function updateBadge() {
 function safeLink(value) {
   try {
     const url = new URL(value || '/', self.location.origin)
-    if (url.origin === self.location.origin && ['/', '/admin', '/ktv/'].includes(url.pathname))
+    if (url.origin === self.location.origin && ['/', '/admin', '/partner', '/ktv/'].includes(url.pathname))
       return url.href
   } catch {}
   return self.location.origin + '/'

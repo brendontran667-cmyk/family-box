@@ -358,3 +358,74 @@ test('customer chat keeps its composer visible on mobile and desktop', async ({ 
     expect(box.y + box.height).toBeLessThanOrEqual(740)
   }
 })
+
+test('partner signs in, edits own shop, services and team, exports income on a narrow screen',async({page})=>{
+ const auth=await stub(page)
+ auth.verify()
+ const host='https://partner.example.test'
+ const {readFile}=await import('node:fs/promises')
+ const css=await readFile('backend/partner.css','utf8')+await readFile('src/email.css','utf8')
+ const html=adminPage(true,await bundleAdmin('partner'),'TN Spa',null,web,'partner')
+ await page.route(host+'/partner',async r=>r.fulfill({body:(await html.text()).replace('</style>',css+'</style>'),headers:Object.fromEntries(html.headers)}))
+ const week={open:'09:00',close:'19:00',off:[],week:[1,2,3,4,5],services:[0]}
+ const data={shop:{...week,id:0,name:'Sen Xanh',rooms:2,address:'Địa chỉ thử',prices:[]},version:1,email,area:'Buôn Ma Thuột',proposals:[],orders:[],staff:[],
+ services:[{id:0,name:'Massage chân',minutes:[60],spa:[420000]}],customers:1,returning:0,
+ income:[{booking:'123456789',day:new Date(Date.now()+25200000).toISOString().slice(0,10),amount:420000,service:'Massage chân',tech_amount:280000,spa_amount:120000,platform:20000,tip:0,holder:'spa',balances:{tech:280000,spa:0,platform:20000},reviews:[{tech:'Mai',tech_id:1,stars:5,spaComment:'Rất tốt'}]}]}
+ const actions=[]
+ await page.route(host+'/partner/api',r=>{
+ const req=r.request()
+ expect(req.headers()['x-familybox-session']).toBeTruthy()
+ if(req.method()==='POST'){
+ const v=req.postDataJSON()
+ actions.push(v.action)
+ expect(v.spaId).toBe(0)
+ data.version++
+ if(v.action==='shop')data.shop=v.data
+ if(v.action==='addStaff')data.staff.push({...v.data,id:1})
+ return r.fulfill({json:{ok:true}})
+ }
+ return r.fulfill({json:data})
+ })
+ await page.route(host+'/partner/push',r=>r.fulfill({json:{firebaseConfig:{...web,messagingSenderId:'123'}}}))
+ await page.setViewportSize({width:320,height:820})
+ await page.goto(host+'/partner')
+ await page.getByLabel('Email',{exact:true}).fill(email)
+ await page.getByLabel('Mật khẩu',{exact:true}).fill('ExampleTestOnly')
+ await click(page,'Đăng nhập')
+ await expect(page.getByText('Sen Xanh')).toBeVisible()
+ const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
+ await fits()
+ await click(page,'Tiệm')
+ await fits()
+ await page.getByLabel('Tên tiệm').fill('Sen Mới')
+ await click(page,'Lưu thông tin tiệm')
+ await expect(page.getByText('Sen Mới')).toBeVisible()
+ await click(page,'Dịch vụ')
+ await fits()
+ await page.getByPlaceholder('Giá riêng (đ)').fill('450000')
+ await click(page,'Lưu dịch vụ và giá')
+ await expect(page.getByText('Đã lưu thay đổi.')).toBeVisible()
+ await click(page,'KTV')
+ await click(page,'Thêm KTV')
+ await page.getByLabel('Tên KTV').fill('Mai')
+ await click(page,'Lưu hồ sơ KTV')
+ await expect(page.getByRole('heading',{name:'Mai'})).toBeVisible()
+ await fits()
+ await click(page,'Doanh thu')
+ await fits()
+ const [download]=await Promise.all([page.waitForEvent('download'),click(page,'Xuất Excel')])
+ expect(download.suggestedFilename()).toMatch(/\.xlsx$/)
+ const {unzipSync,strFromU8}=await import('fflate')
+ const files=unzipSync(await readFile(await download.path()))
+ expect(strFromU8(files['xl/worksheets/sheet1.xml'])).toContain('420000')
+ await click(page,'Đánh giá')
+ await expect(page.getByText('Rất tốt')).toBeVisible()
+ await fits()
+ await click(page,'Thông báo')
+ await expect(page.getByText('Thông báo lịch hẹn')).toBeVisible()
+ await fits()
+ expect(actions).toEqual(['shop','services','addStaff'])
+ await page.setViewportSize({width:1440,height:900})
+ await click(page,'Lịch hẹn')
+ await expect(page.getByRole('heading',{name:'Lịch hẹn',exact:true})).toBeVisible()
+})

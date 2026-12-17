@@ -89,7 +89,7 @@ export function Results({
   const [waitBusy, setWaitBusy] = useState(false)
   const managed = catalog.managedStaff || (query.mode === 'spa' && catalog.managedSpas)
   const area = catalog.areas.find((a) => a.name === query.area)!
-  const spas = catalog.spas.filter((s) => s.area === area.id && s.services.includes(query.service))
+  const spas = catalog.spas.filter((s) => s.accepting!==false && s.area === area.id && s.services.includes(query.service))
   const needSpa = query.mode === 'spa' && catalog.managedSpas && query.spaId == null
   useEffect(() => {
     if (needSpa && spas.length === 1) update({ spaId: spas[0].id })

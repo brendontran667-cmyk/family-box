@@ -129,6 +129,7 @@ function forGuest(row, now = Date.now()) {
     ...safe,
     ...(safe.groupAssignments?.length > 1 ? {groupAssignments: safe.groupAssignments.map(x =>
       ({...x, stage: stage(row, x.techId)}))} : {}),
+    partnerReplies:row.partnerReplies,
     ...(row.remindDay ? { remindDay: row.remindDay } : {}),
     expiredAt: row.expiredAt,
     reviewedTechs: row.reviewedTechs,
@@ -497,7 +498,7 @@ export async function decide(env, id, body, now) {
   check(o, 409, 'Không còn ca phù hợp hoặc bị trùng lịch.')
   const tech = c.staff.find((t) => t.id === o.techId),
     spa = c.spas[o.spaId]
-  const technician = tech?.name ?? field(body.technician, 2, 90, 'tên kỹ thuật viên')
+  const technician = o.name ?? tech?.name ?? field(body.technician, 2, 90, 'tên kỹ thuật viên')
   const venue =
     b.mode === 'home'
       ? null
@@ -563,7 +564,7 @@ export async function decide(env, id, body, now) {
     }
     const groupAssignments = selectedOptions.map((option) => {
       const memberTech = c.staff.find((item) => item.id === option.techId)
-      return { techId: option.techId, name: memberTech?.name ?? null, image: memberTech?.image ?? null, spaId: option.spaId }
+      return { techId: option.techId, name: option.name ?? memberTech?.name ?? null, image: option.image ?? memberTech?.image ?? null, spaId: option.spaId }
     })
     const writes = [
       ['bookings/' + row.id, {
