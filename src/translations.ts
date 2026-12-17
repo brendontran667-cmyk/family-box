@@ -1,5 +1,7 @@
 // Vietnamese source text → English, Korean, Simplified Chinese
 export const translations: Record<string, readonly [string, string, string]> = {
+  "Dịch vụ đi kèm tại nhà": ["Home add-on services", "방문 서비스 추가 옵션", "上门附加服务"],
+  "Chọn các dịch vụ này khi hoàn tất đặt massage body tại nhà.": ["Choose these when completing a home body massage booking.", "방문 바디 마사지 예약 완료 단계에서 선택하세요.", "预约上门全身按摩时可在结算步骤选择这些服务。"],
   "Thêm vào lịch điện thoại":["Add to calendar","캘린더에 추가","添加到日历"],
   "Gợi ý từ các buổi đã dùng":["Based on your visits","이용 내역 기반 추천","根据历史体验推荐"],
   "Ưu đãi và quyền lợi của tôi":["My offers and rewards","내 혜택 및 리워드","我的优惠与权益"],

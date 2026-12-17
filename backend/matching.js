@@ -1,6 +1,7 @@
 import { timestamp, dateOptions } from '../src/booking.ts'
 import { check } from './auth.js'
 import { toMinutes } from './business.js'
+import { primaryAllowed } from '../src/service-rules.ts'
 
 export const normalize = (s) =>
   s?.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ') ?? null
@@ -15,6 +16,7 @@ export function validateSearch(c, b, now) {
     area &&
       Number.isInteger(b.service) &&
       service?.active &&
+      primaryAllowed(service, b.mode) &&
       service?.[b.mode + 'Available'] !== false &&
       (service.unit !== 'cặp' || b.partySize === 2) &&
       service.minutes.includes(b.primaryDuration??b.duration) &&

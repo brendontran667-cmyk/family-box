@@ -32,7 +32,7 @@ import {
   money,
   price,
   services,
-  serviceAvailable,
+  primaryAvailable,
   type Booking,
   type Search,
 } from './booking'
@@ -68,13 +68,13 @@ const headings = {
 }
 type View = keyof typeof headings
 function initial(): Search {
-  const localSpa = catalog.spas.find(s=>s.accepting!==false&&s.staffed&&s.services.some(id=>serviceAvailable(services[id],'spa')))
-  const mode = !localSpa && services.some((s) => serviceAvailable(s, 'home')) ? 'home' : 'spa'
-  const featured = services.findIndex((s) => serviceAvailable(s, mode) && s.featured && s.category === 'Massage body')
-  const firstFeatured = services.findIndex((s) => serviceAvailable(s, mode) && s.featured)
-  const preferred = featured >= 0 ? featured : firstFeatured >= 0 ? firstFeatured : services.findIndex((s) => serviceAvailable(s, mode))
+  const localSpa = catalog.spas.find(s=>s.accepting!==false&&s.staffed&&s.services.some(id=>primaryAvailable(services[id],'spa')))
+  const mode = !localSpa && services.some((s) => primaryAvailable(s, 'home')) ? 'home' : 'spa'
+  const featured = services.findIndex((s) => primaryAvailable(s, mode) && s.featured && s.category === 'Massage body')
+  const firstFeatured = services.findIndex((s) => primaryAvailable(s, mode) && s.featured)
+  const preferred = featured >= 0 ? featured : firstFeatured >= 0 ? firstFeatured : services.findIndex((s) => primaryAvailable(s, mode))
   const service = localSpa && !localSpa.services.includes(preferred)
-    ? localSpa.services.find(id=>serviceAvailable(services[id],'spa'))! : preferred
+    ? localSpa.services.find(id=>primaryAvailable(services[id],'spa'))! : preferred
   return {
     mode,
     area: catalog.areas.find(a=>a.id===localSpa?.area)?.name ?? areas[0],
@@ -87,8 +87,8 @@ function initial(): Search {
 }
 function changed(query: Search, patch: Partial<Search>) {
   const next = { ...query, ...patch }
-  if (!serviceAvailable(services[next.service], next.mode))
-    next.service = services.findIndex((s) => serviceAvailable(s, next.mode))
+  if (!primaryAvailable(services[next.service], next.mode))
+    next.service = services.findIndex((s) => primaryAvailable(s, next.mode))
   if (services[next.service]?.unit === 'cặp') next.partySize = 2
   else if (services[query.service]?.unit === 'cặp') next.partySize = 1
   if (!areas.includes(next.area)) next.area = areas[0]
@@ -150,7 +150,7 @@ export default function App() {
   const rebookTarget = useRef(new URLSearchParams(location.search).get('rebook'))
   const [restoring,restoreDraft]=useState(false)
   const [query, setQuery] = useState(initial)
-  const modeHasServices = services.some((item) => serviceAvailable(item, query.mode))
+  const modeHasServices = services.some((item) => primaryAvailable(item, query.mode))
   const [draft, setDraft] = useState(initial)
   const [favorite, setFavorite] = useState<number[]>([])
   const [savingFavorite, setSavingFavorite] = useState(false)
@@ -794,7 +794,7 @@ export default function App() {
           {(view === 'all' || view === 'favorites') && (
             <>
               {view === 'favorites' && <SavedTechs favorites={favoriteTechs} book={showResults}/>}
-              {view === 'favorites' && !favorite.some((id) => serviceAvailable(services[id], query.mode)) ? (
+              {view === 'favorites' && !favorite.some((id) => primaryAvailable(services[id], query.mode)) ? (
                 <div className="empty">
                   <Heart />
                   <h3>{t("Chưa có dịch vụ yêu thích")}</h3>
@@ -808,7 +808,7 @@ export default function App() {
                   {canSearch && <Switch {...settings} />}
                   {services.map(
                     (s, id) =>
-                      serviceAvailable(s, query.mode) &&
+                      primaryAvailable(s, query.mode) &&
                       (view === 'all' || favorite.includes(id)) && (
                         <div key={id} className="catalog">
                           <div className="service-title">

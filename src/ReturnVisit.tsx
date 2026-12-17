@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { api, type Session } from './api'
-import { catalog, dateOptions, serviceAvailable, services, type Booking, type Search } from './booking'
+import { catalog, dateOptions, primaryAvailable, services, type Booking, type Search } from './booking'
 import { t } from './i18n'
 
 export function returnSearch(b: Booking, techId: number | null | undefined = b.techId): Search | undefined {
-  if (!b.paidAt || b.mode !== 'spa' || b.spaId == null || !serviceAvailable(services[b.service], 'spa')) return
+  if (!b.paidAt || b.mode !== 'spa' || b.spaId == null || !primaryAvailable(services[b.service], 'spa')) return
   const spa = catalog.spas.find(s => s.id === b.spaId && s.services.includes(b.service))
   const area = catalog.areas.find(a => a.id === spa?.area)
   if (!spa || !area) return

@@ -5,6 +5,14 @@ const fonts = ['latin','vietnamese'].map(subset=>{
 }).join('')
 
 export const portalStyle=fonts+`
+@keyframes portal-appear{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:no-preference){
+  [data-portal] main>article,[data-portal] main>form.editor,[data-portal] dialog[open]{animation:portal-appear .22s ease-out both}
+  [data-portal] button{transition:background-color .16s ease,box-shadow .16s ease}
+}
+@media(prefers-reduced-motion:reduce){
+  [data-portal] *,[data-portal] *::before,[data-portal] *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
 body[data-portal]{
  --ink:#183b27;--green:#21492f;--copper:#a33f19;--line:#e4d9c9;--mint:#edf2e7;--bg:#fffaf1;--paper:#fffdf8;
  --display:Lora,Georgia,serif;

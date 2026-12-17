@@ -1,4 +1,5 @@
 import {extraLines} from './visits.js'
+import { primaryAllowed } from '../src/service-rules.ts'
 import { check } from './auth.js'
 import { settings } from './business.js'
 import { timestamp } from '../src/booking.ts'
@@ -63,7 +64,8 @@ export async function quoteBooking(env, customer, booking, now) {
   check(['home', 'spa'].includes(mode), 400, 'Chọn nơi sử dụng dịch vụ.')
   check(
     c.areas.some((item) => item.active && item.name === area) &&
-      c.services.some((item) => item.id === service && item.active && item.minutes.includes(duration)),
+      c.services.some((item) => item.id === service && item.active && primaryAllowed(item, mode) &&
+        item[mode + 'Available'] !== false && item.minutes.includes(duration)),
     400,
     'Dịch vụ hoặc khu vực không hợp lệ.',
   )

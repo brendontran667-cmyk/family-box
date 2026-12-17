@@ -2,7 +2,7 @@ import { t } from './i18n'
 import { useEffect, useState } from 'react'
 import { CalendarDays, Clock3, X } from 'lucide-react'
 import { api, type Session } from './api'
-import { modes, services, type Search, serviceAvailable } from './booking'
+import { modes, services, type Search, primaryAvailable } from './booking'
 
 type Row = {
   partySize?: number
@@ -67,7 +67,7 @@ export function Waitlist({ session, check }: { session: Session; check: (s: Sear
                 </small>
               )}
             </div>
-            {serviceAvailable(services[row.service], row.mode) && (
+            {primaryAvailable(services[row.service], row.mode) && (
               <button
                 className="link"
                 onClick={() =>

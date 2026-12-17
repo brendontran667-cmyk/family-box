@@ -6,7 +6,7 @@ import {
   services,
   money,
   firstDay,
-  serviceAvailable,
+  primaryAvailable,
   type Booking,
   type Search,
 } from './booking'
@@ -219,10 +219,10 @@ export function Highlands({
     }
   }, [])
   const picks = favoritesFromVisits(rows, services)
-    .filter((i) => serviceAvailable(services[i], query.mode))
+    .filter((i) => primaryAvailable(services[i], query.mode))
     .slice(0, 3)
   const last = rows
-    .filter((b) => b.paidAt && serviceAvailable(services[b.service], b.mode))
+    .filter((b) => b.paidAt && primaryAvailable(services[b.service], b.mode))
     .sort((a, b) => b.paidAt! - a.paidAt!)[0]
   const repeat =
     last &&

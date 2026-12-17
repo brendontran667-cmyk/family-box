@@ -17,6 +17,7 @@ import './appearance.css'
 import './email.css'
 import './home.css'
 import './highlands.css'
+import './motion.css'
 import { setupEmail } from './email'
 
 import { startPhone } from './Phone'

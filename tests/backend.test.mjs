@@ -269,7 +269,7 @@ test('deletion is owner-only, checks type and version and cannot be bypassed by 
     403,
   )
   const remove = (change) => admin('config/delete', { ...request, ...change })
-  assert.equal((await remove({ type: 'spas' })).status, 400)
+  assert.equal((await remove({ type: 'unknown' })).status, 400)
   assert.equal((await remove({ id: '0' })).status, 400)
   assert.equal((await remove({ id: 9 })).status, 404)
   assert.equal((await remove({ version: 0 })).status, 409)

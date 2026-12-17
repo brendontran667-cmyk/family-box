@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { locationLabel } from '../src/booking.ts'
 import { nextId } from './records.js'
 import { PhotoInput } from './photos.jsx'
+import { serviceRuleDefaults } from '../src/service-rules.ts'
 const allWeek = [1, 2, 3, 4, 5, 6, 0]
 export function fresh(type, c) {
   const id = nextId(c, type)
@@ -40,6 +41,7 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
   const [v, set] = useState(() => ({
     ...structuredClone(initial),
     ...(type === 'services' ? {
+      ...serviceRuleDefaults(initial),
       homeAvailable: initial.homeAvailable !== false,
       spaAvailable: initial.spaAvailable !== false,
     } : {}),
@@ -309,6 +311,11 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
                   {toggle('spaAvailable', 'Có thể đặt tại spa')}
                 </div>
                 <small>Khách chỉ thấy dịch vụ khi chọn hình thức đang được mở.</small>
+                <div className="row">
+                  {toggle('homeAddon', 'Tại nhà chỉ đặt kèm massage body')}
+                  {toggle('homeBody', 'Là massage body để ghép tại nhà')}
+                </div>
+                <small>Dịch vụ đi kèm được chọn ở bước hoàn tất đặt lịch. Quy tắc này chỉ áp dụng tại nhà.</small>
               </fieldset>
               <label>
                 Mô tả

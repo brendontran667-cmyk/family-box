@@ -53,6 +53,7 @@ import { costs, directory } from './operations.js'
 import { addWaitlist, listWaitlist, removeWaitlist } from './waitlist.js'
 import { managePromotions, quoteBooking } from './promotions.js'
 import { manageAccess, roleAllows, roleFor, scopedBusiness, scopedOrders } from './access.js'
+import { manageAccounts } from './accounts.js'
 export default {
   async fetch(request, env) {
     const { pathname: path, origin: host } = new URL(request.url)
@@ -261,6 +262,12 @@ export default {
           check(owner, 403, 'Chỉ chủ sở hữu được quản lý tài khoản phụ.')
           if (method === 'POST') await env.store.begin()
           return reply(await manageAccess(env.store, method === 'POST' ? await input(request) : null, await settings(env), now))
+        }
+        if (firebase && path === '/ops/accounts' && ['GET', 'POST'].includes(method)) {
+          check(owner, 403, 'Chỉ chủ nền tảng được quản lý tài khoản.')
+          if (method === 'POST') await env.store.begin()
+          return reply(await manageAccounts(env, emailUser, method === 'POST' ? await input(request) : null,
+            new URL(request.url).searchParams.get('page'), now))
         }
         if (firebase && method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/move$/.test(path)) {
           const id = path.split('/')[2]
@@ -509,7 +516,7 @@ export default {
         return reply(await cancel(env, user.id, path.split('/')[2], now))
       return reply({ error: 'Không tìm thấy.' }, 404)
     } catch (e) {
-      if (Number.isInteger(e.status) && e.status >= 400 && e.status < 500)
+      if (Number.isInteger(e.status) && ((e.status >= 400 && e.status < 500) || e.status === 503))
         return reply({ error: e.message }, e.status)
       console.error('TN SPA API', e.name, e.code ?? e.http ?? 'unknown')
       return reply({ error: 'Chưa thể xử lý yêu cầu. Hãy kiểm tra lịch và thử lại.' }, 500)

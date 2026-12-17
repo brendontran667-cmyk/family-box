@@ -12,6 +12,7 @@ import {
   serviceAvailable,
 } from './booking'
 import { api, type Session } from './api'
+import { addonAllowed } from './service-rules.ts'
 import './club.css'
 
 export type Line = { service: number; duration: number }
@@ -296,6 +297,8 @@ export function ExtraPicker({
   return (
     <label>
       {t('Thêm dịch vụ nối tiếp')}
+      {b.mode === 'home' && catalog.services[b.service]?.homeBody &&
+        <small>{t('Chọn các dịch vụ này khi hoàn tất đặt massage body tại nhà.')}</small>}
       <select
         value=""
         onChange={(e) => {
@@ -306,6 +309,7 @@ export function ExtraPicker({
         {services.map(
           (s, service) =>
             serviceAvailable(s, b.mode) &&
+            addonAllowed(catalog.services[b.service], s, b.mode) &&
             service !== b.service &&
             s.unit !== 'cặp' &&
             !lines.some((x) => x.service === service) &&

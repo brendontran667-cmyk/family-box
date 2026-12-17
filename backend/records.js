@@ -8,7 +8,7 @@ export function serviceDeletionBlock(c, id) {
     return 'Cần giữ ít nhất một dịch vụ đang mở. Hãy thêm hoặc mở dịch vụ khác trước khi xóa.'
   for (const type of ['spas', 'staff']) {
     const partner = c[type].find(
-      (p) => p.services.includes(id) && !p.services.some((s) => s !== id),
+      (p) => !p.deleted && p.services.includes(id) && !p.services.some((s) => s !== id),
     )
     if (partner)
       return (
@@ -25,7 +25,7 @@ export function serviceDeletionBlock(c, id) {
 export function areaDeletionBlock(c, id) {
   if (!c.areas.some((a) => a.id !== id && a.active))
     return 'Đây là khu vực duy nhất đang mở. Hãy thêm hoặc mở một khu vực khác trước khi xóa.'
-  const spa = c.spas.find((s) => s.area === id)
+  const spa = c.spas.find((s) => !s.deleted && s.area === id)
   if (spa) return 'Hãy chuyển spa “' + spa.name + '” sang khu vực khác trước khi xóa.'
   const tech = c.staff.find((t) => t.areas.includes(id))
   if (tech)

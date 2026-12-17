@@ -1,7 +1,7 @@
 import { t } from './i18n'
 import { useEffect, useState } from 'react'
 import { ArrowRight, Clock3, Heart, Search, X } from 'lucide-react'
-import { catalog, services, money, modes, serviceAvailable, type Mode } from './booking'
+import { catalog, services, money, modes, primaryAvailable, serviceAvailable, type Mode } from './booking'
 import { searchable } from './BookingServices'
 import { ServiceImage } from './Media'
 
@@ -14,7 +14,8 @@ type Props = {
 }
 
 export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props) {
-  const items = services.map((service, id) => ({ service, id })).filter(({ service }) => serviceAvailable(service, mode))
+  const items = services.map((service, id) => ({ service, id })).filter(({ service }) => primaryAvailable(service, mode))
+  const homeAddons = mode === 'home' ? services.filter(s => s.homeAddon && serviceAvailable(s, mode)) : []
   const categories = [...new Set(items.map(({ service }) => service.category || 'Khác'))]
   const featured = items.filter(({ service }) => service.featured)
   // Give each featured category a place in the first row before repeating it.
@@ -89,6 +90,11 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
         if (expanded) document.getElementById('dich-vu')?.scrollIntoView()
         setExpanded(!expanded)
       }}>{expanded ? t('Thu gọn') : t('Xem thêm ') + (matching.length - limit) + t(' dịch vụ')}</button>}
+      {!!homeAddons.length && <details className="home-addons">
+        <summary>{t('Dịch vụ đi kèm tại nhà')}</summary>
+        <p>{t('Chọn các dịch vụ này khi hoàn tất đặt massage body tại nhà.')}</p>
+        <ul>{homeAddons.map(s => <li key={s.name}>{t(s.name)}</li>)}</ul>
+      </details>}
     </section>
   )
 }

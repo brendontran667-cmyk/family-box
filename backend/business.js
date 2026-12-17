@@ -4,6 +4,8 @@ import { nextId, areaDeletionBlock, serviceDeletionBlock } from './records.js'
 import { defaultTheme, textLimits, hexColor } from '../src/theme.ts'
 import {withTreatments,validateTreatment} from './treatments.js'
 import { withImages } from './media.js'
+import { serviceRuleDefaults } from '../src/service-rules.ts'
+import { partnerChannel } from './push.js'
 
 const center = { lat: 12.68449, lng: 108.05087 }
 const defaults = {
@@ -44,12 +46,12 @@ export async function settings(env) {
   if (env.store) {
     const config = await env.store.get('system/business')
     check(config, 503, 'Chưa có dữ liệu kinh doanh.')
-    return withTreatments({ returnFee: 5, ...config, theme:{...defaultTheme,...config.theme} })
+    return withServiceRules(withTreatments({ returnFee: 5, ...config, theme:{...defaultTheme,...config.theme} }))
   }
   const row = await env.DB.prepare('SELECT version,config FROM business WHERE id=1').first()
-  if (!row) return structuredClone(defaults)
+  if (!row) return withServiceRules(structuredClone(defaults))
   const c = { returnFee: 5, ...JSON.parse(row.config), version: row.version }
-  withTreatments(c)
+  withServiceRules(withTreatments(c))
   c.theme = { ...defaultTheme, ...c.theme }
   if (c.locationVersion) return c
 
@@ -72,6 +74,10 @@ export async function settings(env) {
     .bind(JSON.stringify(c), row.version)
     .first()
   return updated ? { ...c, version: updated.version } : settings(env)
+}
+function withServiceRules(c) {
+  for (const s of c.services ?? []) Object.assign(s, serviceRuleDefaults(s))
+  return c
 }
 export function publicConfig(c) {
   // Older public clients use array indices as IDs. Never expose a deleted name
@@ -215,6 +221,9 @@ function validateAppearance(c, old) {
 }
 function validateService(s,old) {
     validateTreatment(s,old)
+    Object.assign(s, serviceRuleDefaults(s))
+    valid(typeof s.homeAddon === 'boolean' && typeof s.homeBody === 'boolean' && !(s.homeAddon && s.homeBody),
+      'Dịch vụ không thể vừa là massage body vừa là dịch vụ đi kèm.')
     s.description = field(s.description, 0, 450, 'mô tả')
     valid(
       num(s.photo, 0, 3) &&
@@ -279,6 +288,11 @@ function validate(c, old) {
     for (const [index, v] of list.entries()) {
       const id = old[key][index]?.id ?? firstNew + index - old[key].length
       valid(v && v.id === id && typeof v.active === 'boolean')
+      if (key === 'spas') {
+        if (old.spas[index]?.deleted) list[index] = structuredClone(old.spas[index])
+        else delete v.deleted
+      }
+      if (list[index].deleted) continue
       v.name = field(v.name, 1, 80, 'tên')
       const lower = v.name.toLowerCase()
       valid(!names.has(lower), 'Tên bị trùng. Dùng tên phân biệt cho từng mục.')
@@ -297,12 +311,13 @@ function validate(c, old) {
   for (const s of c.services) validateService(s,old.services.find(x=>x.id===s.id))
   const serviceIds = new Set(c.services.map((s) => s.id))
   const areaIds = new Set(c.areas.map((a) => a.id))
-  for (const s of [...c.spas, ...c.staff]) {
+  for (const s of [...c.spas.filter(x=>!x.deleted), ...c.staff]) {
     calendar(s)
     refs(s.services, serviceIds)
     s.phone = field(s.phone, 0, 24, 'số điện thoại')
   }
   for (const s of c.spas) {
+    if (s.deleted) continue
     s.prices ??= []
     valid(Array.isArray(s.prices) && s.prices.length <= 300, 'Kiểm tra bảng giá spa.')
     const seen = new Set()
@@ -414,12 +429,45 @@ export async function saveSettings(env, c) {
 }
 
 export async function deleteRecord(env, { type, id, version }, now) {
-  valid(['staff', 'areas', 'services'].includes(type) && Number.isSafeInteger(id) && id >= 0)
+  valid(['staff', 'areas', 'services', 'spas'].includes(type) && Number.isSafeInteger(id) && id >= 0)
   const c = await settings(env)
   const stale = 'Cấu hình đã thay đổi. Hãy tải lại trang.'
   check(version === c.version, 409, stale)
   const item = c[type].find((entry) => entry.id === id)
-  check(item, 404, 'Không tìm thấy hồ sơ. Hãy tải lại trang.')
+  check(item && !item.deleted, 404, 'Không tìm thấy hồ sơ. Hãy tải lại trang.')
+  if (type === 'spas') {
+    const linkedMessage = 'Còn lịch chờ duyệt hoặc chưa kết thúc tại spa. Hãy xử lý lịch trước khi xóa.'
+    if (env.store) {
+      const upcoming = await env.store.query('bookings', 'end_at', 'GREATER_THAN', now)
+      check(!upcoming.some(b => b.mode === 'spa' && b.detail?.spaId === id &&
+        (b.status === 'confirmed' || (b.status === 'pending' && b.start_at > now))), 409, linkedMessage)
+    }
+    const single = c.staff.find(t => t.spas.includes(id) && !t.home && t.spas.length === 1)
+    check(!single, 409, 'Hãy phân công nơi làm khác hoặc tại nhà cho KTV ' + (single?.name || '') + ' trước khi xóa.')
+    const access = await env.store?.snapshot('system/access')
+    const removed = (access?.data.users ?? []).filter(r => r.role === 'partner' && r.spaId === id)
+    for (const t of c.staff) t.spas = t.spas.filter(x => x !== id)
+    // Keep the ID slot because existing bookings and staff references use stable numeric IDs.
+    Object.assign(item, { active: false, accepting: false, deleted: true })
+    c.version++
+    if (!env.store) return withImages(env, c, { ...c, spas: [...c.spas] }, async (json) => {
+      const row = await env.DB.prepare(`UPDATE business SET config=?,version=version+1 WHERE id=1 AND version=?
+        AND NOT EXISTS (SELECT 1 FROM bookings WHERE mode='spa' AND json_extract(detail,'$.spaId')=?
+          AND ((status='pending' AND start_at>?) OR (status='confirmed' AND end_at>?))) RETURNING version`)
+        .bind(json, version, id, now, now).first()
+      check(row, 409, linkedMessage)
+      return { ...c, version: row.version }
+    })
+    const changes = removed.map(r => ['pushDevices/' + partnerChannel(r), null])
+    if (removed.length) changes.push(['system/access', {
+      ...access.data, users: access.data.users.filter(r => !removed.includes(r)),
+    }, access.time])
+    changes.push(['audit/' + crypto.randomUUID(), {
+      at: now, actor: env.OWNER_EMAIL || 'Quản trị', ref: 'Spa-' + id, event: 'Xóa spa · ' + item.name,
+    }, false])
+    await env.store.save(['system/business', c], ...changes)
+    return c
+  }
   const isArea = type === 'areas'
   const isService = type === 'services'
   if (isService) {

@@ -3,6 +3,7 @@ import { settings } from './business.js'
 import { availableTimes } from './matching.js'
 import { timestamp } from '../src/booking.ts'
 import { anyStage } from './group.js'
+import { addonAllowed } from '../src/service-rules.ts'
 
 export function extraLines(c, b) {
   const extras = b.extras ?? []
@@ -19,6 +20,7 @@ export function extraLines(c, b) {
     const i = s?.minutes.indexOf(line?.duration)
     check(
       s?.active &&
+        addonAllowed(c.services.find(x => x.id === b.service), s, b.mode) &&
         !ids.has(s.id) &&
         s.unit !== 'cặp' &&
         i >= 0 &&

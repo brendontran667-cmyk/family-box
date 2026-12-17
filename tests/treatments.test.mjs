@@ -21,7 +21,9 @@ test('legacy menu adopts all 12 original procedures without reseeding or changin
   assert.equal(v.steps.length, 11)
   assert.equal(v.steps[0].vi, 'Đả huyệt body khô')
   assert.equal(loaded.services.find((s) => s.id === 40).steps.length, 24)
-  const { steps, ...before } = v
+  const { steps, homeAddon, homeBody, ...before } = v
+  assert.equal(homeBody, true)
+  assert.equal(homeAddon, false)
   assert.deepEqual(before, JSON.parse(JSON.stringify(combo)))
   v.steps = []
   await saveSettings(env, loaded)

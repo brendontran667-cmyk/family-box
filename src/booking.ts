@@ -1,4 +1,5 @@
 import type { Theme } from './theme'
+import { primaryAllowed } from './service-rules.ts'
 export type Mode = 'home' | 'spa'
 export const modes = { home: 'Tại nhà', spa: 'Tại spa' }
 export const defaultArea = 'TP. Buôn Ma Thuột'
@@ -38,6 +39,8 @@ export type Service = {
   home: number[]
   spa: number[]
   homeAvailable?: boolean
+  homeAddon?: boolean
+  homeBody?: boolean
   spaAvailable?: boolean
   active?: boolean
   photo?: number
@@ -113,6 +116,8 @@ export let services: Service[] = [
 ]
 export const serviceAvailable = (service: Service | undefined, mode: Mode) =>
   !!service && service.active !== false && (mode === 'home' ? service.homeAvailable : service.spaAvailable) !== false
+export const primaryAvailable = (service: Service | undefined, mode: Mode) =>
+  serviceAvailable(service, mode) && primaryAllowed(service, mode)
 export function price(id: number, mode: Mode, duration: number, spaId?: number, partySize = 1) {
   const units = services[id]?.unit === 'cặp' ? 1 : partySize
   if (mode === 'spa' && spaId != null) {
@@ -239,7 +244,7 @@ export function available(search: Search, now: number) {
   if (
     catalog?.accepting === false ||
     services[service]?.active === false ||
-    !serviceAvailable(services[service], mode) ||
+    !primaryAvailable(services[service], mode) ||
     !['home', 'spa'].includes(mode) ||
     !areas.includes(area) ||
     !Number.isInteger(service) ||

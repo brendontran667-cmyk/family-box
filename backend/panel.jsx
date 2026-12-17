@@ -50,6 +50,7 @@ const short = (s) => s.slice(0, 8).toUpperCase()
 import { Operations } from './operations.jsx'
 import { Promotions } from './promotions.jsx'
 import { AccessPanel } from './access-panel.jsx'
+import { AccountPanel } from './account-panel.jsx'
 const names = {
   orders: 'Điều phối lịch hẹn',
   daily:'Trung tâm vận hành',
@@ -71,6 +72,7 @@ const names = {
         costs: 'Chi phí và lợi nhuận',
         chat: 'Tin nhắn',
         access: 'Tài khoản phụ',
+        accounts: 'Quản lý tài khoản',
       }
     : {}),
 }
@@ -93,6 +95,7 @@ const icons = [
   ChartColumn,
   MessageCircle,
   Shield,
+  Users,
 ]
 const statusText = {
   pending: 'Chờ duyệt',
@@ -930,6 +933,8 @@ function DeleteDialog({ c, type, item, busy, close, remove }) {
             <p>
               {area
                 ? 'Khu vực sẽ bị xóa khỏi danh sách phục vụ.'
+                : type === 'spas'
+                  ? 'Spa sẽ bị gỡ khỏi danh sách đặt lịch. Quyền đối tác của spa sẽ được thu hồi.'
                 : service
                   ? 'Dịch vụ, ảnh và giá riêng sẽ được gỡ khỏi bảng giá, các spa và hồ sơ kỹ thuật viên.'
                   : 'Hồ sơ và ca làm của kỹ thuật viên sẽ bị xóa.'}{' '}
@@ -1083,7 +1088,7 @@ function Panel() {
   const setting = view === 'settings'
   const alerts = reviewRows(records).filter(r=>r.stars<=3).length
   const navNames = access?.role === 'owner' ? (alerts ? {...names, reviews: names.reviews+' · ⚠ '+alerts} : names) : access ? { orders: names.orders } : {}
-  const items = Array.isArray(c?.[view]) ? c[view] : null
+  const items = Array.isArray(c?.[view]) ? c[view].filter(x => !x.deleted) : null
   const areaNames = new Map(c?.areas.map((a) => [a.id, a.name]))
   const start = (v) => {
     edit(type === 'areas' ? { ...v, city: c.city } : v)
@@ -1269,6 +1274,8 @@ function Panel() {
               {view === 'access' && access?.role === 'owner' && (
                 <AccessPanel suggestions={body=>api('proposals',body)} request={(body) => api('access', body)} spas={c?.spas ?? []} />
               )}
+              {view === 'accounts' && access?.role === 'owner' && c &&
+                <AccountPanel api={api} c={c} changed={() => reload(n => n + 1)} />}
               {items && (
                 <>
                   {view==='staff' && <Coverage c={c}/>}
@@ -1309,7 +1316,7 @@ function Panel() {
                             Chỉnh sửa
                           </button>
                           {view==='services'&&<button type="button" className="alt" aria-label={'Sao chép '+v.name} disabled={busy} onClick={()=>start(copyService(c,v))}>Sao chép</button>}
-                          {['areas', 'staff', 'services'].includes(view) && (
+                          {['areas', 'staff', 'services', 'spas'].includes(view) && (
                             <button
                               className="red"
                               disabled={busy}

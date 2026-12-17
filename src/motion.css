@@ -1,0 +1,28 @@
+@keyframes content-appear {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes dialog-appear {
+  from { opacity: 0; transform: translateY(6px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.home-cover .intro > * { animation: content-appear .42s ease-out both; }
+.home-cover .intro > :nth-child(2) { animation-delay: .06s; }
+.home-cover .intro > :nth-child(3) { animation-delay: .12s; }
+.home-cover .intro > :nth-child(4) { animation-delay: .17s; }
+.spa-catalog .card { animation: content-appear .35s ease-out both; }
+.spa-catalog .card:nth-child(2) { animation-delay: .035s; }
+.spa-catalog .card:nth-child(3) { animation-delay: .07s; }
+dialog[open] { animation: dialog-appear .2s ease-out both; }
+.card-main .picture, .card-main img { transition: transform .35s ease; }
+.home-addons { margin-top: 22px; padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; }
+.home-addons summary { cursor: pointer; font-weight: 600; }
+.home-addons p { margin-top: 8px; }
+.home-addons ul { display: flex; flex-wrap: wrap; gap: 8px 20px; padding-left: 20px; }
+@media (hover: hover) and (pointer: fine) {
+  .card-main:hover .picture, .card-main:hover img { transform: scale(1.025); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-cover .intro > *, .spa-catalog .card, dialog[open] { animation: none !important; }
+  .card-main .picture, .card-main img { transition: none !important; transform: none !important; }
+}
