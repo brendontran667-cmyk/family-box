@@ -41,7 +41,7 @@ export function roleAllows(role, path, method) {
   return false
 }
 
-export function scopedBusiness(c, role) {
+export function scopedBusiness({appearanceHistory,...c}, role) {
   if (!role || role.role === 'dispatcher')
     return {
       ...c,

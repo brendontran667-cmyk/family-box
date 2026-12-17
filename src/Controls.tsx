@@ -137,7 +137,7 @@ export function Finder({
       <button className="primary" onClick={search}>
         <Lens />
         <span>
-          {t("Chọn giờ hẹn")}
+          {t(catalog.theme.finderTitle)}
           <small>
             {(query.partySize ?? 1) > 1 && query.partySize + t(" khách · ")}{query.duration} {t("phút ·")}{' '}
             {money(price(query.service, query.mode, query.duration, query.spaId, query.partySize))}

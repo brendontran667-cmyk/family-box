@@ -267,7 +267,9 @@ test('owner signs in through the email form and protected API before viewing ser
   ]
   c.staff = [{ ...fields, name: 'Nhân viên thử', areas: [0], spas: [], home: true }]
   const html = adminPage(true, await bundleAdmin(), c.brand, 'services', web)
-  const host = 'https://admin.example.test'
+  const host = 'http://127.0.0.1:5188'
+  // Keep the Vite service worker from serving the guest SPA over our mock admin route.
+  await page.addInitScript(()=>Object.defineProperty(navigator.serviceWorker,'register',{value:async()=>{throw new Error('Local fixture')}}))
   const pageBody=await portalFixture(page,host,html,'admin')
   await page.route(host + '/admin**', async (r) =>
     r.fulfill({ body: pageBody, headers: Object.fromEntries(html.headers) }),
@@ -337,6 +339,24 @@ test('owner signs in through the email form and protected API before viewing ser
   await page.locator('input[name=image]').first().setInputFiles('public/images/spa.webp')
   await click(page,'Lưu biểu tượng')
   await expect.poll(()=>Object.keys(uploaded?.images??{})).toEqual(['180','192','512'])
+  const guest=page.frameLocator('iframe[title="Trang khách xem trước"]')
+  await page.getByLabel('Nút đặt lịch',{exact:true}).fill('Xem lịch hôm nay')
+  await expect(guest.locator('.begin')).toContainText('Xem lịch hôm nay')
+  await click(page,'Điện thoại')
+  await expect.poll(()=>guest.locator('body').evaluate(()=>innerWidth)).toBe(390)
+  await page.route(host+'/ops/daily**',r=>r.fulfill({json:{rows:[{booking:'sample',paid_at:Date.now(),service:'Trị liệu',amount:300000,prepaid:100000,tip:0,tech_amount:150000,spa_amount:120000,platform:30000}],summary:{count:1,cash:200000,prepaid:100000,tips:0,tech:150000,spa:120000,platform:30000,errors:[]},debts:[],hash:'test'}}))
+  await click(page,'Hủy thay đổi')
+  await click(page,'Trung tâm vận hành')
+  await expect(page.getByText('200.000đ',{exact:true})).toBeVisible()
+  const download=page.waitForEvent('download')
+  await click(page,'Xuất Excel đối soát')
+  expect((await download).suggestedFilename()).toMatch(/xlsx$/)
+  await page.evaluate(()=>window.print=()=>{})
+  await page.getByRole('button',{name:/In phiếu/}).click()
+  await page.emulateMedia({media:'print'})
+  await expect(page.locator('.print-tn')).toBeVisible()
+  await expect(page.locator('.print-tn')).toContainText('Đã thu 200.000đ')
+  await page.emulateMedia({media:'screen'})
   await click(page, 'Nhật ký quản trị')
   await expect(page.getByText(/Thao tác thử/)).toBeVisible()
 })

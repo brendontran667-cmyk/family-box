@@ -534,15 +534,15 @@ export default function App() {
         <section aria-label={t("Đặt lịch massage")} className="hero home-cover">
           <div className="wrap">
             <div className="intro">
-              <div className="home-location">
-                <MapPin aria-hidden="true" /> {catalog.city.split(',')[0]}
-              </div>
+              {theme.locationVisible && <div className="home-location">
+                <MapPin aria-hidden="true" /> {theme.locationTitle||catalog.city.split(',')[0]}
+              </div>}
               <h1>
                 {t(theme.headline)}
                 {theme.emphasis && <><br /><em>{t(theme.emphasis)}</em></>}
               </h1>
               {(theme.intro||theme.note)&&<p>{[t(theme.intro),t(theme.note)].filter(Boolean).join(' · ')}</p>}
-              {canSearch&&catalog.accepting&&<button className="primary begin" onClick={()=>choose('service')}>{t('Đặt lịch ngay')} <ArrowRight size={20}/></button>}
+              {canSearch&&catalog.accepting&&<button className="primary begin" onClick={()=>choose('service')}>{t(theme.ctaTitle)} <ArrowRight size={20}/></button>}
             </div>
             <div className="booking-strip">
               {canSearch && <Switch {...settings} />}
@@ -557,21 +557,21 @@ export default function App() {
             <div>
               <BadgeCheck />
               <div>
-                <b>{t("Chủ động chọn giờ")}</b>
+                <b>{t(theme.choiceTitle)}</b>
                 <small>{t("Theo dõi trạng thái đơn")}</small>
               </div>
             </div>
             <div>
               <ReceiptText />
               <div>
-                <b>{t("Giá dự kiến")}</b>
+                <b>{t(theme.estimateTitle)}</b>
                 <small>{t("Xem trước giá, tip tùy chọn")}</small>
               </div>
             </div>
             <div>
               <CalendarCheck />
               <div>
-                <b>{t("Hủy miễn phí")}</b>
+                <b>{t(theme.cancelTitle)}</b>
                 <small>{t("Trước giờ hẹn hơn")} {catalog.early} {t("phút")}</small>
               </div>
             </div>
@@ -583,15 +583,15 @@ export default function App() {
           showResults({ ...next, spaId, duration: duration ?? next.duration })
         }} />
       </main>
-      <div className="wrap install-entry">
+      {theme.installVisible && <div className="wrap install-entry">
         <button className="link" onClick={() => setView('phone')}>
-          {t("Cài ứng dụng & thông báo")} <ChevronRight size={17} />
+          {t(theme.installTitle)} <ChevronRight size={17} />
         </button>
-      </div>
-      {catalog.firebase && !view && (
+      </div>}
+      {theme.supportVisible && catalog.firebase && !view && (
         <button className="support-launch" onClick={() => setView('chat')}>
           <MessageCircle aria-hidden="true" size={20} />
-          {t("Nhắn tin với spa")}
+          {t(theme.supportTitle)}
         </button>
       )}
       {!view && (
@@ -762,7 +762,7 @@ export default function App() {
               {session.email && <Legacy session={session} key={session.id} done={()=>setRefresh(n=>n+1)}/>}
               {!loading&&<LinkedOrder id={target} rows={bookings} clear={()=>focusOrder('')}/>}
               {!target&&<SavedTechs favorites={favoriteTechs} book={showResults}/>}
-              {!target && catalog.bookingExtras && session.email && <Waitlist session={session} />}
+              {!target && catalog.bookingExtras && session.email && <Waitlist key={session.id} session={session} check={showResults} />}
               {loading ? (
                 <p role="status">{t("Đang tải lịch…")}</p>
               ) : error ? (

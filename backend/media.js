@@ -7,6 +7,7 @@ function slots(c, visibleOnly = false) {
     [c.theme, 'hero'],
     [c.theme, 'logo'],
   ]
+  if(!visibleOnly)for(const v of c.appearanceHistory??[])result.push([v.theme,'hero'],[v.theme,'logo'])
   for (const type of ['services', 'spas', 'staff']) {
     for (const row of c[type]) {
       if (visibleOnly && !row.active) continue

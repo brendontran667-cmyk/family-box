@@ -20,14 +20,15 @@ import './highlands.css'
 import { setupEmail } from './email'
 
 import { startPhone } from './Phone'
-startPhone()
+const preview=window.parent!==window&&location.search==='?tnPreview=1'
+if(!preview)startPhone()
 const root = createRoot(document.getElementById('root')!)
 async function start() {
   root.render(<p className="empty" role="status">{t("Đang tải dịch vụ và lịch hẹn…")}</p>)
   try {
     const data = await api<Catalog>('/catalog', null)
     data.theme = { ...defaultTheme, ...data.theme }
-    if (data.firebase) await setupEmail(data.firebase).authStateReady()
+    if (data.firebase) await setupEmail(data.firebase,preview?'tn-preview':undefined).authStateReady()
     install(data)
     root.render(
       <StrictMode>

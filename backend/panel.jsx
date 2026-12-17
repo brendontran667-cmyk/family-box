@@ -1,3 +1,4 @@
+import {Daily} from './Daily.jsx'
 import {Mark,PortalLogin} from './Portal'
 import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import {checkConnection} from './connection.js'
@@ -50,6 +51,7 @@ import { Promotions } from './promotions.jsx'
 import { AccessPanel } from './access-panel.jsx'
 const names = {
   orders: 'Điều phối lịch hẹn',
+  daily:'Trung tâm vận hành',
   appearance: 'Giao diện',
   calendar: 'Lịch làm việc',
   areas: 'Khu vực',
@@ -73,6 +75,7 @@ const names = {
 }
 const icons = [
   ListChecks,
+  ChartColumn,
   Palette,
   CalendarDays,
   MapPinned,
@@ -1240,6 +1243,7 @@ function Panel() {
                 )}
               {access?.role==='partner' && <p className="note"><a href="/partner">Mở cổng đối tác để quản lý tiệm, KTV và doanh thu</a></p>}
               {view === 'orders' && (target?<><LinkedOrder id={target} rows={rows} clear={()=>focusOrder('')}/>{rows.filter(b=>b.id===target).map(b=><Card key={b.id} owner={access?.role==='owner'} {...{b,c,action,busy}}/>)}</>:<Orders owner={access?.role==='owner'} {...{ c, rows, action, busy }} />)}
+              {view==='daily'&&access?.role==='owner'&&<Daily key={refresh} {...{api,c,rows,records,navigate}} online={!!auth} open={id=>{navigate('orders');focusOrder(id)}}/>}
               {view === 'calendar' && <Calendar {...{ c, rows, edit: start }} />}
               {['revenue', 'reviews'].includes(view) && (
                 <Report

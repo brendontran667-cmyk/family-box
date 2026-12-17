@@ -1,4 +1,4 @@
-import { randomBytes, createCipheriv, createDecipheriv, scryptSync } from 'node:crypto'
+import { createHash, randomBytes, createCipheriv, createDecipheriv, scryptSync } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -112,6 +112,8 @@ async function run([action,file,target]) {
   const bytes = seal(rows,password,source)
   assert.deepEqual(openBackup(bytes,password,source).rows,rows)
   writeFileSync(file,bytes,{flag:'wx',mode:0o600})
+  const check={project:source,at:openBackup(bytes,password,source).at,sha256:createHash('sha256').update(bytes).digest('hex')}
+  writeFileSync(file+'.check.json',JSON.stringify(check),{flag:'wx',mode:0o600})
   console.log('Saved',rows.length)
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)

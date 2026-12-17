@@ -24,7 +24,7 @@ export function PartnerSpas({ book, ratings }: { ratings?:Record<number,{total:n
   }
   if (!catalog.spas.length) return null
   return <section id="spa-lien-ket" className="wrap partner-spas">
-    <h2>{t('Spa gần bạn')}</h2>
+    <h2>{t(catalog.theme.spaTitle)}</h2>
     {navigator.geolocation&&catalog.spas.some(s=>s.lat!=null&&s.lng!=null)&&!here&&<button className="link" onClick={()=>navigator.geolocation.getCurrentPosition(p=>{fail(false);locate(p.coords)},()=>fail(true),{timeout:10000})}>{t('Xem khoảng cách')}</button>}
     {failed&&<p role="status">{t('Không lấy được vị trí.')}</p>}
     <div className="venue-list">{[...catalog.spas].sort((a,b)=>distance(a)-distance(b)).map(spa => {

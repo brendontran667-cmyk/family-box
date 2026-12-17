@@ -13,11 +13,12 @@ import {
 import { dayLabel, t } from './i18n'
 import { TechnicianPhoto } from './TechnicianPhoto'
 import { groupSlotFits, type Slot } from './Schedule'
+import { favoritesFromVisits } from './personal'
 import { PartnerSpas } from './PartnerSpas'
 import { returnSearch } from './ReturnVisit'
 import type { ComponentProps } from 'react'
 
-type Feed = {
+export type Feed = {
   offers: { code: string; type: string; value: number; expiresAt?: number }[]
   ratings: Record<number, { count: number; total: number }>
   reviews: { stars: number; text: string }[]
@@ -70,7 +71,7 @@ function Team({ query, book, today }: { query: Search; book: Book; today: string
     }
   return (
     <section className="wrap discovery">
-      <h2>{t('Kỹ thuật viên nổi bật')}</h2>
+      <h2>{t(catalog.theme.teamTitle)}</h2>
       <p>
         {t(services[query.service].name)} · {query.duration} {t('phút')} ·{' '}
         {dayLabel(search.day, today)}
@@ -148,7 +149,7 @@ function Wallet({ session, open }: { session: Session | null; open: () => void }
   return (
     <div className="wallet">
       <small>{catalog.brand}</small>
-      <h2>{t('Thẻ thành viên')}</h2>
+      <h2>{t(catalog.theme.walletTitle)}</h2>
       {member ? (
         <>
           <b>
@@ -217,6 +218,9 @@ export function Highlands({
       clearTimeout(timer)
     }
   }, [])
+  const picks = favoritesFromVisits(rows, services)
+    .filter((i) => serviceAvailable(services[i], query.mode))
+    .slice(0, 3)
   const last = rows
     .filter((b) => b.paidAt && serviceAvailable(services[b.service], b.mode))
     .sort((a, b) => b.paidAt! - a.paidAt!)[0]
@@ -238,83 +242,132 @@ export function Highlands({
         : undefined))
   return (
     <>
-      {ready && catalog.managedStaff && catalog.accepting && (
+      {catalog.theme.teamVisible && ready && catalog.managedStaff && catalog.accepting && (
         <Team key={JSON.stringify(query) + today} query={query} book={book} today={today} />
       )}
-      <PartnerSpas book={venue} ratings={feed?.ratings} />
+      {catalog.theme.spaVisible && <PartnerSpas book={venue} ratings={feed?.ratings} />}
       {catalog.firebase && (
         <>
-          <section className="wrap perks">
-            <div>
-              <h2>{t('Ưu đãi hôm nay')}</h2>
-              {feed?.offers.length ? (
-                feed.offers.map((o) => (
-                  <article key={o.code} className="ticket">
-                    <Ticket />
-                    <div>
-                      <b>
-                        {o.code} · {o.type === 'percent' ? o.value + '%' : money(o.value)}
-                      </b>
-                      {o.expiresAt && (
-                        <small>
-                          {t('Hạn dùng')}{' '}
-                          {new Date(o.expiresAt).toLocaleDateString('vi-VN', {
-                            timeZone: 'Asia/Ho_Chi_Minh',
-                          })}
-                        </small>
+          {(catalog.theme.offersVisible ||
+            catalog.theme.repeatVisible ||
+            catalog.theme.walletVisible) && (
+            <section
+              className="wrap perks"
+              style={
+                !catalog.theme.walletVisible ||
+                (!catalog.theme.offersVisible && !catalog.theme.repeatVisible)
+                  ? { gridTemplateColumns: '1fr' }
+                  : undefined
+              }
+            >
+              {(catalog.theme.offersVisible || catalog.theme.repeatVisible) && (
+                <div>
+                  {catalog.theme.offersVisible && (
+                    <>
+                      <h2>{t(catalog.theme.offersTitle)}</h2>
+                      {feed?.offers.length ? (
+                        feed.offers.map((o) => (
+                          <article key={o.code} className="ticket">
+                            <Ticket />
+                            <div>
+                              <b>
+                                {o.code} · {o.type === 'percent' ? o.value + '%' : money(o.value)}
+                              </b>
+                              {o.expiresAt && (
+                                <small>
+                                  {t('Hạn dùng')}{' '}
+                                  {new Date(o.expiresAt).toLocaleDateString('vi-VN', {
+                                    timeZone: 'Asia/Ho_Chi_Minh',
+                                  })}
+                                </small>
+                              )}
+                            </div>
+                            <button
+                              className="link"
+                              onClick={async () => {
+                                try {
+                                  await navigator.clipboard.writeText(o.code)
+                                  copy(o.code)
+                                } catch {
+                                  copy('!')
+                                }
+                              }}
+                            >
+                              <Copy size={16} />
+                              {t(copied === o.code ? 'Đã sao chép' : 'Sao chép')}
+                            </button>
+                          </article>
+                        ))
+                      ) : (
+                        <p>{t('100 điểm đổi 10.000đ')}</p>
                       )}
-                    </div>
-                    <button
-                      className="link"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(o.code)
-                          copy(o.code)
-                        } catch {
-                          copy('!')
-                        }
-                      }}
-                    >
-                      <Copy size={16} />
-                      {t(copied === o.code ? 'Đã sao chép' : 'Sao chép')}
-                    </button>
-                  </article>
-                ))
+                      {copied === '!' && <p role="status">{t('Chọn mã để sao chép thủ công')}</p>}
+                    </>
+                  )}
+                  {catalog.theme.repeatVisible && (
+                    <>
+                      <h2>{t(catalog.theme.repeatTitle)}</h2>
+                      {repeat && (
+                        <button className="outline" onClick={() => book(repeat)}>
+                          {t(services[repeat.service].name)} <ChevronRight size={16} />
+                        </button>
+                      )}
+                      {session && ready && picks.length > 0 && (
+                        <>
+                          <h3>{t('Gợi ý từ các buổi đã dùng')}</h3>
+                          {picks.map((i) => (
+                            <button
+                              key={i}
+                              className="link"
+                              onClick={() =>
+                                book({
+                                  area: query.area,
+                                  mode: query.mode,
+                                  service: i,
+                                  duration: services[i].minutes[0],
+                                  day: '',
+                                  hour: '',
+                                })
+                              }
+                            >
+                              {t(services[i].name)} <ChevronRight size={16} />
+                            </button>
+                          ))}
+                        </>
+                      )}
+                      <button className="link" onClick={saved}>
+                        {t('Dịch vụ yêu thích')} · {t('KTV yêu thích')} <ChevronRight size={16} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+              {catalog.theme.walletVisible && (
+                <Wallet key={session?.id} session={session} open={open} />
+              )}
+            </section>
+          )}
+          {catalog.theme.reviewsVisible && (
+            <section className="wrap discovery">
+              <h2>{t(catalog.theme.reviewsTitle)}</h2>
+              {feed?.reviews.length ? (
+                <div className="lineup">
+                  {feed.reviews.map((r, i) => (
+                    <blockquote key={i}>
+                      <b aria-label={r.stars + '/5'}>
+                        {Array.from({ length: r.stars }, (_, k) => (
+                          <Star key={k} size={16} fill="currentColor" />
+                        ))}
+                      </b>
+                      <p>{r.text}</p>
+                    </blockquote>
+                  ))}
+                </div>
               ) : (
-                <p>{t('100 điểm đổi 10.000đ')}</p>
+                <p>{t('Bạn có thể chia sẻ nhận xét sau khi hoàn thành dịch vụ.')}</p>
               )}
-              {copied === '!' && <p role="status">{t('Chọn mã để sao chép thủ công')}</p>}
-              <h2>{t('Đặt lại nhanh')}</h2>
-              {repeat && (
-                <button className="outline" onClick={() => book(repeat)}>
-                  {t(services[repeat.service].name)} <ChevronRight size={16} />
-                </button>
-              )}
-              <button className="link" onClick={saved}>
-                {t('Dịch vụ yêu thích')} · {t('KTV yêu thích')} <ChevronRight size={16} />
-              </button>
-            </div>
-            <Wallet key={session?.id} session={session} open={open} />
-          </section>
-          <section className="wrap discovery">
-            <h2>{t('Khách hàng chia sẻ')}</h2>
-            {feed?.reviews.length ? (
-              <div className="lineup">
-                {feed.reviews.map((r, i) => (
-                  <blockquote key={i}>
-                    <b aria-label={r.stars + '/5'}>
-                      {Array.from({ length: r.stars }, (_, k) => (
-                        <Star key={k} size={16} fill="currentColor" />
-                      ))}
-                    </b>
-                    <p>{r.text}</p>
-                  </blockquote>
-                ))}
-              </div>
-            ) : (
-              <p>{t('Bạn có thể chia sẻ nhận xét sau khi hoàn thành dịch vụ.')}</p>
-            )}
-          </section>
+            </section>
+          )}
         </>
       )}
     </>

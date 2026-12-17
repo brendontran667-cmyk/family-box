@@ -1,4 +1,57 @@
+export const titles = {
+  cta: 'Đặt lịch ngay',
+  location: 'Địa danh',
+  install: 'Cài ứng dụng & thông báo',
+  support: 'Nhắn tin với spa',
+  choice: 'Chủ động chọn giờ',
+  estimate: 'Giá dự kiến',
+  cancel: 'Hủy miễn phí',
+  team: 'Kỹ thuật viên nổi bật',
+  spa: 'Spa gần bạn',
+  offers: 'Ưu đãi hôm nay',
+  repeat: 'Đặt lại nhanh',
+  wallet: 'Thẻ thành viên',
+  reviews: 'Khách hàng chia sẻ',
+} as const
+export const sections = [
+  'team',
+  'spa',
+  'offers',
+  'repeat',
+  'wallet',
+  'reviews',
+  'location',
+  'install',
+  'support',
+] as const
 export const defaultTheme = {
+  focusY: 50,
+  featuredCount: 3,
+  finderTitle: 'Chọn giờ hẹn',
+  allTitle: 'Xem tất cả',
+  ctaTitle: 'Đặt lịch ngay',
+  locationTitle: '',
+  installTitle: 'Cài ứng dụng & thông báo',
+  supportTitle: 'Nhắn tin với spa',
+  choiceTitle: 'Chủ động chọn giờ',
+  estimateTitle: 'Giá dự kiến',
+  cancelTitle: 'Hủy miễn phí',
+  teamTitle: 'Kỹ thuật viên nổi bật',
+  spaTitle: 'Spa gần bạn',
+  offersTitle: 'Ưu đãi hôm nay',
+  repeatTitle: 'Đặt lại nhanh',
+  walletTitle: 'Thẻ thành viên',
+  reviewsTitle: 'Khách hàng chia sẻ',
+  teamVisible: true,
+  spaVisible: true,
+  offersVisible: true,
+  repeatVisible: true,
+  walletVisible: true,
+  reviewsVisible: true,
+  locationVisible: true,
+  installVisible: true,
+  supportVisible: true,
+
   primary: '#994832',
   background: '#fffaf1',
   logo: '',
@@ -13,7 +66,28 @@ export const defaultTheme = {
   benefits: true,
 }
 export type Theme = typeof defaultTheme
-export const textLimits = { headline: 44, emphasis: 44, intro: 76, note: 90, servicesTitle: 44 }
+export const textLimits = {
+  finderTitle: 28,
+  allTitle: 24,
+  ctaTitle: 28,
+  locationTitle: 50,
+  installTitle: 50,
+  supportTitle: 50,
+  choiceTitle: 50,
+  estimateTitle: 50,
+  cancelTitle: 50,
+  teamTitle: 50,
+  spaTitle: 50,
+  offersTitle: 50,
+  repeatTitle: 50,
+  walletTitle: 50,
+  reviewsTitle: 50,
+  headline: 44,
+  emphasis: 44,
+  intro: 76,
+  note: 90,
+  servicesTitle: 44,
+}
 export const hexColor = /^#[a-f0-9]{6}$/i
 export const mediaKey = /^[a-f0-9-]{36}\.(jpg|png)$/
 
@@ -72,6 +146,7 @@ export function themeVars(theme: Theme) {
         ? "'Be Vietnam Pro', Arial, sans-serif"
         : "'Lora Variable', Georgia, serif",
     '--focus': theme.focus + '%',
+    '--focus-y': theme.focusY + '%',
   }
 }
 

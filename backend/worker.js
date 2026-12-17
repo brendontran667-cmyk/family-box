@@ -1,3 +1,4 @@
+import {closing} from './closing.js'
 import {manageClub,club} from './club.js'
 import {weekly,extendVisit} from './visits.js'
 import { appAsset,ownerSettings } from './owner-settings.js'
@@ -279,6 +280,10 @@ export default {
             check(active?.role===role.role && active.spaId===role.spaId,403,'Quyền đã thay đổi.')
           }
           observe(env, path, emailUser.email, now)
+        }
+        if(firebase&&path==='/ops/daily'&&['GET','POST'].includes(method)){
+          check(owner,403,'Chỉ chủ nền tảng.')
+          return reply(await closing(env.store,new URL(request.url).searchParams.get('day'),method==='POST'?await input(request):null,now,emailUser.email))
         }
         if (firebase && path === '/ops/identity' && method === 'GET')
           return reply({ email: emailUser.email, role: role?.role ?? 'owner', spaId: role?.spaId ?? null })

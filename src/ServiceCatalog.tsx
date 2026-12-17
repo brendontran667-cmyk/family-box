@@ -38,7 +38,7 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
     : items.filter(({ service }) =>
         (filter === 'Tất cả' || (service.category || 'Khác') === filter) &&
         searchable([service.name, service.category, t(service.name), t(service.category)].join(' ')).includes(search))
-  const limit=filter==='Nổi bật'?3:8
+  const limit=filter==='Nổi bật'?catalog.theme.featuredCount:8
   const shown = expanded ? matching : matching.slice(0, limit)
   function changeFilter(value: string) {
     setFilter(value)
@@ -49,7 +49,7 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
     <section className="wrap services spa-catalog" id="dich-vu">
       <div className={'section-title'+(compact?' featured-head':'')}>
         <h2>{t(catalog.theme.servicesTitle)}</h2>
-         {compact?<button className="link" onClick={()=>changeFilter('Tất cả')}>{t('Xem tất cả')} <ArrowRight size={17}/></button>:<div className="home-search">
+         {compact?<button className="link" onClick={()=>changeFilter('Tất cả')}>{t(catalog.theme.allTitle)} <ArrowRight size={17}/></button>:<div className="home-search">
           <Search aria-hidden="true" />
           <input type="search" placeholder={t("Tìm dịch vụ, liệu trình…")} aria-label={t("Tìm trong tất cả dịch vụ")}
             value={term} onChange={event => { setTerm(event.target.value); changeFilter('Tất cả') }} />

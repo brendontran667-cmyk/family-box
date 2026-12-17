@@ -27,7 +27,7 @@ export async function listWaitlist(store, customer, now) {
   return rows
     .filter((row) => row.expires_at > now && !row.notified_at)
     .sort((a, b) => a.created_at - b.created_at)
-    .map(({ id, mode, area, service, duration, day, hour, partySize, created_at }) => ({
+    .map(({ id, mode, area, service, duration, day, hour, partySize, spaId,techId,created_at }) => ({
       id,
       mode,
       area,
@@ -35,7 +35,7 @@ export async function listWaitlist(store, customer, now) {
       duration,
       day,
       hour,
-      partySize,
+      partySize,spaId,techId,
       created_at,
     }))
 }
@@ -59,6 +59,7 @@ export async function addWaitlist(env, customer, body, now) {
     400,
     'Chọn ngày cần theo dõi.',
   )
+  if(hour)check(/^([01]\d|2[0-3]):[0-5]\d$/.test(hour)&&timestamp(day,hour)>now,400,'Chọn giờ chưa qua.')
   const available = await availableTimes(env, c, query, now)
   check(
     !available.some((slot) => (!hour || slot.hour === hour) && groupFits(slot, query, c)),
@@ -94,7 +95,7 @@ export async function addWaitlist(env, customer, body, now) {
     techId: techId ?? null,
     partySize,
     created_at: now,
-    expires_at: timestamp(day, '23:59') + 60000,
+    expires_at: hour ? timestamp(day,hour) : timestamp(day, '23:59') + 60000,
     notified_at: null,
   }
   await store.save(['waitlists/' + id, row, false])
@@ -115,12 +116,16 @@ export async function notifyWaitlist(env, now, maximum = 5) {
     settings(env),
     store.query('waitlists', 'expires_at', 'GREATER_THAN', now),
   ])
-  const active = rows
+  const eligible = rows
     .filter((row) => !row.notified_at)
     .sort((a, b) => a.created_at - b.created_at)
-    .slice(0, maximum)
+  // Rotate batches so a full first group cannot starve later requests.
+  const offset=eligible.length?Math.floor(now/600000)*maximum%eligible.length:0
+  const active=eligible.slice(offset).concat(eligible.slice(0,offset)).slice(0,maximum)
   const ready = []
   for (const row of active) {
+    try { validateSearch(c,row,now) }
+    catch(e){ if(e.status===400||e.status===409)continue;throw e }
     const slots = await availableTimes(
       env,
       c,
@@ -149,7 +154,7 @@ export async function notifyWaitlist(env, now, maximum = 5) {
       deliver(
         env,
         'u-' + row.customer,
-        'Có giờ massage phù hợp vào ' + row.available_hour + ' ngày ' + row.day + '. Mở FamilyBox để đặt lịch.',
+        'Có giờ massage phù hợp vào ' + row.available_hour + ' ngày ' + row.day + '. Mở TN Spa để đặt lịch.',
       ),
     ),
   )

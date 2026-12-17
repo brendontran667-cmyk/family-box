@@ -529,7 +529,7 @@
 html.custom-cover #top .home-cover:before {
   background-position:
     center,
-    var(--focus) center;
+    var(--focus) var(--focus-y,50%);
   background-size: cover, cover;
 }
 #top .home-cover .intro h1 {

@@ -73,6 +73,8 @@ async function fixture(t) {
       const f = q.where?.fieldFilter
       const rows = [...docs.entries()].filter(([k, r]) => {
         if (!k.startsWith(q.from[0].collectionId + '/')) return false
+        if (q.where?.unaryFilter?.op==='IS_NULL')
+          return r.fields[q.where.unaryFilter.field.fieldPath]?.nullValue===null
         if (!f) return true
         const n = number(r.fields[f.field.fieldPath]),
           v = number(f.value)

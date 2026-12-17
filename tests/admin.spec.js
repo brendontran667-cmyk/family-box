@@ -354,7 +354,11 @@ test('owner previews and publishes colors, text and uploaded photos to the custo
   expect(restored.brand).toBe('An Nhiên Spa')
   expect(restored.theme.hero).toBe('')
   expect(restored.services[0].image).toBe(data.services[0].image)
-  expect(await env.BUCKET.get('images/' + data.theme.hero)).toBeNull()
+  // The previous version must remain recoverable but no longer be publicly readable.
+  expect(await env.BUCKET.get('images/' + data.theme.hero)).not.toBeNull()
+  expect((await worker.fetch(new Request(url+'/media/'+data.theme.hero),env)).status).toBe(404)
+  await page.getByRole('button',{name:/Khôi phục bản/}).first().click()
+  await expect.poll(async()=>(await catalog()).theme.hero).toBe(data.theme.hero)
 })
 test('customer picks an actual spa and shift, owner collects cash and reads one rating', async ({
   page,
@@ -612,7 +616,8 @@ test('published appearance updates the open guest tab without losing selections'
   await clickControl(page,'Biển đêm')
   await field('Ảnh bìa').setInputFiles('public/images/spa.webp')
   await expect(page.getByRole('button',{name:'Gỡ ảnh bìa'})).toBeEnabled()
-  await page.locator('input[type=range]').fill('23')
+  await page.getByLabel(/Vị trí ngang/).fill('23')
+  await page.getByLabel(/Vị trí dọc/).fill('71')
   await expect(client.locator('h1')).not.toContainText('Hãy để chúng tôi')
   await save()
   await expect(client.locator('h1')).toContainText('Hãy để chúng tôi')
@@ -625,7 +630,7 @@ test('published appearance updates the open guest tab without losing selections'
   await expect(client.locator('html')).toHaveClass('custom-cover')
   for(const width of [1440,390,320]){
     await client.setViewportSize({width,height:844})
-    expect(await client.locator('.hero').evaluate(el=>getComputedStyle(el,'::before').backgroundPosition)).toContain('23%')
+    expect(await client.locator('.hero').evaluate(el=>getComputedStyle(el,'::before').backgroundPosition)).toContain('23% 71%')
     expect(await client.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
     if(process.env.THEME_SHOTS)await client.screenshot({path:'.tmp/appearance-'+width+'.png'})
   }
@@ -641,4 +646,29 @@ test('published appearance updates the open guest tab without losing selections'
   await expect(client.locator('.booking-strip [aria-pressed=true]')).toContainText('Tại spa')
   expect(await client.evaluate(()=>window.appearanceSentinel)).toBe(1)
   await client.close()
+})
+
+test('3A daily tasks and custom storefront controls on narrow phones',async({page})=>{
+ await page.setViewportSize({width:390,height:860})
+ await admin(page,true)
+ await clickControl(page,'Trung tâm vận hành')
+ await expect(page.locator('.daily')).toContainText('Sao lưu thủ công')
+ await expect(page.locator('.daily')).toContainText('Chờ duyệt')
+ await page.getByText('Kiểm tra tệp và lịch sử trên máy này').click()
+ const check={at:Date.now()-1000,project:'tn-spa-bmt-667',sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'}
+ await page.locator('input[name=check]').setInputFiles({name:'file.check.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(check))})
+ for(const value of ['bad','abc']){
+  await page.locator('input[name=file]').setInputFiles({name:'file.bin',mimeType:'application/octet-stream',buffer:Buffer.from(value)})
+  await clickControl(page,'Kiểm tra tệp')
+  await expect(page.locator('.daily')).toContainText(value==='abc'?'Tệp khớp mã':'Không thể xác minh')
+ }
+ await clickControl(page,'Giao diện')
+ await page.getByLabel('Nút đặt lịch',{exact:true}).fill('Chọn buổi thư giãn')
+ await expect(page.locator('.sample-cta')).toHaveText('Chọn buổi thư giãn →')
+ await page.getByLabel('Hiện Spa gần bạn').uncheck()
+ await clickControl(page,'Lưu giao diện')
+ await expect(page.getByText('Đã cập nhật giao diện website.')).toBeVisible()
+ await page.getByRole('button',{name:/Khôi phục bản/}).first().click()
+ await expect(page.getByLabel('Hiện Spa gần bạn')).toBeChecked()
+ await expect(page.getByLabel('Nút đặt lịch',{exact:true})).toHaveValue('Đặt lịch ngay')
 })

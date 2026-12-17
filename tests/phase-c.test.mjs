@@ -317,3 +317,33 @@ test('appearance-only Firebase save preserves business data and blocks stale or 
  assert.equal(live.version,c.version+1)
  await req('/ops/config',patch,409)
 })
+
+test('3A owner can restore only retained branding and cannot inject history',async t=>{
+ const {req,c,guest}=await setup(t)
+ const changed=await req('/ops/config',{version:c.version,appearanceOnly:true,brand:c.brand,theme:{...c.theme,ctaTitle:'Đặt hôm nay',spaVisible:false},appearanceHistory:[{version:-1}]})
+ assert.equal(changed.appearanceHistory[0].version,c.version)
+ const live=await req('/catalog',undefined,200,guest)
+ assert.equal(live.theme.spaVisible,false)
+ assert.equal(live.appearanceHistory,undefined)
+ await req('/ops/config',{version:changed.version,appearanceOnly:true,restoreVersion:-1},409)
+ const restored=await req('/ops/config',{version:changed.version,appearanceOnly:true,restoreVersion:c.version})
+ assert.deepEqual(restored.theme,c.theme)
+ assert.deepEqual(restored.staff,c.staff)
+})
+test('3A daily close is owner-only and rejects stale or duplicate submissions',async t=>{
+ const {req,guest,store}=await setup(t)
+ const day=dateOptions(Date.now())[0],path='/ops/daily?day='+day
+ await req(path,undefined,403,guest)
+ const before=await req(path)
+ const body={hash:before.hash,revision:0}
+ await store.begin()
+ await store.save(['receipts/test',{booking:'test',day,paid_at:Date.now(),holder:'platform',centralized:true,amount:120,tech_amount:80,tip:10,platform:20,spa_amount:30,settled_at:null,due:1}])
+ await req(path,body,409)
+ const fresh=await req(path)
+ assert.equal(fresh.summary.cash,130)
+ assert.equal(fresh.debts.reduce((s,x)=>s+x.due,0),110)
+ body.hash=fresh.hash
+ assert.equal((await req(path,body)).closed.revision,1)
+ await req(path,body,409)
+ assert.equal((await req(path)).closed.hash,fresh.hash)
+})

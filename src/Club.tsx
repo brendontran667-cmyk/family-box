@@ -105,6 +105,7 @@ export function DraftButton({
   )
 }
 export function MemberPanel({ session, book, expanded }: { expanded?: boolean; session: Session; book: (b: Search) => void }) {
+  const [offers,setOffers]=useState<import('./Highlands').Feed['offers']>()
   const [m, M] = useState<Member>(),
     [msg, N] = useState(''),
     [busy, B] = useState(false),
@@ -116,6 +117,7 @@ export function MemberPanel({ session, book, expanded }: { expanded?: boolean; s
     try {
       if (body) await api('/membership', session, body)
       M(await api<Member>('/membership', session))
+      void api<import('./Highlands').Feed>('/catalog?showcase=1',null).then(x=>setOffers(x.offers)).catch(()=>setOffers(undefined))
       if (body) N('Đã cập nhật.')
     } catch (e) {
       N((e as Error).message)
@@ -162,6 +164,9 @@ export function MemberPanel({ session, book, expanded }: { expanded?: boolean; s
             <h3>
               {t('Hạng')} {t(m.tier)} · {money(m.paid)} · {m.points??0} {t('điểm')}
             </h3>
+            <section><h3>{t('Ưu đãi và quyền lợi của tôi')}</h3>
+            <p>{t('Có thể đổi')} · {money(Math.floor((m.points??0)/100)*10000)} · {t('100 điểm đổi 10.000đ')}</p>
+            {offers?.map(o=><p key={o.code}><strong>{o.code}</strong> · {o.type==='percent'?o.value+'%':money(o.value)} {o.expiresAt&&' · '+t('Hạn dùng')+' '+new Date(o.expiresAt).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}</p>)}</section>
             {m.next && (
               <>
                 <progress value={m.paid} max={m.next} />

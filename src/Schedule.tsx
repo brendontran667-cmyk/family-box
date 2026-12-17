@@ -1,4 +1,5 @@
 import {type Line,ExtraPicker,DraftButton,draftFor,ManageVisit} from './Club'
+import {calendarEntry} from './personal'
 import { TechnicianPhoto } from './TechnicianPhoto'
 import { ReturnVisit, returnSearch } from './ReturnVisit'
 import { Ratings, type useFavoriteTechs } from './Reviews'
@@ -776,6 +777,7 @@ export function History({
         const delta = timestamp(a.day, a.hour) - timestamp(b.day, b.hour)
         return aNext ? delta : -delta
       }).map((b, index) => {
+        const calendar=calendarEntry(b,now)
         const past = timestamp(b.day, b.hour) <= now
         const active = ['pending', 'confirmed'].includes(b.status)
         return (
@@ -791,6 +793,7 @@ export function History({
               !['offered', 'finished'].includes(b.progress) && (
                 <TripMap request={() => api('/trip/' + b.id, session)} />
               )}
+            {calendar&&<a className="link" download="tn-spa.ics" href={'data:text/calendar;charset=utf-8,'+encodeURIComponent(calendar)}>{t('Thêm vào lịch điện thoại')}</a>}
             <div className="order-state">
               <b>
                 {b.paidAt

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   Monitor,
   Smartphone,
@@ -13,7 +13,15 @@ import {
   ArrowUpRight,
   Eye,
 } from 'lucide-react'
-import { customLogo, defaultTheme, hexColor, textLimits, themeVars } from '../src/theme.ts'
+import {
+  titles,
+  sections,
+  customLogo,
+  defaultTheme,
+  hexColor,
+  textLimits,
+  themeVars,
+} from '../src/theme.ts'
 import { PhotoInput, usePhoto } from './photos.jsx'
 
 const presets = [
@@ -46,14 +54,77 @@ function Color({ title, value, set }) {
   )
 }
 
+function Live({ theme, brand, mobile }) {
+  const frame = useRef(null),
+    box = useRef(null)
+  const width = mobile ? 390 : 1366
+  const [scale, setScale] = useState(0.3),
+    [ready, setReady] = useState(false)
+  useEffect(() => {
+    const resize = new ResizeObserver(() =>
+      setScale(Math.max(0.1, Math.min(1, box.current.clientWidth / width))),
+    )
+    resize.observe(box.current)
+    return () => resize.disconnect()
+  }, [width])
+  useEffect(() => {
+    const onReady = (e) => {
+      if (
+        e.origin === location.origin &&
+        e.source === frame.current?.contentWindow &&
+        e.data === 'tn:ready'
+      )
+        setReady(true)
+    }
+    window.addEventListener('message', onReady)
+    return () => window.removeEventListener('message', onReady)
+  }, [])
+  useEffect(() => {
+    if (ready)
+      frame.current.contentWindow.postMessage({ type: 'tn:preview', theme, brand }, location.origin)
+  }, [theme, brand, ready])
+  return (
+    <div ref={box} style={{ height: '60vh', overflow: 'hidden', position: 'relative' }}>
+      {!ready && <small>Đang tải trang khách…</small>}
+      <iframe
+        ref={frame}
+        title="Trang khách xem trước"
+        src="/?tnPreview=1"
+        style={{
+          border: 0,
+          width,
+          maxWidth: 'none',
+          height: Math.floor((innerHeight * 0.6) / scale),
+          transform: 'scale(' + scale + ')',
+          transformOrigin: 'top left',
+          display: 'block',
+          margin: 'auto',
+        }}
+      />
+    </div>
+  )
+}
 function Preview({ c, theme: t }) {
-  const [mobile, device] = useState(false)
-  const spa=c.spas.some(v=>v.active&&v.accepting!==false&&c.staff.some(k=>k.active&&k.spas?.includes(v.id)))
-  const active=c.services.filter(s=>s.active&&(spa?s.spaAvailable:s.homeAvailable)!==false)
-  const featured=active.filter(s=>s.featured)
-  const seen=new Set()
-  const unique=featured.filter(s=>s.category!=='Dịch vụ thêm'&&!seen.has(s.category)&&seen.add(s.category))
-  const services=(featured.length?[...unique,...featured.filter(s=>!unique.includes(s))]:active).slice(0,3)
+  const [live, toggle] = useState(
+    location.pathname === '/admin' && !!document.querySelector('[data-config]'),
+  )
+  const logo = usePhoto(customLogo(t.logo))
+  const [mobile, device] = useState(innerWidth < 760)
+  const spa = c.spas.some(
+    (v) =>
+      v.active && v.accepting !== false && c.staff.some((k) => k.active && k.spas?.includes(v.id)),
+  )
+  const active = c.services.filter(
+    (s) => s.active && (spa ? s.spaAvailable : s.homeAvailable) !== false,
+  )
+  const featured = active.filter((s) => s.featured)
+  const seen = new Set()
+  const unique = featured.filter(
+    (s) => s.category !== 'Dịch vụ thêm' && !seen.has(s.category) && seen.add(s.category),
+  )
+  const services = (
+    featured.length ? [...unique, ...featured.filter((s) => !unique.includes(s))] : active
+  ).slice(0, featured.length ? t.featuredCount : 8)
   const cover = usePhoto(t.hero) || '/images/highlands.jpg'
   return (
     <section className="preview-panel">
@@ -80,62 +151,97 @@ function Preview({ c, theme: t }) {
           </button>
         </div>
       </div>
-      <div className={'sample' + (mobile ? ' phone' : '')} style={{ ...themeVars(t), '--serif': t.font === 'sans' ? 'Vietnam, Arial, sans-serif' : 'Lora, Georgia, serif' }}>
-        <div className="sample-top">
-          <img src={usePhoto(customLogo(t.logo)) || '/tn-logo.png'} alt="" />
-          <b>{c.brand}</b>
-          {!mobile && <span>Trang chủ　 Dịch vụ　 Đăng nhập</span>}
-          <Heart />
-          <CalendarDays />
-          {mobile && <Menu />}
-        </div>
-        <div className="sample-hero">
-          <img
-            src={cover}
-            alt=""
-            style={{
-              objectPosition: t.hero ? t.focus + '% center' : mobile ? '69% center' : 'center',
-            }}
-          />
-          <div>
-            <p>{c.city.split(',')[0]}</p>
-            <strong>
-              {t.headline}
-              {t.emphasis && <em>{t.emphasis}</em>}
-            </strong>
-            {(t.intro||t.note)&&<p>{[t.intro,t.note].filter(Boolean).join(' · ')}</p>}
-            <b className="sample-cta">Đặt lịch ngay →</b>
-            <div className="sample-switch">
-              <b>
-                {spa?<><Store/> Tại spa</>:<><House/> Tại nhà</>}
-              </b>
-              <span>
-                {spa?<><House/> Tại nhà</>:<><Store/> Tại spa</>}
-              </span>
+      <button className="alt" type="button" onClick={() => toggle(!live)}>
+        {live ? 'Xem bản tóm tắt' : 'Xem toàn bộ trang khách'}
+      </button>
+      {live ? (
+        <Live theme={t} brand={c.brand} mobile={mobile} />
+      ) : (
+        <div
+          className={'sample' + (mobile ? ' phone' : '')}
+          style={{
+            ...themeVars(t),
+            '--serif': t.font === 'sans' ? 'Vietnam, Arial, sans-serif' : 'Lora, Georgia, serif',
+          }}
+        >
+          <div className="sample-top">
+            <img src={logo || '/tn-logo.png'} alt="" />
+            <b>{c.brand}</b>
+            {!mobile && <span>Trang chủ　 Dịch vụ　 Đăng nhập</span>}
+            <Heart />
+            <CalendarDays />
+            {mobile && <Menu />}
+          </div>
+          <div className="sample-hero">
+            <img
+              src={cover}
+              alt=""
+              style={{
+                objectPosition: t.hero
+                  ? t.focus + '% ' + t.focusY + '%'
+                  : mobile
+                    ? '69% center'
+                    : 'center',
+              }}
+            />
+            <div>
+              {t.locationVisible && <p>{t.locationTitle || c.city.split(',')[0]}</p>}
+              <strong>
+                {t.headline}
+                {t.emphasis && <em>{t.emphasis}</em>}
+              </strong>
+              {(t.intro || t.note) && <p>{[t.intro, t.note].filter(Boolean).join(' · ')}</p>}
+              <b className="sample-cta">{t.ctaTitle} →</b>
+              <div className="sample-switch">
+                <b>
+                  {spa ? (
+                    <>
+                      <Store /> Tại spa
+                    </>
+                  ) : (
+                    <>
+                      <House /> Tại nhà
+                    </>
+                  )}
+                </b>
+                <span>
+                  {spa ? (
+                    <>
+                      <House /> Tại nhà
+                    </>
+                  ) : (
+                    <>
+                      <Store /> Tại spa
+                    </>
+                  )}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
-        <div className="sample-search">
-          <span>Dịch vụ</span>
-          <span>Khu vực</span>
-          <span>Thời gian</span>
-          <b>
-            <Search /> Chọn giờ hẹn
-          </b>
-        </div>
-        <strong className="sample-title">{t.servicesTitle}</strong>
-        <div className="sample-cards">
-          {services.map((s) => (
-            <div key={s.id}>
-              <SamplePhoto s={s} />
-              <b>{s.name}</b>
+          <div className="sample-search">
+            <span>Dịch vụ</span>
+            <span>Khu vực</span>
+            <span>Thời gian</span>
+            <b>
+              <Search /> {t.finderTitle}
+            </b>
+          </div>
+          <strong className="sample-title">{t.servicesTitle}</strong>
+          <div className="sample-cards">
+            {services.map((s) => (
+              <div key={s.id}>
+                <SamplePhoto s={s} />
+                <b>{s.name}</b>
+              </div>
+            ))}
+          </div>
+          {t.benefits && (
+            <div className="sample-benefits">
+              {t.choiceTitle} · {t.estimateTitle} · {t.cancelTitle}
             </div>
-          ))}
+          )}
         </div>
-        {t.benefits && (
-          <div className="sample-benefits">Chủ động chọn giờ · Giá dự kiến · Hủy miễn phí</div>
-        )}
-      </div>
+      )}
       <small>Minh họa trang chủ. Chỉ hiển thị cho khách sau khi bạn lưu.</small>
       <a href="/" target="_blank" rel="noreferrer">
         Mở website đang chạy <ArrowUpRight size={16} />
@@ -162,7 +268,7 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
       {title}
       <input
         value={theme[key]}
-        required={['headline', 'servicesTitle'].includes(key)}
+        required={key === 'headline' || (key.endsWith('Title') && key !== 'locationTitle')}
         maxLength={textLimits[key]}
         onChange={(e) => patch({ [key]: e.target.value })}
       />
@@ -183,12 +289,16 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
         className="design"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!busy && !processing && draft) save({ appearanceOnly:true,version:current.version,brand:current.brand,theme })
+          if (!busy && !processing && draft)
+            save({ appearanceOnly: true, version: current.version, brand: current.brand, theme })
         }}
       >
         <article>
           <h2>Thương hiệu</h2>
-          <small>Logo này dùng ở trang khách. Biểu tượng cài trên điện thoại được lưu riêng. Gỡ logo để dùng lại logo TN gốc.</small>
+          <small>
+            Logo này dùng ở trang khách. Biểu tượng cài trên điện thoại được lưu riêng. Gỡ logo để
+            dùng lại logo TN gốc.
+          </small>
           <label>
             Tên thương hiệu
             <input
@@ -209,6 +319,18 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
                 max={100}
                 value={theme.focus}
                 onChange={(e) => patch({ focus: +e.target.value })}
+              />
+            </label>
+          )}
+          {theme.hero && (
+            <label>
+              Vị trí dọc của ảnh bìa · {theme.focusY}%
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={theme.focusY}
+                onChange={(e) => patch({ focusY: +e.target.value })}
               />
             </label>
           )}
@@ -254,7 +376,11 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
           <small>Màu chữ được điều chỉnh tự động để dễ đọc.</small>
           <label>
             Kiểu chữ tiêu đề
-            <select aria-label="Kiểu chữ tiêu đề" value={theme.font} onChange={(e) => patch({ font: e.target.value })}>
+            <select
+              aria-label="Kiểu chữ tiêu đề"
+              value={theme.font}
+              onChange={(e) => patch({ font: e.target.value })}
+            >
               <option value="serif">Lora · Thanh lịch</option>
               <option value="sans">Be Vietnam Pro · Hiện đại</option>
             </select>
@@ -262,10 +388,30 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
         </article>
         <article>
           <h2>Nội dung trang chủ</h2>
+          {text('ctaTitle', 'Nút đặt lịch')}
+          {text('finderTitle', 'Nút tìm giờ')}
+          {text('allTitle', 'Nút mở danh mục')}
+          <label>
+            Số dịch vụ nổi bật ban đầu
+            <select
+              value={theme.featuredCount}
+              onChange={(e) => patch({ featuredCount: +e.target.value })}
+            >
+              {Array.from({ length: 12 }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+          {text('locationTitle', 'Địa danh (trống để dùng thành phố)')}
           {text('headline', 'Tiêu đề chính')}
           {text('emphasis', 'Dòng nhấn')}
           {text('intro', 'Lời giới thiệu')}
-          <small>Địa danh “{c.city.split(',')[0]}” nằm phía trên tiêu đề. Để trống nếu không cần lời giới thiệu.</small>
+          <small>
+            Địa danh “{c.city.split(',')[0]}” nằm phía trên tiêu đề. Để trống nếu không cần lời giới
+            thiệu.
+          </small>
           {text('note', 'Thông điệp ngắn')}
           {text('servicesTitle', 'Tiêu đề danh sách dịch vụ')}
           <label className="check">
@@ -276,6 +422,51 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
             />
             Hiện dải tiện ích dưới danh sách dịch vụ
           </label>
+        </article>
+        <article>
+          <h2>Các khu vực trên trang khách</h2>
+          <p>
+            Đổi tên và chọn khu vực hiển thị. Nội dung phụ thuộc dữ liệu đang mở và tài khoản khách.
+          </p>
+          {sections.map((k) => (
+            <div key={k}>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={theme[k + 'Visible']}
+                  onChange={(e) => patch({ [k + 'Visible']: e.target.checked })}
+                />
+                Hiện {titles[k]}
+              </label>
+              {k !== 'location' && text(k + 'Title', 'Nhãn · ' + titles[k])}
+            </div>
+          ))}
+          <h2>Dải tiện ích</h2>
+          {['choice', 'estimate', 'cancel'].map((k) => (
+            <div key={k}>{text(k + 'Title', titles[k])}</div>
+          ))}
+        </article>
+        <article>
+          <h2>Lịch sử giao diện</h2>
+          <small>Giữ 8 bản trước. Khôi phục sẽ thay thế bản nháp và xuất bản ngay.</small>
+          {c.appearanceHistory?.map((v) => (
+            <div key={v.version}>
+              <p>
+                {v.brand} · {v.theme.headline} · trước {new Date(v.at).toLocaleString('vi-VN')}
+              </p>
+              <button
+                className="alt"
+                type="button"
+                disabled={busy || processing}
+                onClick={() => {
+                  if (confirm('Xuất bản lại giao diện phiên bản ' + v.version + '?'))
+                    save({ appearanceOnly: true, version: c.version, restoreVersion: v.version })
+                }}
+              >
+                Khôi phục bản {v.version}
+              </button>
+            </div>
+          ))}
         </article>
         <article>
           <h2>Ảnh dịch vụ, spa và kỹ thuật viên</h2>
@@ -346,7 +537,8 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
 }
 
 function SamplePhoto({ s }) {
-  const url = usePhoto(s.image) || (s.id>=5&&s.id<=40?'/images/tn-services/'+s.id+'.jpg':'')
+  const url =
+    usePhoto(s.image) || (s.id >= 5 && s.id <= 40 ? '/images/tn-services/' + s.id + '.jpg' : '')
   return (
     <div
       style={{

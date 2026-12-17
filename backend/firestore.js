@@ -64,7 +64,9 @@ export function firestore(env) {
   async function query(collection, field, op, x) {
     const structuredQuery = { from: [{ collectionId: collection }] }
     if (field)
-      structuredQuery.where = { fieldFilter: { field: { fieldPath: field }, op, value: value(x) } }
+      structuredQuery.where = op==='IS_NULL'
+        ? {unaryFilter:{field:{fieldPath:field},op}}
+        : { fieldFilter: { field: { fieldPath: field }, op, value: value(x) } }
     const results = await call(':runQuery', { structuredQuery })
     if (!Array.isArray(results) || results.some((r) => r.error)) throw new Error('Incomplete query')
     return results.filter((r) => r.document).map((r) => unpack(r.document))

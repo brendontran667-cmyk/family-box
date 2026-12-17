@@ -42,6 +42,23 @@ export function useAppearance(inDialog: boolean) {
     if (!inDialog && pending.current) window.location.reload()
   }, [inDialog])
   useEffect(() => {
+    if (window.parent !== window && location.search === '?tnPreview=1') {
+      const preview = (event: MessageEvent) => {
+        if (
+          event.origin !== location.origin ||
+          event.source !== window.parent ||
+          event.data?.type !== 'tn:preview'
+        )
+          return
+        catalog.theme = { ...defaultTheme, ...event.data.theme }
+        catalog.brand = event.data.brand
+        render()
+      }
+      document.getElementById('root')!.inert = true
+      window.addEventListener('message', preview)
+      window.parent.postMessage('tn:ready', location.origin)
+      return () => window.removeEventListener('message', preview)
+    }
     let active = true,
       request = 0
     async function update() {

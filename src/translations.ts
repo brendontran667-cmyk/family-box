@@ -1,5 +1,10 @@
 // Vietnamese source text → English, Korean, Simplified Chinese
 export const translations: Record<string, readonly [string, string, string]> = {
+  "Thêm vào lịch điện thoại":["Add to calendar","캘린더에 추가","添加到日历"],
+  "Gợi ý từ các buổi đã dùng":["Based on your visits","이용 내역 기반 추천","根据历史体验推荐"],
+  "Ưu đãi và quyền lợi của tôi":["My offers and rewards","내 혜택 및 리워드","我的优惠与权益"],
+  "Có thể đổi":["Redeemable","교환 가능","可兑换"],
+  "Kiểm tra lại giờ trống":["Check availability","예약 가능 시간 확인","重新查看空档"],
   "Hạng":["Tier","등급","等级"],
   "Chưa tải được lịch trống.":["Availability unavailable.","예약 가능 시간을 불러올 수 없습니다.","暂时无法加载可预约时间。"],
   "Chưa có KTV trống cho lựa chọn này.":["No therapists available for this selection.","선택한 조건에 가능한 테라피스트가 없습니다.","当前选择暂无可约技师。"],

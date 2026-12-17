@@ -3,6 +3,7 @@ import { mediaKey } from './theme'
 import { services } from './booking'
 
 export function imageUrl(key?: string) {
+  if(window.parent!==window && location.search==='?tnPreview=1' && key && /^data:image\/(png|jpeg);base64,/.test(key))return key
   return key && mediaKey.test(key) ? apiURL + '/media/' + key : undefined
 }
 

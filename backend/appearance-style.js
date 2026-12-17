@@ -109,4 +109,18 @@ button.remove-photo{background:none;color:#913526}
 .sample-top,.sample-title{color:var(--page-ink)}
 .sample-hero{overflow-wrap:anywhere}
 .sample-title{overflow-wrap:anywhere}
+
+.design article>div>label{margin-top:10px}
+.design article>div:has(label.check){padding:8px 0 16px;border-bottom:1px solid #e6dbce}
+.daily{display:grid;gap:16px;overflow-wrap:anywhere}
+.daily article{padding:20px;background:white;border-radius:18px;border:1px solid #e6dbce;min-width:0}
+.daily summary{cursor:pointer;padding:12px 0;font-weight:600}
+.daily input{max-width:100%}
+.print-tn{display:none}
+@media print{
+body:has(.print-tn) *{visibility:hidden!important}
+body .print-tn,body .print-tn *{display:block!important;visibility:visible!important;color:black!important}
+body .print-tn{position:fixed;inset:0;background:white;padding:24px;z-index:99999}
+body:has(.print-tn) main,body:has(.print-tn) .daily{height:1px;overflow:hidden}
+}
 `

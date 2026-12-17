@@ -43,7 +43,7 @@ export async function settings(env) {
   if (env.store) {
     const config = await env.store.get('system/business')
     check(config, 503, 'Chưa có dữ liệu kinh doanh.')
-    return { returnFee: 5, ...config }
+    return { returnFee: 5, ...config, theme:{...defaultTheme,...config.theme} }
   }
   const row = await env.DB.prepare('SELECT version,config FROM business WHERE id=1').first()
   if (!row) return structuredClone(defaults)
@@ -193,7 +193,7 @@ function validateAppearance(c, old) {
   for (const [key, max] of Object.entries(textLimits))
     theme[key] = field(
       theme[key],
-      ['headline', 'servicesTitle'].includes(key) ? 1 : 0,
+      (key==='headline'||(key.endsWith('Title')&&key!=='locationTitle')) ? 1 : 0,
       max,
       'nội dung trang chủ',
     )
@@ -204,8 +204,8 @@ function validateAppearance(c, old) {
     )
   valid(
     ['serif', 'sans'].includes(theme.font) &&
-      typeof theme.benefits === 'boolean' &&
-      num(theme.focus, 0, 100),
+      Object.keys(defaultTheme).filter(k=>k.endsWith('Visible')).every(k=>typeof theme[k]==='boolean') && typeof theme.benefits === 'boolean' &&
+      num(theme.focus, 0, 100)&&num(theme.focusY,0,100)&&num(theme.featuredCount,1,12),
     'Kiểm tra thiết lập giao diện.',
   )
   c.theme = Object.fromEntries(Object.keys(defaultTheme).map((k) => [k, theme[k]]))
@@ -353,13 +353,17 @@ function validate(c, old) {
 export async function saveSettings(env, c) {
   const old = await settings(env)
   check(c.version === old.version, 409, 'Cấu hình đã thay đổi. Hãy tải lại trang.')
+  const versions=old.appearanceHistory??[]
   if(c.appearanceOnly===true){
+    const restored=versions.find(v=>v.version===c.restoreVersion)
+    if(c.restoreVersion!=null)check(restored,409,'Phiên bản đã hết hạn.')
+    if(restored)c={...c,brand:restored.brand,theme:restored.theme}
     // Limit appearance edits to branding, independent of unrelated legacy business records.
     c={...structuredClone(old),brand:c.brand,theme:c.theme}
     validateAppearance(c,old)
     for(const key of ['logo','hero']){
       const value=c.theme[key]
-      valid(typeof value==='string'&&(!value||value===old.theme?.[key]||value.startsWith('data:image/')),'Ảnh giao diện không hợp lệ.')
+      valid(typeof value==='string'&&(!value||restored||value===old.theme?.[key]||value.startsWith('data:image/')),'Ảnh giao diện không hợp lệ.')
     }
   }else{
   c.locationVersion = defaults.locationVersion
@@ -368,6 +372,9 @@ export async function saveSettings(env, c) {
   valid(num(c.returnFee, 0, 50), 'Phí đặt lại phải từ 0 đến 50%.')
   validate(c, old)
   }
+  c.appearanceHistory=versions
+  if(c.brand!==old.brand||JSON.stringify(c.theme)!==JSON.stringify(old.theme))
+    c.appearanceHistory=[{version:old.version,at:Date.now(),brand:old.brand,theme:old.theme},...versions].slice(0,8)
   if (env.store) return withImages(env, c, old)
   return withImages(env, c, old, async (json) => {
     const row = await env.DB.prepare(
