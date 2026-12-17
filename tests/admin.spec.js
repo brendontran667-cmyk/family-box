@@ -756,3 +756,16 @@ test('service editor publishes ordered steps, gallery and localized content and 
  }
  await client.close()
 })
+test('owner can create the unpriced acne extraction add-on and activate it after pricing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await admin(page)
+  await clickControl(page, 'Dịch vụ')
+  await page.getByRole('button', { name: 'Thêm Nặn mụn' }).click()
+  await expect(page.getByLabel('Đang hoạt động')).not.toBeChecked()
+  await expect(page.getByLabel('Tại nhà', { exact: true })).toHaveValue('')
+  await page.getByLabel('Tại nhà', { exact: true }).fill('80000')
+  await page.getByLabel('Đang hoạt động').check()
+  await clickControl(page, 'Lưu thay đổi')
+  await expect(page.getByText('Đã lưu thay đổi.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Thêm Nặn mụn' })).toHaveCount(0)
+})

@@ -345,8 +345,8 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
                         {['Thời lượng (phút)', 'Tại nhà', 'Tại spa'][j]}
                         <input
                           type="number"
-                          required
-                          min={j ? 1000 : 10}
+                          required={!j || (v.active && v[(j === 1 ? 'home' : 'spa') + 'Available'] !== false)}
+                          min={j ? (v.active && v[(j === 1 ? 'home' : 'spa') + 'Available'] !== false ? 1000 : 0) : 10}
                           max={j ? 100000000 : 480}
                           value={v[k][i] || ''}
                           onChange={(e) =>
@@ -389,7 +389,7 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
                     Thêm thời lượng
                   </button>
                 </div>
-                <small>Nhập thời lượng tăng dần. Giá riêng của từng tiệm được quản lý trong mục Spa.</small>
+                <small>Nhập thời lượng tăng dần. Dịch vụ đang mở cần có giá cho từng hình thức được chọn. Giá riêng của từng tiệm được quản lý trong mục Spa.</small>
               </fieldset>
               <TreatmentEditor {...{v,c,patch,process}} busy={busy||processing}/>
             </>

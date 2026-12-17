@@ -239,7 +239,8 @@ function validateService(s,old) {
       valid(
         Array.isArray(s[mode]) &&
           s[mode].length === s.minutes.length &&
-          s[mode].every((n) => num(n, 1000, 100000000)),
+          s[mode].every((n) => num(n, 1000, 100000000) ||
+            (n === 0 && (!s.active || s[mode + 'Available'] === false))),
         'Giá mỗi gói phải từ 1.000đ đến 100.000.000đ.',
       )
   }

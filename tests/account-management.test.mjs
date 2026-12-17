@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fixture, actor, config } from './firebase-fixture.mjs'
 import { firestore } from '../backend/firestore.js'
-import { settings } from '../backend/business.js'
+import { settings, saveSettings } from '../backend/business.js'
+import { database } from './db.mjs'
 import { tnServices } from '../backend/tn-catalog.js'
 import { extraLines } from '../backend/visits.js'
 import { validateSearch } from '../backend/matching.js'
@@ -125,4 +126,19 @@ test('home add-ons cannot be primary or attached to non-body visits', async t =>
   assert.equal(extraLines(c, { mode: 'home', service: body.id, extras })[0].service, addon.id)
   assert.equal(extraLines(c, { mode: 'spa', service: nonbody.id, extras, spaId: 0 })[0].service, addon.id)
   assert.equal((await call('/availability', null, b)).status, 400)
+})
+
+test('unpriced add-on drafts stay private until the available mode has a price', async () => {
+  const env = database()
+  const c = await settings(env)
+  const item = { ...c.services[0], id: 4, name: 'Nặn mụn', active: false,
+    homeAddon: true, homeBody: false, homeAvailable: true, spaAvailable: false,
+    minutes: [30], home: [0], spa: [0] }
+  const saved = await saveSettings(env, { version: c.version, serviceOnly: true, item })
+  await assert.rejects(saveSettings(env, { version: saved.version, serviceOnly: true,
+    item: { ...item, active: true } }), { status: 400 })
+  const live = await saveSettings(env, { version: saved.version, serviceOnly: true,
+    item: { ...item, active: true, home: [80000] } })
+  assert.equal(live.services.find(s => s.id === 4).homeAddon, true)
+  assert.equal(live.services.find(s => s.id === 4).spa[0], 0)
 })

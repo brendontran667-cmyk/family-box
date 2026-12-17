@@ -52,7 +52,7 @@ export function AccountPanel({ api, c, changed }) {
       await load()
     } catch (e) { fail(e.message) } finally { lock(false) }
   }
-  const shown = users.filter(u => [u.email, u.name, labels[u.role]].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+  const shown = users.filter(u => [u.email, u.name, u.protected ? 'Chủ nền tảng' : labels[u.role]].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
   return <>
     <h2>Quản lý tài khoản</h2>
     <p className="note">Tạo tài khoản với mật khẩu để người dùng đăng nhập ngay. Hãy gửi mật khẩu qua kênh riêng an toàn. Chỉ chủ nền tảng có quyền quản lý.</p>
@@ -93,7 +93,7 @@ export function AccountPanel({ api, c, changed }) {
       <button disabled={busy} onClick={() => open(null)}><UserPlus size={17}/> Thêm tài khoản</button>
     </div>}
     {shown.map(u => <article key={u.uid}>
-      <div className="spread"><div><h3>{u.name || u.email}</h3><p>{u.email} · {labels[u.role] || u.role}</p>
+      <div className="spread"><div><h3>{u.name || u.email}</h3><p>{u.email} · {u.protected ? 'Chủ nền tảng' : labels[u.role] || u.role}</p>
         <small>{u.disabled ? 'Đã khóa' : u.verified ? 'Đang hoạt động' : 'Chưa xác minh email'}{u.protected ? ' · Được bảo vệ' : ''}</small></div>
         {!u.protected && <div className="row">
           <button className="alt" disabled={busy} onClick={() => open(u)}><Pencil size={16}/> Sửa</button>
