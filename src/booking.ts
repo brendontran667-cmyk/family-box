@@ -163,6 +163,11 @@ export type Search = {
 }
 export type Point = { lat: number; lng: number }
 export type Booking = Search & {
+  redemption?:{id:string,name:string,amount:number}
+  extras?:{service:number,duration:number}[]
+  series?:string
+  week?:number
+  primaryDuration?:number
   payout?:{bank:string;account:string;recipient:string}
   startCodes?: {techId:number;name:string;code:string;expires:number}[]
   created_at?: number

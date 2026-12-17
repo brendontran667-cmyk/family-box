@@ -1,3 +1,5 @@
+import {metrics,prioritize,finalize} from './club.js'
+import {extraLines} from './visits.js'
 import { guestCodes } from './start.js'
 import { submitReview } from './quality.js'
 import { timestamp, services } from '../src/booking.ts'
@@ -52,7 +54,13 @@ export async function list(env, customer, now, all = false) {
     const busy = recent.filter((b) => b.status === 'confirmed').map(unpack)
     const holds = await env.store.query('holds', 'end_at', 'GREATER_THAN', now - 86400000)
     busy.push(...holds.filter(h => h.expires_at > now))
-    return withOptions(selected, await settings(env), busy, now)
+    const c=await settings(env)
+    const results=withOptions(selected,c,busy,now)
+    if(results.some(b=>b.options?.length)){
+      const stats=await metrics(env.store,c,now)
+      for(const b of results)if(b.options)b.options=prioritize(b.options,stats)
+    }
+    return results
   }
   await env.DB.prepare('DELETE FROM bookings WHERE end_at<?')
     .bind(now - 30 * 86400000)
@@ -132,6 +140,7 @@ function forGuest(row, now = Date.now()) {
   })
   return {
     ...safe,
+    ...(row.redemption?{redemption:row.redemption}:{}),
     ...(safe.groupAssignments?.length > 1 ? {groupAssignments: safe.groupAssignments.map(x =>
       ({...x, stage: stage(row, x.techId)}))} : {}),
     partnerReplies:row.partnerReplies,
@@ -169,8 +178,9 @@ function allocateGroup(options, size, mode, c) {
   return selected?.slice(0, size) ?? []
 }
 import {share,allocation} from './allocation.js'
-export async function create(env, customer, b, now) {
-  const { mode, area, service, duration, day, hour, requestKey } = b
+export async function create(env, customer, b, now,series=null) {
+  b={...b,primaryDuration:undefined,groupSize:undefined,extras:env.store?b.extras??[]:[]}
+  const { mode, area, service, duration:primaryDuration, day, hour, requestKey } = b
   check(
     typeof requestKey === 'string' && /^[0-9a-f-]{36}$/.test(requestKey),
     400,
@@ -202,7 +212,11 @@ export async function create(env, customer, b, now) {
     409,
     'Bảng dịch vụ đã thay đổi. Vui lòng tải lại trang.',
   )
+  if(series?.index)c.days+=series.index*7
+  const duration=primaryDuration
   const zone = validateSearch(c, b, now)
+  const extras=extraLines(c,b)
+  const combined=duration+extras.reduce((n,x)=>n+x.duration,0)
   const partySize = b.partySize ?? 1
   check(Number.isInteger(partySize) && partySize >= 1 && partySize <= 4, 400, 'Nhóm đặt tối đa 4 khách.')
   const item = c.services.find((s) => s.id === service)
@@ -241,7 +255,7 @@ export async function create(env, customer, b, now) {
     400,
     'Kiểm tra giờ đặt.',
   )
-  const options = (await availableTimes(env, c, b, now, pin ? b : null))[0]?.options
+  const options = (await availableTimes(env, c, {...b,primaryDuration,duration:combined,extras}, now, pin ? b : null))[0]?.options
   check(
     options?.length,
     c.staff.length || c.spas.length ? 409 : 400,
@@ -265,11 +279,14 @@ export async function create(env, customer, b, now) {
   const spa = c.spas[chosen.spaId]
   const detail = JSON.stringify({
     reviewLocale: ['en','ko','zh-CN'].includes(b.reviewLocale) ? b.reviewLocale : 'vi',
-    label: item.name,
+    label: [item.name,...extras.map(x=>x.name)].join(' + '),
+    ...(series?{series:series.id,week:series.index+1}:{}),
+    ...(extras.length?{extras,primaryDuration}:{}),
     photo: item.photo,
     city: c.city,
     areaId: zone.id,
     spaId: chosen.spaId,
+    requestedTech:b.techId??null,
     suggested: chosen.name ?? null,
     preferred: chosen.techId,
     groupSize: partySize,
@@ -288,7 +305,7 @@ export async function create(env, customer, b, now) {
     policy: { early: c.early, late: c.late, fee: c.fee, lateFee: c.lateFee },
   })
   const start = timestamp(day, hour)
-  const end = start + duration * 60000
+  const end = start + combined * 60000
   if (env.store) {
     const live = mine.filter((o) => ['pending', 'confirmed'].includes(o.status))
     check(
@@ -306,7 +323,7 @@ export async function create(env, customer, b, now) {
       mode,
       area,
       service,
-      duration,
+      duration:combined,
       day,
       hour,
       start_at: start,
@@ -344,6 +361,12 @@ export async function create(env, customer, b, now) {
       ])
     }
     await env.store.save(...writes)
+    if(!series&&partySize===1&&c.staff.length){
+      try{
+        const assigned=await automatic(env,row,now)
+        if(assigned)return forGuest(assigned)
+      }catch{console.warn('Giữ đơn chờ duyệt thủ công')}
+    }
     return forGuest(row)
   }
   // Recheck capacity in the INSERT itself so two concurrent submissions cannot race.
@@ -426,6 +449,11 @@ async function updateOrder(store, row, patch, now) {
     for (const hold of groupHolds) writes.push(['holds/' + hold.id, null])
   }
   if (['cancelled', 'declined'].includes(patch.status) && !row.paidAt) {
+    if(row.redemption){
+      const pass=await store.get('passes/'+row.redemption.id)
+      if(pass?.hold===row.id)writes.push(['passes/'+pass.id,{...pass,hold:null},true])
+      writes[0][1].redemption=null
+    }
     const detail = row.detail ?? {}
     if (detail.pointsUsed) {
       const profile = await store.snapshot('customers/' + row.customer)
@@ -693,6 +721,7 @@ export async function collect(env, id, body, now) {
       venue: b.venue,
       spa_id: b.spaId ?? null,
       amount: b.price,
+      prepaid:row.redemption?.amount??0,
       base_amount: b.basePrice ?? b.price,
       promo_code: b.promoCode ?? '',
       discount: (b.promoDiscount ?? 0) + (b.pointsDiscount ?? 0),
@@ -714,6 +743,7 @@ export async function collect(env, id, body, now) {
         true,
       ],
     ]
+    receipt.prepaidCost=await finalize(env.store,row,body,writes,now)
     if (pointsEarned) {
       const profile = await env.store.snapshot('customers/' + row.customer)
       if (profile)
@@ -838,4 +868,24 @@ export async function expirePending(store, now) {
     if (row?.status === 'pending' && !row.paidAt && row.start_at <= now)
       await updateOrder(store, row, { status: 'declined', expiredAt: now, change: null }, now)
   }
+}
+
+async function automatic(env,row,now){
+ const store=env.store
+ if(!(await store.get('system/dispatch'))?.enabled)return
+ await store.begin()
+ if(!(await store.get('system/dispatch'))?.enabled)return
+ const latest=await store.get('bookings/'+row.id)
+ if(latest?.updated_at!==row.updated_at||latest?.status!=='pending'||latest?.refusal)return
+ const c=await settings(env),b=unpack(latest)
+ if(!c.accepting||b.mode==='spa'&&c.spas[b.spaId]?.accepting===false)return
+ const area=serviceArea(c,b)
+ if(!area||b.mode==='home'&&b.lat==null)return
+ const options=candidates(c,b,await schedule(env,row.start_at,row.end_at),b.lat==null?null:b,area.id)
+ .filter(o=>c.staff.find(t=>t.id===o.techId)?.loginEmail&&(b.requestedTech==null||b.requestedTech===o.techId))
+ if(!options.length)return
+ const best=prioritize(options,await metrics(store,c,now))[0]
+ await decide(env,row.id,{status:'confirmed',techId:best.techId,spaId:best.spaId},now)
+ await store.commit([['audit/'+crypto.randomUUID(),{ref:row.id,event:'Tự giao · '+best.name+' · '+best.score,actor:'Hệ thống',at:now},false]])
+ return store.get('bookings/'+row.id)
 }

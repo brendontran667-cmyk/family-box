@@ -1,3 +1,4 @@
+import {type Line,ExtraPicker,DraftButton,draftFor,ManageVisit} from './Club'
 import { TechnicianPhoto } from './TechnicianPhoto'
 import { ReturnVisit, returnSearch } from './ReturnVisit'
 import { Ratings, type useFavoriteTechs } from './Reviews'
@@ -448,7 +449,7 @@ export function Summary({
   )
 }
 export function Checkout({
-  booking,
+  fromDraft,booking,
   today,
   session,
   send,
@@ -458,12 +459,19 @@ export function Checkout({
   booking: Search
   today: string
   session: Session
+  fromDraft?:boolean
   send: (data: object) => void
   busy: boolean
   error: string
 }) {
   const [point, setPoint] = useState<Point | null>(null)
-  const basePrice = price(booking.service, booking.mode, booking.duration, booking.spaId, booking.partySize ?? 1)
+  const draft=fromDraft?draftFor(session):null
+  const restore=catalog.bookingExtras&&draft&&draft.booking.service===booking.service&&draft.booking.mode===booking.mode&&draft.booking.spaId===booking.spaId&&draft.booking.duration===booking.duration&&(booking.partySize??1)===1?draft:null
+  const [extras,X]=useState<Line[]>(()=>restore?.extras.filter(x=>services[x.service]?.minutes.includes(x.duration))??[])
+  const [weeks,W]=useState(restore?.weeks??1)
+  const [expanded,expand]=useState(extras.length>0||weeks>1)
+  const combined=booking.duration+extras.reduce((n,x)=>n+x.duration,0)
+  const basePrice = extras.reduce((n,x)=>n+price(x.service,booking.mode,x.duration,booking.spaId),0)+price(booking.service, booking.mode, booking.duration, booking.spaId, booking.partySize ?? 1)
   const [promoCode, setPromoCode] = useState('')
   const [pointsUse, setPointsUse] = useState(0)
   const [quote, setQuote] = useState<BookingQuote>()
@@ -473,7 +481,10 @@ export function Checkout({
   useEffect(() => {
     let active = true
     if (!catalog.bookingExtras) return
+    setQuote(undefined)
+    setQuoteError('')
     api<BookingQuote>('/quote', session, {
+      extras,
       ...booking,
       basePrice,
       promoCode: '',
@@ -488,12 +499,13 @@ export function Checkout({
     return () => {
       active = false
     }
-  }, [session, basePrice])
+  }, [session, basePrice,extras])
   async function updateQuote() {
     setQuoting(true)
     setQuoteError('')
     try {
       const value = await api<BookingQuote>('/quote', session, {
+        extras,
         ...booking,
         basePrice,
         promoCode,
@@ -515,10 +527,11 @@ export function Checkout({
       className="entry"
       onSubmit={(event) => {
         event.preventDefault()
+        if(weeks>1&&!confirm('Gửi '+weeks+' buổi hằng tuần, tổng '+money(basePrice*weeks)+'?'))return
         const data = new FormData(event.currentTarget)
         send({
           ...booking,
-          requestKey,
+          requestKey,extras,weeks,
           reviewLocale:language,
           terms: data.get('terms'),
           version: catalog.version,
@@ -533,8 +546,19 @@ export function Checkout({
         })
       }}
     >
-      <Summary booking={booking} today={today} priceOverride={quote?.total} />
-      {catalog.bookingExtras && <section className="discount-box" aria-label={t("Mã giảm giá và điểm thưởng")}>
+      <Summary booking={booking} today={today} priceOverride={quote?.total??basePrice} />
+      {weeks>1&&<p className="notice">{weeks} buổi · {money(weeks*basePrice)}</p>}
+      {catalog.bookingExtras&&<><DraftButton session={session} booking={booking} extras={extras} weeks={weeks}/>
+      {(booking.partySize??1)===1&&<details className="club" open={expanded} onToggle={e=>expand(e.currentTarget.open)}>
+        <summary>{t("Ghép dịch vụ hoặc đặt hằng tuần")}</summary>
+        <fieldset disabled={quoting||busy}>
+        {weeks===1&&extras.length<4&&<ExtraPicker booking={booking} lines={extras} add={x=>X([...extras,x])}/>}
+        {extras.map(x=><p key={x.service}>{services[x.service].name} · {x.duration} phút · {money(price(x.service,booking.mode,x.duration,booking.spaId))} <button type="button" className="link" onClick={()=>X(extras.filter(y=>x!==y))}>Bỏ</button></p>)}
+        {extras.length>0?<p>Tổng {combined} phút · Cùng KTV, hủy cả buổi. Kiểm tra lịch khi gửi.</p>:<label>{t("Số buổi cùng giờ, cách nhau 7 ngày")}<select value={weeks} onChange={e=>{W(+e.target.value);setPointsUse(0);setPromoCode('');X([])}}>{[1,2,3,4,5,6,7,8].map(x=><option key={x}>{x}</option>)}</select></label>}
+        {weeks>1&&<><p>{t("Mỗi buổi một dịch vụ, không dùng mã hoặc điểm. Duyệt và hủy từng buổi. Nếu trùng giờ sẽ không tạo cả chuỗi.")}</p>
+        <p>{Array.from({length:weeks},(_,i)=>new Date(Date.parse(booking.day)+604800000*i).toLocaleDateString('vi-VN')).join(' · ')}</p><b>Tổng {money(basePrice*weeks)}</b></>}
+        </fieldset></details>}</>}
+      {catalog.bookingExtras && weeks===1 && <section className="discount-box" aria-label={t("Mã giảm giá và điểm thưởng")}>
         <h3>{t("Ưu đãi")}</h3>
         <label>
           {t("Mã khuyến mãi")}
@@ -780,10 +804,13 @@ export function History({
               · #{b.id.slice(0, 8).toUpperCase()}
             </div>
             <Summary booking={b} today={today} />
-            {b.status==='confirmed' && !b.paidAt && <div className="notice" style={{overflowWrap:'anywhere'}}>
+            {b.series&&<p>Lịch tuần · Buổi {b.week} · #{b.series.slice(0,8)}</p>}
+            {b.redemption&&<p>{b.redemption.name} · Trả trước {money(b.redemption.amount)} · Còn {money(b.price-b.redemption.amount)}</p>}
+            {catalog.bookingExtras&&active&&!b.paidAt&&(b.status==='confirmed'||(!past&&!b.series&&(b.groupSize??1)===1))&&<ManageVisit b={b} session={session} refresh={refresh}/>}
+            {b.status==='confirmed' && !b.paidAt && b.price>(b.redemption?.amount??0) && <div className="notice" style={{overflowWrap:'anywhere'}}>
               <strong>{t('Chỉ trả cho chủ nền tảng sau buổi, kể cả tip.')}</strong>
               {b.payout ? <p>{b.payout.bank}<br/><b>{b.payout.account}</b><br/>{b.payout.recipient}<br/>
-                {money(b.price)} · {t('Nội dung chuyển khoản')} TN{b.id.slice(0,8).toUpperCase()}<br/>
+                {money(b.price-(b.redemption?.amount??0))} · {t('Nội dung chuyển khoản')} TN{b.id.slice(0,8).toUpperCase()}<br/>
                 {t('Nếu đã chuyển, chờ xác nhận. Không chuyển lần hai.')}</p> :
                 <p>{t('Liên hệ chủ nền tảng để nhận hướng dẫn thanh toán.')}</p>}
             </div>}
@@ -808,7 +835,7 @@ export function History({
                     : '')}
               </p>
             )}
-            {session.email && !past && active && !b.change && (
+            {session.email && !past && active && !b.change && !b.redemption && (
               <ChangeTime {...{ b, session, refresh }} />
             )}
             {b.paidAt && <ReturnVisit b={b} session={session} book={rebook} notifications={notifications} />}
@@ -829,7 +856,7 @@ export function History({
                     mode: b.mode,
                     service: b.service,
                     area: b.area,
-                    duration: b.duration,
+                    duration: b.primaryDuration??b.duration,
                     day: '',
                     hour: '',
                   })

@@ -74,6 +74,8 @@ export function allocations(r) {
       ...r,
       splits: [],
       allocated: true,
+      prepaid:divide(r.prepaid??0,i),
+      prepaidCost:divide(r.prepaidCost??0,i),
       tech: x.name,
       tech_id: x.techId,
       tip: x.tip,

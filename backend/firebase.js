@@ -69,7 +69,7 @@ export function verifiedUser(env, claims, account, now) {
       claims.exp * 1000 > now &&
       claims.auth_time * 1000 <= now + 30000 &&
       claims.auth_time >= Number(account.validSince ?? 0) &&
-      claims.firebase?.sign_in_provider === 'password' &&
+      ['password','google.com'].includes(claims.firebase?.sign_in_provider) &&
       claims.email &&
       claims.email === account.email,
     401,

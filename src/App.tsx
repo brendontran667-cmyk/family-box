@@ -37,6 +37,7 @@ import {
 import { Finder, Modal, Picker, Switch, titles, type Field } from './Controls'
 import { groupSlotFits,type Slot, Guide, History, Results, Checkout, Cancel, Receipt } from './Schedule'
 import { Auth } from './Auth'
+import {MemberPanel,forget} from './Club'
 import { EmailForm } from './EmailForm'
 import { Waitlist } from './Waitlist'
 import { imageUrl, ServiceImage } from './Media'
@@ -134,12 +135,13 @@ export default function App() {
   const [view, setView] = useState<View | null>(() =>
     new URLSearchParams(location.search).has('chat')
       ? 'chat'
-      : new URLSearchParams(location.search).has('history')
+      : (new URLSearchParams(location.search).has('history')||new URLSearchParams(location.search).has('ref'))
         ? 'history'
         : null,
   )
   const [target,focusOrder]=useLinkedOrder()
   const rebookTarget = useRef(new URLSearchParams(location.search).get('rebook'))
+  const [restoring,restoreDraft]=useState(false)
   const [query, setQuery] = useState(initial)
   const modeHasServices = services.some((item) => serviceAvailable(item, query.mode))
   const [draft, setDraft] = useState(initial)
@@ -424,7 +426,8 @@ export default function App() {
     setDraft(query)
     setView(field)
   }
-  function showResults(value = query) {
+  function showResults(value = query,fromDraft=false) {
+    restoreDraft(fromDraft)
     if (!canSearch) {
       setMessage(t('Spa chưa mở lịch đặt.'))
       setView(null)
@@ -447,6 +450,13 @@ export default function App() {
         setMessage(t('Đã hủy lịch hẹn'))
       } else if (payload) {
         const result = await api<Booking>('/bookings', session, payload)
+        if(restoring)forget(session)
+        restoreDraft(false)
+        if((result as Booking&{series?:unknown}).series){
+          setView('history')
+          setMessage('Đã gửi chuỗi lịch. Mỗi buổi được duyệt riêng.')
+          return
+        }
         setSelected(result)
         setView('booked')
       }
@@ -720,7 +730,7 @@ export default function App() {
               </>
             )}
           {session && view === 'review' && (
-            <Checkout booking={query} today={dates[0]} session={session} send={save} busy={busy || !!network} error={error} />
+            <Checkout fromDraft={restoring} booking={query} today={dates[0]} session={session} send={save} busy={busy || !!network} error={error} />
           )}
           {selected && view === 'booked' && (
             <Receipt contact={session?.email ? chatAbout : undefined} booking={selected} today={dates[0]} history={() => setView('history')} />
@@ -755,6 +765,7 @@ export default function App() {
                   {t("Cài ứng dụng & thông báo")}
                 </button>
               )}
+              {catalog.firebase&&session.email&&!target&&<MemberPanel session={session} key={'club'+session.id} book={b=>showResults(b,true)}/>}
               {session.email && <Legacy session={session} key={session.id} done={()=>setRefresh(n=>n+1)}/>}
               {!loading&&<LinkedOrder id={target} rows={bookings} clear={()=>focusOrder('')}/>}
               {!target&&<SavedTechs favorites={favoriteTechs} book={showResults}/>}

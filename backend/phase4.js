@@ -13,7 +13,7 @@ export async function move(env, id, customer, body, now) {
     row &&
       (owner || row.customer === customer) &&
       ['pending', 'confirmed'].includes(row.status) &&
-      !row.paidAt &&
+      !row.paidAt && !row.redemption &&
       !anyStage(row, ['travel', 'arrived', 'started', 'finished']) &&
       row.start_at > now,
     409,
@@ -51,6 +51,7 @@ export async function move(env, id, customer, body, now) {
       'Chọn ngày hoặc giờ khác.',
     )
     const c = await settings(env)
+    if(row.detail?.series)c.days+=7*(row.detail.week-1)
     const b = { ...row, ...row.detail, day, hour, partySize: size }
     const start = timestamp(day, hour),
       end = start + row.duration * 60000
@@ -190,7 +191,7 @@ export function observe(env, path, actor, now) {
     const row = writes.find(([key]) => key.startsWith('bookings/'))?.[1]
     const receipt = writes.find(([key]) => key.startsWith('receipts/'))?.[1]
     const config = writes.find(([key]) => key === 'system/business')?.[1]
-    const event = config
+    const event = path.endsWith('/extra')?'Khách đã thêm dịch vụ':config
       ? path.endsWith('/delete')
         ? 'Xóa hồ sơ'
         : 'Cập nhật cấu hình'

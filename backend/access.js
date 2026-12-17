@@ -61,7 +61,7 @@ export function scopedBusiness(c, role) {
 }
 
 export function scopedOrders(rows, role) {
-  return role?.role === 'partner'
-    ? rows.filter((row) => row.mode === 'spa' && row.spaId === role.spaId)
-    : rows
+  if(role?.role==='owner')return rows
+  const visible=role?.role==='partner'?rows.filter(row=>row.mode==='spa'&&row.spaId===role.spaId):rows
+  return visible.map(({redemption,...row})=>row)
 }

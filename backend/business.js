@@ -377,6 +377,11 @@ export async function deleteRecord(env, { type, id, version }, now) {
   const isArea = type === 'areas'
   const isService = type === 'services'
   if (isService) {
+    if(env.store){
+      const plans=await env.store.query('plans','service','EQUAL',id)
+      const passes=await env.store.query('passes','service','EQUAL',id)
+      check(!plans.some(p=>p.active)&&!passes.some(p=>p.balance>0&&(p.hold||!p.until||p.until>now)),409,'Còn gói đang bán hoặc khách còn lượt sử dụng dịch vụ này.')
+    }
     const block = serviceDeletionBlock(c, id)
     check(!block, 409, block)
     for (const p of [...c.spas, ...c.staff]) p.services = p.services.filter((n) => n !== id)
@@ -397,7 +402,7 @@ export async function deleteRecord(env, { type, id, version }, now) {
     const linked = upcoming.some((b) => {
       const d = b.detail ?? {}
       if (b.status !== 'confirmed' && !(b.status === 'pending' && b.start_at > now)) return false
-      if (isService) return b.service === id
+      if (isService) return b.service === id || d.extras?.some(x=>x.service===id)
       if (isArea) return d.areaId == null ? b.area === item.name : d.areaId === id
       if (b.status === 'pending') return d.preferred === id || d.groupTechs?.some(x => x.techId === id)
       if (d.groupAssignments?.some(x => x.techId === id)) return true

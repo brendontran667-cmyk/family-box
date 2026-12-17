@@ -74,19 +74,32 @@ export async function restore(db,target,rows) {
   if (count) await batch.commit()
   for (const [path,data] of rows) assert.deepEqual((await db.doc(path).get()).data(),data)
 }
+export function manifest(rows){
+  validate(rows)
+  const counts=new Map()
+  for(const [key] of rows){
+    const group=key.split('/')[0]
+    counts.set(group,(counts.get(group)??0)+1)
+  }
+  return {documents:rows.length,collections:Object.fromEntries([...counts].sort())}
+}
 async function run([action,file,target]) {
   const password = process.env.BACKUP_PASSWORD
-  assert(file && ['export','verify','restore'].includes(action) && password?.length >= 16)
+  assert(file && ['export','verify','restore','rehearse'].includes(action) && password?.length >= 16)
   const source = process.env.FIRESTORE_EMULATOR_HOST ? 'demo-tn-recovery' : projectId
-  const data = action === 'export' ? null : openBackup(readFileSync(file), password, source)
-  if (action === 'verify') return console.log(new Date(data.at), data.rows.length)
+  const data = action === 'export' ? null : openBackup(readFileSync(file), password, action==='rehearse'?projectId:source)
+  if(action==='verify')return console.log(new Date(data.at),manifest(data.rows))
+  if(action==='rehearse'){
+    assert(/^127[.]0[.]0[.]1:[0-9]{2,5}$/.test(process.env.FIRESTORE_EMULATOR_HOST??''),'Local emulator required')
+    target='recovery-'+randomBytes(8).toString('hex')
+  }
   const require = createRequire(new URL('../functions/package.json',import.meta.url))
   const {initializeApp} = require('firebase-admin/app')
   const {getFirestore} = require('firebase-admin/firestore')
   const app = initializeApp({projectId:source})
-  if (action === 'restore') {
+  if (action === 'restore'||action==='rehearse') {
     await restore(getFirestore(app,target),target,data.rows)
-    return console.log('Verified',data.rows.length)
+    return console.log('Verified',target,manifest(data.rows))
   }
   const db = getFirestore(app)
   const collections = await db.listCollections()

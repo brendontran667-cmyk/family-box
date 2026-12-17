@@ -1,3 +1,5 @@
+import {manageClub,club} from './club.js'
+import {weekly,extendVisit} from './visits.js'
 import { appAsset,ownerSettings } from './owner-settings.js'
 import { ownerStart } from './start.js'
 import { partner, proposals } from './partner.js'
@@ -136,6 +138,10 @@ export default {
           403,
           'Tài khoản không có quyền thực hiện thao tác này.',
         )
+        if(firebase&&path==='/ops/club'&&['GET','POST'].includes(method)){
+          check(owner,403,'Chỉ chủ nền tảng.')
+          return reply(await manageClub(env,emailUser,method==='POST'?await input(request):null,now))
+        }
         if(firebase && ['/ops/payout','/ops/appIcon'].includes(path) && ['GET','POST'].includes(method)){
           check(owner,403,'Chỉ dành cho chủ nền tảng.')
           return reply(await ownerSettings(env.store,emailUser,path.slice(5),method==='POST'?await input(request,1800000):null,now))
@@ -391,6 +397,8 @@ export default {
             now,
           ),
         )
+      if(firebase&&path==='/membership'&&['GET','POST'].includes(method))
+        return reply(await club(env,user,method==='POST'?await input(request):null,now))
       if (firebase && path === '/chat' && ['GET', 'POST'].includes(method))
         return reply(
           await chat(env, user, false, path, method === 'POST' ? await input(request) : null, now),
@@ -419,6 +427,7 @@ export default {
         if (/^\/bookings\/[0-9a-f-]{36}\/reminder$/.test(path))
           return reply(await setReturnReminder(env.store, user.id, path.split('/')[2], (await input(request)).day, now))
         observe(env, path, null, now)
+        if(/^\/bookings\/[0-9a-f-]{36}\/extra$/.test(path))return reply(await extendVisit(env,user,path.split('/')[2],await input(request),now))
         if (/^\/bookings\/[0-9a-f-]{36}\/move$/.test(path))
           return reply(await move(env, path.split('/')[2], user.id, await input(request), now))
       }
@@ -484,8 +493,11 @@ export default {
         return reply({ ok: true })
       }
       if (path === '/bookings' && method === 'GET') return reply(await list(env, user.id, now))
-      if (path === '/bookings' && method === 'POST')
-        return reply(await create(env, user.id, await input(request), now), 201)
+      if(path==='/bookings'&&method==='POST'){
+        const b=await input(request)
+        if(firebase&&b.weeks>1)return reply(await weekly(env,user.id,b,now,create),201)
+        return reply(await create(env,user.id,b,now),201)
+      }
       if (method === 'POST' && /^\/bookings\/[0-9a-f-]{36}\/cancel$/.test(path))
         return reply(await cancel(env, user.id, path.split('/')[2], now))
       return reply({ error: 'Không tìm thấy.' }, 404)

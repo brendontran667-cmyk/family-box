@@ -17,7 +17,7 @@ export function validateSearch(c, b, now) {
       service?.active &&
       service?.[b.mode + 'Available'] !== false &&
       (service.unit !== 'cặp' || b.partySize === 2) &&
-      service.minutes.includes(b.duration) &&
+      service.minutes.includes(b.primaryDuration??b.duration) &&
       ['home', 'spa'].includes(b.mode) &&
       dateOptions(now, c.days).includes(b.day),
     400,
@@ -78,7 +78,7 @@ export function candidates(c, b, busy, point, areaId) {
           (s) =>
             (b.spaId == null || b.spaId === s.id) &&
             s.area === areaId &&
-            s.services.includes(b.service) &&
+            s.services.includes(b.service) && (b.extras??[]).every(x=>s.services.includes(x.service)) &&
             working(s, b.day, b.hour, end) &&
             near.filter(
               (o) =>
@@ -99,7 +99,7 @@ export function candidates(c, b, busy, point, areaId) {
       if (
         t.paused ||
         !t.areas.includes(areaId) ||
-        !t.services.includes(b.service) ||
+        !t.services.includes(b.service) || !(b.extras??[]).every(x=>t.services.includes(x.service)&&c.services.some(s=>s.active&&s.id===x.service&&s.minutes.includes(x.duration)&&s[b.mode+'Available']!==false)) ||
         !working(t, b.day, b.hour, end) ||
         (home ? !t.home : !spa || !t.spas.includes(spa.id)) ||
         near.some((o) => o.techId === t.id || o.technician_key === normalize(t.name))
@@ -155,7 +155,7 @@ export async function availableTimes(env, c, b, now, point, excludeId) {
   return result
 }
 export async function availability(env, c, b, now) {
-  const result = await availableTimes(env, c, b, now)
+  const result = await availableTimes(env, c, {...b,primaryDuration:undefined,extras:[]}, now)
   const ratings = env.store
     ? await ratingsFor(env.store)
     : (

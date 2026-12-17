@@ -37,7 +37,7 @@ export async function costs(env, month, entry) {
     env.store.query('expenses', 'month', 'EQUAL', month),
     report(env, month),
   ])
-  const revenue = receipts.reduce((total, r) => total + r.platform, 0)
+  const revenue = receipts.reduce((total, r) => total + r.platform+(r.prepaidCost??0)-(r.prepaid??0), 0)
   return {
     entries: entries.sort((a, b) => b.day.localeCompare(a.day)),
     revenue,

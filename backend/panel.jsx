@@ -1,5 +1,6 @@
 import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import {checkConnection} from './connection.js'
+import {ClubAdmin} from './ClubAdmin.jsx'
 import { OwnerSettings } from './OwnerSettings.jsx'
 import { initialAdminView } from './admin-view.js'
 import { reviewRows, summarize, ranking } from './review-stats.js'
@@ -230,7 +231,7 @@ function Card({ owner,b, c, action, busy }) {
   const identify = (x) => String(x.techId) + '/' + String(x.spaId)
   const o =
     picked == null
-      ? (options.find((x) => x.techId === b.preferred) ?? options[0])
+      ? (options.find((x) => x.techId === (b.requestedTech??(b.requestedTech===null?null:b.preferred))) ?? options[0])
       : options.find((x) => identify(x) === picked)
   const status = state(b)
   const time = b.day.split('-').reverse().join('/')
@@ -362,6 +363,7 @@ function Card({ owner,b, c, action, busy }) {
           }}
         >
           {b.suggested && <p className="note">Gợi ý khi đặt · {b.suggested}</p>}
+          {o?.score!=null&&<p>Điểm phù hợp {o.score}/100 · {o.name}</p>}
           {!o ? (
             <p className="note">
               Không còn ca phù hợp. Kiểm tra lịch làm việc và số phòng trước khi duyệt.
@@ -422,17 +424,18 @@ function Card({ owner,b, c, action, busy }) {
             if (
               confirm(
                 'Xác nhận chủ nền tảng đã nhận ' +
-                  money(b.price + tip) +
+                  money(b.price + tip-(b.redemption?.amount??0)) +
                   ' cho đơn #' +
                   short(b.id) +
                   '?',
               )
             )
-              action(b.id + '/collect', { tip, amount: b.price, holder })
+              action(b.id + '/collect', { tip, amount: b.price, holder, prepaid:b.redemption?.amount??0 })
           }}
         >
           <div className="row">
-            <p>Chủ nền tảng nhận toàn bộ tiền dịch vụ và tip. Chỉ xác nhận khi đã nhận đủ.</p>
+            {b.redemption&&<strong>Đã trả trước {money(b.redemption.amount)} · {b.redemption.name}</strong>}
+            <p>Chủ nền tảng thu phần còn lại và tip. Chỉ xác nhận khi đã nhận đủ.</p>
             <label>
               Tip cho kỹ thuật viên (đồng)
               <input
@@ -443,7 +446,7 @@ function Card({ owner,b, c, action, busy }) {
                 onChange={(e) => setTip(+e.target.value)}
               />
             </label>
-            <button disabled={busy}>Đã thu {money(b.price + tip)}</button>
+            <button disabled={busy}>Đã thu {money(b.price + tip-(b.redemption?.amount??0))}</button>
           </div>
         </form>
       )}
@@ -624,6 +627,9 @@ function download(rows, month, brand) {
       'Kỹ thuật viên', 'Mã KTV', 'Phân bổ nhóm',
       'Tiệm',
       'Dịch vụ (đ)',
+      'Đã dùng từ gói hoặc thẻ',
+      'Giá bán gói phân bổ',
+      'Thu thêm gồm tip',
       'Tip',
       'KTV gồm tip',
       'Spa',
@@ -642,6 +648,9 @@ function download(rows, month, brand) {
       r.tech, r.tech_id, r.allocated?'Có':'',
       r.venue,
       r.amount,
+      r.prepaid??0,
+      r.prepaidCost??0,
+      r.amount+r.tip-(r.prepaid??0),
       r.tip,
       r.tech_amount,
       r.spa_amount,
@@ -766,12 +775,13 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
           </p>
           <Metrics
             items={[
-              ['Tổng thu trực tiếp', money(sum('amount') + sum('tip'))],
+              ['Tổng thu trực tiếp', money(sum('amount') + sum('tip')-rows.reduce((n,r)=>n+(r.prepaid??0),0))],
               ['Dịch vụ', money(sum('amount'))],
               ['Tiền tip', money(sum('tip'))],
               ['KTV gồm tip', money(sum('tech_amount'))],
               ['Spa', money(sum('spa_amount'))],
-              [brand, money(sum('platform'))],
+              ['Đã dùng từ gói và thẻ',money(rows.reduce((n,r)=>n+(r.prepaid??0),0))],
+              [brand+' sau chênh lệch gói',money(rows.reduce((n,r)=>n+r.platform+(r.prepaidCost??0)-(r.prepaid??0),0))],
             ]}
           />
           <h2>
@@ -1233,6 +1243,7 @@ function Panel() {
                   {...{ records, month, setMonth, action, busy, reviews: view === 'reviews' }}
                 />
               )}
+              {setting&&auth&&access?.role==='owner'&&<ClubAdmin api={api} c={c}/>}
               {setting && auth && access?.role==='owner' && <OwnerSettings api={api} kind="payout"/>}
               {setting && (
                 <>

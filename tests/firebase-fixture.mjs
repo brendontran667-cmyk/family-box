@@ -20,7 +20,7 @@ async function fixture(t) {
   const getPath = (name) => name.split('/documents/')[1]
   const number = (v) => v?.stringValue ?? Number(v?.integerValue)
   const env = database()
-  const user = async (name, verified = true) => {
+  const user = async (name, verified = true, provider='password') => {
     const email = name + '@example.test'
     const id = actor(name)
     const token = await new SignJWT({
@@ -28,7 +28,7 @@ async function fixture(t) {
       email,
       auth_time: Math.floor(Date.now() / 1000),
       email_verified: verified,
-      firebase: { sign_in_provider: 'password' },
+      firebase: { sign_in_provider: provider },
     })
       .setAudience(projectId)
       .setIssuer('https://securetoken.google.com/' + projectId)

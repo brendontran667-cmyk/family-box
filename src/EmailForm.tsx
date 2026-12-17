@@ -2,7 +2,7 @@ import { t } from './i18n'
 import { useState, useEffect } from 'react'
 import { MailCheck, Eye, EyeOff } from 'lucide-react'
 import {
-  createUserWithEmailAndPassword,
+  createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider,
   signInWithEmailAndPassword,
   sendEmailVerification,
   sendPasswordResetEmail,
@@ -51,7 +51,7 @@ export function EmailForm({
     wait(60)
     note(t('Đã gửi thư xác nhận. Nếu chưa thấy, hãy kiểm tra thư rác.'))
   }
-  async function run(action: Stage | 'resend' | 'back') {
+  async function run(action: Stage | 'google' | 'resend' | 'back') {
     if (busy) return
     lock(true)
     fail('')
@@ -73,6 +73,11 @@ export function EmailForm({
         return
       }
       let user = auth.currentUser
+      if(action==='google'){
+        await rememberDevice(remember)
+        user=(await signInWithPopup(auth,new GoogleAuthProvider())).user
+        if(!user.emailVerified){await signOutEmail();throw Error('Google chưa xác minh email.')}
+      }
       if (action === 'login' || action === 'register') {
         await rememberDevice(remember)
         const method =
@@ -238,6 +243,7 @@ export function EmailForm({
       {stage === 'login'
         ? !admin && link(t('Lần đầu? Tạo tài khoản'), () => change('register'))
         : link(verify ? t('Dùng email khác') : t('Quay lại đăng nhập'), () => void run('back'))}
+      {!admin&&!partner&&!team&&stage==='login'&&<button className="link" type="button" disabled={busy} onClick={()=>void run('google')}>{t('Tiếp tục với Google')}</button>}
     </form>
   )
 }

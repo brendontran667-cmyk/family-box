@@ -41,6 +41,7 @@
       { "source": "/bookings", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/bookings/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/logout", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/membership", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/identity", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/chat", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/chat/**", "function": { "functionId": "api", "region": "asia-southeast1" } },

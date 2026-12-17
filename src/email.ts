@@ -1,6 +1,6 @@
 import { initializeApp, type FirebaseOptions } from 'firebase/app'
 import {
-  initializeAuth,
+  initializeAuth, browserPopupRedirectResolver,
   browserSessionPersistence,
   browserLocalPersistence,
   setPersistence,
@@ -13,6 +13,7 @@ let auth: Auth | undefined
 export function setupEmail(options: FirebaseOptions, appName?: string) {
   if (!auth) {
     auth = initializeAuth(initializeApp(options, appName), {
+      ...(appName?{}:{popupRedirectResolver:browserPopupRedirectResolver}),
       persistence: [browserLocalPersistence, browserSessionPersistence],
     })
     auth.languageCode = 'vi'
@@ -51,6 +52,10 @@ export async function tokenFor(user?: User | null) {
 export function emailError(e: unknown) {
   const code = (e as { code?: string })?.code
   const messages: Record<string, string> = {
+    'auth/popup-closed-by-user':'Bạn đã đóng cửa sổ đăng nhập.',
+    'auth/popup-blocked':'Hãy cho phép cửa sổ bật lên hoặc dùng email.',
+    'auth/operation-not-allowed':'Google chưa được bật. Vui lòng dùng email.',
+    'auth/account-exists-with-different-credential':'Đăng nhập bằng email trước, sau đó liên kết Google trong tài khoản.',
     'auth/email-already-in-use': 'Email đã có tài khoản. Hãy đăng nhập hoặc chọn Quên mật khẩu.',
     'auth/invalid-email': 'Hãy nhập địa chỉ email hợp lệ.',
     'auth/invalid-credential': 'Email hoặc mật khẩu không đúng.',

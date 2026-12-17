@@ -11,7 +11,7 @@ export function returnSearch(b: Booking, techId: number | null | undefined = b.t
   const member = b.groupAssignments?.find(m => m.techId === techId)
   return {
     mode: 'spa', spaId: spa.id, area: area.name, service: b.service,
-    duration: b.duration, partySize: b.groupSize ?? 1, day: '', hour: '',
+    duration: b.primaryDuration??b.duration, partySize: b.groupSize ?? 1, day: '', hour: '',
     preferredId: catalog.managedStaff && techId != null ? techId : undefined,
     preferredName: techId == null ? undefined : member?.name ?? b.technician ?? undefined,
   }

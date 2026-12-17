@@ -1,0 +1,51 @@
+.club {
+  border: 1px solid #d8c5b6;
+  border-radius: 16px;
+  padding: 14px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  background: #fffaf4;
+  color: #482c25;
+}
+.club summary {
+  font-weight: 600;
+  cursor: pointer;
+  padding: 5px 0;
+}
+.club p {
+  font-size: 0.89rem;
+  line-height: 1.55;
+  margin: 9px 0;
+}
+.club button {
+  min-height: 44px;
+  text-align: left;
+  white-space: normal;
+}
+.club fieldset {
+  border: none;
+  padding: 0;
+  min-width: 0;
+}
+.club :is(input, select) {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+  padding: 10px;
+  border: 1px solid #d8c5b6;
+  background: white;
+  border-radius: 10px;
+  color: inherit;
+}
+.club label {
+  display: block;
+  margin: 10px 0;
+}
+.club progress {
+  width: 100%;
+  accent-color: #97512f;
+}
