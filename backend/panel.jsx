@@ -247,7 +247,11 @@ function Card({ b, c, action, busy }) {
       {b.status === 'confirmed' && b.progress && !['offered', 'finished'].includes(b.progress) && (
         <TripMap request={() => api('trip/' + b.id)} />
       )}
-      {b.progress && (
+      {b.groupAssignments?.length > 1 && <ul>{b.groupAssignments.map((x,i) => {
+        const stage = b.paidAt ? 'finished' : i ? b.teamProgress?.[x.techId]?.stage : b.progress
+        return <li key={x.techId}>{x.name} · {({accepted:'Đã nhận',travel:'Đang đi',arrived:'Đã đến',started:'Đang làm',finished:'Hoàn thành'})[stage] || 'Chờ nhận'}</li>
+      })}</ul>}
+      {b.progress && !(b.groupAssignments?.length > 1) && (
         <p className="note">
           {
             {
@@ -423,7 +427,7 @@ function Card({ b, c, action, busy }) {
                   <option value="" disabled>
                     Chọn người thu
                   </option>
-                  {Object.entries(holders).map(([k, v]) => (
+                  {Object.entries(holders).filter(([k]) => k !== "tech" || !(b.groupSize > 1)).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}
                     </option>
@@ -471,7 +475,7 @@ function Orders({ rows, c, action, busy }) {
   const today = localDate(now)
   const buckets = {
     pendingToday: ['Chờ duyệt', b => state(b) === 'pending'],
-    unaccepted: ['KTV chưa nhận', b => b.status === 'confirmed' && ['offered','refused'].includes(b.progress)],
+    unaccepted: ['KTV chưa nhận', b => b.status === 'confirmed' && !b.paidAt && (['offered','refused'].includes(b.progress) || b.groupAssignments?.slice(1).some(x => !b.teamProgress?.[x.techId]?.stage))],
     starting: ['Trong 60 phút tới', b => b.status === 'confirmed' && b.start_at >= now && b.start_at <= now + 3600000],
     uncollected: ['Chờ thu tiền', b => !b.paidAt && (state(b) === 'due' || b.progress === 'finished')],
   }
@@ -792,7 +796,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                 {r.service} · {r.venue || r.area}
               </p>
               <small>
-                {r.tech} nhận {money(r.tech_amount)} · Spa {money(r.spa_amount)} · {brand}{' '}
+                {r.splits?.length ? r.splits.map(x => x.name + " nhận " + money(x.commission + x.tip) + " (tip " + money(x.tip) + ")").join(" · ") : r.tech + " nhận " + money(r.tech_amount)} · Spa {money(r.spa_amount)} · {brand}{' '}
                 {money(r.platform)}
               </small>
               {auth && !r.settled_at && debt(r) > 0 && (
@@ -1203,13 +1207,12 @@ function Panel() {
                 c.spas.some(
                   (s) =>
                     s.active &&
-                    c.staff.length &&
                     !c.staff.some(
                       (t) => t.active && t.areas.includes(s.area) && t.spas.includes(s.id),
                     ),
                 ) && (
                   <p className="note">
-                    Có tiệm chưa có người phục vụ.{' '}
+                    Chưa phân công KTV cho {c.spas.filter(s => s.active && !c.staff.some(t => t.active && t.areas.includes(s.area) && t.spas.includes(s.id))).map(s => s.name).join(', ')}.{' '}
                     <button onClick={() => navigate('spas')}>Phân công tại Spa</button>
                   </p>
                 )}

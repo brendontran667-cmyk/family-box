@@ -52,12 +52,12 @@ export async function pushSettings(env, user, admin, body, now) {
 export async function technicianChannel(_env, t) {
   return 'tech-' + t.id
 }
-export async function alertTechnician(env, row, message) {
-  const id = row.detail?.techId
-  if (id == null) return
+import { members } from './group.js'
+export async function alertTechnician(env, row, message, ids = members(row)) {
+  if (!ids.length) return
   const c = await env.store.get('system/business')
-  const t = c?.staff.find((x) => x.id === id && x.active && x.loginEmail)
-  if (t) return deliver(env, await technicianChannel(env, t), message)
+  const staff = c?.staff.filter(x => ids.includes(x.id) && x.active && x.loginEmail) ?? []
+  return Promise.all(staff.map(async t => deliver(env, await technicianChannel(env, t), message)))
 }
 export async function deliver(env, id, message, view) {
   const key = 'pushDevices/' + id

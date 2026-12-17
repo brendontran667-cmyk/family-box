@@ -14,6 +14,7 @@ import {
 import { quoteBooking } from './promotions.js'
 
 const fields = 'created_at,id,mode,area,service,duration,day,hour,price,status,technician,venue,address,detail'
+import { anyStage, stage } from './group.js'
 const versionSQL = 'COALESCE((SELECT version FROM business WHERE id=1),0)=?'
 function unpack(row) {
   const { detail, ...b } = row
@@ -43,6 +44,8 @@ export async function list(env, customer, now, all = false) {
           .filter((b) => ['pending', 'confirmed'].includes(b.status) && b.start_at > now)
           .sort((a, b) => a.start_at - b.start_at)
     const busy = recent.filter((b) => b.status === 'confirmed').map(unpack)
+    const holds = await env.store.query('holds', 'end_at', 'GREATER_THAN', now - 86400000)
+    busy.push(...holds.filter(h => h.expires_at > now))
     return withOptions(selected, await settings(env), busy, now)
   }
   await env.DB.prepare('DELETE FROM bookings WHERE end_at<?')
@@ -80,7 +83,7 @@ function withOptions(rows, c, busy, now) {
       const area = serviceArea(c, b)
       b.options =
         area?.active && c.services.some((s) => s.id === b.service && s.active)
-          ? candidates(c, b, busy, b.lat == null ? null : b, area.id)
+          ? candidates(c, b, busy.filter(x => x.booking !== b.id), b.lat == null ? null : b, area.id).filter(x => !(b.groupSize > 1 && b.refusal?.techId === x.techId))
           : []
     }
     return b
@@ -123,6 +126,9 @@ function forGuest(row, now = Date.now()) {
   })
   return {
     ...safe,
+    ...(safe.groupAssignments?.length > 1 ? {groupAssignments: safe.groupAssignments.map(x =>
+      ({...x, stage: stage(row, x.techId)}))} : {}),
+    expiredAt: row.expiredAt,
     reviewedTechs: row.reviewedTechs,
     created_at: row.created_at,
     progress: row.progress,
@@ -386,7 +392,7 @@ export async function cancel(env, customer, id, now) {
     check(
       row &&
         row.customer === customer &&
-        !['started', 'finished'].includes(row.progress) &&
+        !anyStage(row, ['started', 'finished']) &&
         ['pending', 'confirmed'].includes(row.status) &&
         row.start_at > now,
       409,
@@ -409,7 +415,7 @@ async function updateOrder(store, row, patch, now) {
   if (patch.status || ('change' in patch && !patch.change)) {
     writes.push(['holds/' + row.id, null])
     const groupHolds = (await store.query('holds', 'booking', 'EQUAL', row.id)).filter(
-      (hold) => hold.groupMember,
+      (hold) => hold.id !== row.id,
     )
     for (const hold of groupHolds) writes.push(['holds/' + hold.id, null])
   }
@@ -492,25 +498,14 @@ export async function decide(env, id, body, now) {
     travel = c.travel * 60000
   if (env.store) {
     let rooms = 0
-    const groupTechs = row.detail?.groupTechs ?? []
-    let expectedTechs = groupTechs.length ? groupTechs : [{ techId: o.techId, spaId: o.spaId }]
-    check(
-      expectedTechs.length === (row.detail?.groupSize ?? 1) &&
-        expectedTechs.every((member) => member.spaId === o.spaId),
-      409,
-      'Nhóm không còn đủ kỹ thuật viên tại cùng một địa điểm.',
-    )
-    let selectedOptions = expectedTechs.map((member) =>
-      options.find((option) => option.techId === member.techId && option.spaId === member.spaId),
-    )
-    check(selectedOptions.every(Boolean), 409, 'Một kỹ thuật viên trong nhóm vừa bận. Hãy tải lại lịch.')
-    if (o.techId != null) {
-      const lead = expectedTechs.findIndex((member) => member.techId === o.techId)
-      if (lead > 0) {
-        expectedTechs = [...expectedTechs.slice(lead), ...expectedTechs.slice(0, lead)]
-        selectedOptions = [...selectedOptions.slice(lead), ...selectedOptions.slice(0, lead)]
-      }
-    }
+    const size = row.detail?.groupSize ?? 1
+    const preferred = new Set(row.detail?.groupTechs?.map(x => x.techId))
+    const others = options.filter(x => x.spaId === o.spaId && x.techId != null &&
+      x.techId !== o.techId && x.techId !== row.refusal?.techId)
+      .sort((a,b) => Number(preferred.has(b.techId)) - Number(preferred.has(a.techId)))
+    const selectedOptions = [o, ...others].slice(0, size)
+    check(selectedOptions.length === size && (size === 1 || (o.techId != null && o.techId !== row.refusal?.techId)),
+      409, 'Nhóm không còn đủ kỹ thuật viên tại cùng một địa điểm.')
     for (const other of busy) {
       const buffer = other.mode === 'home' || b.mode === 'home' ? travel : gap
       if (other.end_at + buffer > b.start_at && other.start_at - buffer < b.end_at) {
@@ -530,7 +525,7 @@ export async function decide(env, id, body, now) {
       )
         rooms++
     }
-    check(rooms + expectedTechs.length <= (spa?.rooms ?? 1), 409, 'Tiệm không đủ phòng cho cả nhóm.')
+    check(b.mode !== 'spa' || rooms + size <= (spa?.rooms ?? 1), 409, 'Tiệm không đủ phòng cho cả nhóm.')
     for (const option of selectedOptions) {
       const memberTech = c.staff.find((item) => item.id === option.techId)
       for (const other of busy) {
@@ -559,7 +554,7 @@ export async function decide(env, id, body, now) {
         venue,
         technician_key: normalize(technician),
         venue_key: normalize(venue),
-        detail: { ...JSON.parse(detail), groupAssignments },
+        teamProgress: {}, detail: { ...JSON.parse(detail), groupAssignments, groupTechs: groupAssignments },
         updated_at: now,
       }, true],
     ]
@@ -577,7 +572,7 @@ export async function decide(env, id, body, now) {
         venue_key: normalize(venue),
         start_at: b.start_at,
         end_at: b.end_at,
-        expires_at: Number.MAX_SAFE_INTEGER,
+        expires_at: b.end_at + Math.max(gap, travel),
       }])
     }
     await env.store.save(...writes)
@@ -651,7 +646,13 @@ export async function collect(env, id, body, now) {
   if (env.store) {
     const holder = body.holder
     check(['tech', 'spa', 'platform'].includes(holder), 400, 'Người giữ tiền không hợp lệ.')
+    const members = b.groupAssignments ?? []
+    check(members.length < 2 || holder !== 'tech', 400, 'Đơn nhóm do quầy ghi thu một lần.')
+    const splits = members.length > 1 ? members.map(({ techId, name }, i) => ({
+      techId, name, commission: share(tech, members.length, i), tip: share(body.tip, members.length, i),
+    })) : []
     const receipt = {
+      splits,
       holder,
       due: now + 7 * 86400000,
       booking: id,
@@ -678,6 +679,7 @@ export async function collect(env, id, body, now) {
     }
     const writes = [
       ['receipts/' + id, receipt, false],
+      ...splits.slice(1).map(x => ['teamIncome/' + id + '-' + x.techId, { booking: id, tech_id: x.techId }, false]),
       [
         'bookings/' + id,
         { ...row, paidAt: now, detail: { ...(row.detail ?? {}), pointsEarned } },
@@ -786,7 +788,7 @@ export async function report(env, month) {
 export async function cancelByOwner(env, id, now) {
   if (env.store) {
     const row = await env.store.get('bookings/' + id)
-    check(row?.status === 'confirmed' && !row.paidAt, 409, 'Đơn đã thay đổi hoặc đã ghi thu.')
+    check(row?.status === 'confirmed' && !row.paidAt && !anyStage(row, ['started','finished']), 409, 'Đơn đã thay đổi hoặc đã ghi thu.')
     return updateOrder(env.store, row, { status: 'cancelled' }, now)
   }
   const row = await env.DB.prepare(
@@ -797,4 +799,14 @@ export async function cancelByOwner(env, id, now) {
     .first()
   check(row, 409, 'Đơn đã thay đổi hoặc đã ghi thu.')
   return row
+}
+
+export async function expirePending(store, now) {
+  const pending = await store.query('bookings', 'status', 'EQUAL', 'pending')
+  for (const item of pending.filter(b => b.start_at <= now).sort((a,b) => a.start_at - b.start_at).slice(0, 25)) {
+    await store.begin()
+    const row = await store.get('bookings/' + item.id)
+    if (row?.status === 'pending' && !row.paidAt && row.start_at <= now)
+      await updateOrder(store, row, { status: 'declined', expiredAt: now, change: null }, now)
+  }
 }

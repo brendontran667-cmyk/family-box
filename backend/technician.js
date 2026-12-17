@@ -3,7 +3,8 @@ import { check, limit } from './auth.js'
 import { settings, saveSettings, toMinutes } from './business.js'
 import { working } from './matching.js'
 import { collect } from './orders.js'
-import { deliver, pushSettings, technicianChannel } from './push.js'
+import { members, stage as memberStage, anyStage } from './group.js'
+import { alertTechnician, deliver, pushSettings, technicianChannel } from './push.js'
 import { dateOptions } from '../src/booking.ts'
 
 import { outstanding, parties } from './settlements.js'
@@ -24,10 +25,9 @@ const next = {
   started: ['finished'],
 }
 const error = 'Lịch đã thay đổi. Hãy tải lại.'
-const assigned = (b, t) => b.status === 'confirmed' && b.detail?.techId === t.id
-const state = (b) => (b.paidAt ? 'finished' : b.progress || 'offered')
-function appointment(b, now) {
-  const stage = state(b)
+const assigned = (b, t) => b.status === 'confirmed' && members(b).includes(t.id)
+function appointment(b, now, t) {
+  const stage = memberStage(b, t.id)
   const visible = !['offered', 'finished'].includes(stage) && b.end_at > now - 3600000
   return {
     id: b.id,
@@ -37,7 +37,9 @@ function appointment(b, now) {
     start: b.start_at,
     end: b.end_at,
     stage,
-    change: !!b.change,
+    change: b.change?.expiresAt > now,
+    group: members(b).length > 1,
+    lead: b.detail.techId === t.id,
     mode: b.mode,
     area: b.area,
     service: b.detail.label,
@@ -53,10 +55,12 @@ async function dashboard(env, c, t, now) {
     env.store.query('bookings', 'end_at', 'GREATER_THAN', now - 7 * 86400000),
     env.store.query('receipts', 'tech_id', 'EQUAL', t.id),
   ])
+  const links = await env.store.query('teamIncome', 'tech_id', 'EQUAL', t.id)
+  const extras = await Promise.all(links.map(x => env.store.get('receipts/' + x.booking)))
   const orders = bookings
     .filter((b) => assigned(b, t))
     .sort((a, b) => a.start_at - b.start_at)
-    .map((b) => appointment(b, now))
+    .map((b) => appointment(b, now, t))
   return {
     name: t.name,
     brand: c.brand,
@@ -66,8 +70,18 @@ async function dashboard(env, c, t, now) {
     version: c.version,
     orders,
     calendar: { open: t.open, close: t.close, week: t.week, off: t.off, shifts: t.shifts },
-    income: receipts
-      .filter((r) => r.tech_id === t.id)
+    income: [...receipts, ...extras].filter(Boolean)
+      .map(r => {
+        if (!r.splits?.length) return r.tech_id === t.id ? r : null
+        const i = r.splits.findIndex(x => x.techId === t.id)
+        if (i < 0) return null
+        const part = r.splits[i]
+        const total = part.commission + part.tip
+        const before = r.splits.slice(0, i).reduce((sum, x) => sum + x.commission + x.tip, 0)
+        const paid = r.tech_amount - outstanding(r, 'tech')
+        const balance = Math.max(0, total - Math.max(0, paid - before))
+        return { ...r, tech_amount: total, tip: part.tip, balance }
+      }).filter(Boolean)
       .sort((a, b) => b.paid_at - a.paid_at)
       .map((r) => ({
         id: r.booking,
@@ -83,7 +97,7 @@ async function dashboard(env, c, t, now) {
           r.holder === 'tech'
             ? Object.keys(parties).reduce((sum, p) => sum + outstanding(r, p), 0)
             : 0,
-        receivable: r.holder && r.holder !== 'tech' ? outstanding(r, 'tech') : 0,
+        receivable: r.holder && r.holder !== 'tech' ? (r.balance ?? outstanding(r, 'tech')) : 0,
       })),
   }
 }
@@ -159,11 +173,11 @@ export async function technician(env, user, path, body, now) {
   const key = 'bookings/' + body.id
   const b = await store.get(key)
   check(
-    b && assigned(b, t) && b.updated_at === body.revision && !b.paidAt && !b.change,
+    b && assigned(b, t) && b.updated_at === body.revision && !b.paidAt && !(b.change?.expiresAt > now),
     409,
     'Lịch không khả dụng hoặc có yêu cầu đổi giờ. Liên hệ điều phối.',
   )
-  const previous = state(b)
+  const previous = memberStage(b, t.id)
   check(next[previous]?.includes(action), 409, error)
   check(
     b.end_at > now || ['started', 'arrived', 'travel'].includes(previous),
@@ -178,16 +192,22 @@ export async function technician(env, user, path, body, now) {
     check(now >= b.end_at, 409, 'Chưa hết thời lượng. Nếu kết thúc sớm hãy báo điều phối.')
   const row = {
     ...b,
-    updated_at: now,
-    progress: action,
-    progressTimes: { ...b.progressTimes, [action]: now },
+    updated_at: Math.max(now, b.updated_at + 1),
+    ...(b.detail.techId === t.id ? {
+      progress: action, progressTimes: { ...b.progressTimes, [action]: now },
+    } : {
+      teamProgress: { ...b.teamProgress, [t.id]: {
+        stage: action, times: { ...b.teamProgress?.[t.id]?.times, [action]: now },
+      }},
+    }),
   }
   if (action === 'refused') {
     const reason = typeof body.reason === 'string' ? body.reason.trim() : ''
     check(reason.length >= 2 && reason.length <= 180, 400, 'Nhập lý do từ chối.')
-    const { techId, techShare, spaShare, ...rest } = b.detail
+    check(!anyStage(b, ['travel', 'arrived', 'started', 'finished']), 409, 'Nhóm đã bắt đầu di chuyển. Hãy báo điều phối.')
+    const { techId, techShare, spaShare, groupAssignments, ...rest } = b.detail
     Object.assign(row, {
-      status: 'pending',
+      status: 'pending', progress: 'refused', teamProgress: {}, progressTimes: {}, change: null,
       technician: null,
       technician_key: null,
       venue: null,
@@ -198,6 +218,7 @@ export async function technician(env, user, path, body, now) {
   }
   const audit = record(user, stages[action], b.id, now)
   if (action === 'finished') {
+    check(members(b).length < 2 || body.payment === 'desk', 400, 'Quầy ghi thu đơn nhóm.')
     check(['tech', 'desk'].includes(body.payment), 400, 'Xác nhận ai thu tiền.')
     if (body.payment === 'tech') {
       check(body.amount === b.price, 400, 'Số tiền thu phải bằng giá dịch vụ.')
@@ -205,6 +226,10 @@ export async function technician(env, user, path, body, now) {
         save(...writes.map((w) => (w[0] === key ? [key, { ...row, paidAt: now }, true] : w)), audit)
       await collect(env, b.id, { amount: body.amount, tip: body.tip, holder: 'tech' }, now)
     } else await save([key, { ...row, deskCollection: true }, true], audit)
+  } else if (action === 'refused') {
+    const holds = await store.query('holds', 'booking', 'EQUAL', b.id)
+    await save([key, row, true], audit, ...holds.map(h => ['holds/' + h.id, null]))
+    await alertTechnician(env, b, 'Ca đang được phân công lại. Vui lòng kiểm tra lịch.').catch(() => {})
   } else await save([key, row, true], audit)
   {
     const message =
@@ -215,7 +240,7 @@ export async function technician(env, user, path, body, now) {
           : stages[action]
     await Promise.allSettled([
       deliver(env, 'owner', stages[action]),
-      deliver(env, 'u-' + b.customer, message),
+      deliver(env, 'u-' + b.customer, members(b).length > 1 && action !== 'refused' ? t.name + ' · ' + message : message),
     ])
   }
   return { ok: true }

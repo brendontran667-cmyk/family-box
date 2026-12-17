@@ -134,7 +134,7 @@ test('owner configures business, area, spa, staff and price on mobile', async ({
   await click('Doanh thu')
   await expect(page.getByText('Tổng thu trực tiếp')).toBeVisible()
   await click('Đánh giá')
-  await expect(page.getByText('Trung bình')).toBeVisible()
+  await expect(page.locator('.metric').getByText('Trung bình')).toBeVisible()
 })
 test('owner cancels, confirms and verifies deletions on a phone, then edits the remaining records', async ({
   page,
@@ -318,7 +318,8 @@ test('owner previews and publishes colors, text and uploaded photos to the custo
   if (process.env.SNAPSHOTS) await client.screenshot({ path: '.tmp/custom.png' })
   await client.locator('.finder .primary').click()
   const modal = client.getByRole('dialog')
-  await modal.getByLabel('Ngày hẹn').selectOption({ index: 1 })
+  await modal.locator('.day-strip button').nth(1).click()
+  await modal.getByRole('button',{name:'Theo kỹ thuật viên'}).click()
   await expect(modal.locator('.portrait')).toHaveAttribute('alt', 'Ảnh kỹ thuật viên Mẫu A')
   await modal.locator('.portrait').evaluate((img) => img.decode())
   await modal.getByRole('button', { name: /Tại spa/ }).click()
@@ -427,7 +428,8 @@ test('customer picks an actual spa and shift, owner collects cash and reads one 
   const op = (name) => clickControl(page, name)
   await client.getByRole('button', { name: /Chọn giờ hẹn/ }).click()
   await customer(/Tại spa/)
-  await modal.getByLabel('Ngày hẹn').selectOption({ index: 1 })
+  await modal.locator('.day-strip button').nth(1).click()
+  await modal.getByRole('button',{name:'Theo kỹ thuật viên'}).click()
   await expect(modal).toContainText('455.000đ')
   await customer(/Thử nghiệm A lúc 12:00/)
   await customer(/Tạo tài khoản/)

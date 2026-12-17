@@ -87,7 +87,7 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
     Object.defineProperty(Notification, 'requestPermission', { value: async () => 'granted' })
     Object.defineProperty(navigator.serviceWorker, 'register', {
       value: async () => ({
-        active: {},
+        active: { state: 'activated' },
         pushManager: {
           getSubscription: async () => current,
           subscribe: async () => (current = sub),
@@ -95,8 +95,21 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
       }),
     })
   })
+  await page.route('**/favorite-techs', r => r.fulfill({ json: [] }))
+  await page.route(/firebase_messaging\.js/, r => r.fulfill({
+    contentType: 'application/javascript',
+    body: `export const getMessaging = () => ({})
+      export async function getToken(_, options) {
+        await options.serviceWorkerRegistration.pushManager.subscribe()
+        return 'device-test-token'
+      }
+      export async function deleteToken() {
+        const worker = await navigator.serviceWorker.register()
+        await (await worker.pushManager.getSubscription()).unsubscribe()
+      }`,
+  }))
   await page.route('**/push', (r) => {
-    if (r.request().method() === 'GET') return r.fulfill({ json: { publicKey: 'test' } })
+    if (r.request().method() === 'GET') return r.fulfill({ json: { firebaseConfig: { ...web, messagingSenderId: '12345' } } })
     const { action } = r.request().postDataJSON()
     actions.push(action)
     return r.fulfill({ json: { active: action !== 'disable' } })
@@ -133,7 +146,7 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   )
   await page.route('**/identity', (r) => r.fulfill({ json: { id: user.localId, email } }))
   await page.goto('./')
-  await click(page, 'Lịch hẹn của tôi')
+  await click(page, /^Lịch (hẹn )?của tôi$/)
   await click(page, 'Lần đầu? Tạo tài khoản')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Mật khẩu', { exact: true }).fill('ExampleTestOnly')
@@ -153,7 +166,7 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   await expect(page.getByText(/Đã tắt trên thiết bị/)).toBeVisible()
   expect(actions).toEqual(['enable', 'test', 'disable'])
   await click(page, 'Đóng')
-  await click(page, 'Lịch hẹn của tôi')
+  await click(page, /^Lịch (hẹn )?của tôi$/)
   await page.getByText('Đổi lịch', { exact: true }).click()
   await page.getByLabel('Giờ mới').selectOption('12:00')
   await click(page, 'Gửi yêu cầu đổi giờ')
@@ -170,9 +183,9 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
     'aria-pressed',
     'true',
   )
-  await click(page, 'Lịch hẹn của tôi')
+  await click(page, /^Lịch (hẹn )?của tôi$/)
   await click(page, 'Đăng xuất')
-  await click(page, 'Lịch hẹn của tôi')
+  await click(page, /^Lịch (hẹn )?của tôi$/)
   await click(page, 'Quên mật khẩu?')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await click(page, 'Gửi liên kết đặt lại')
@@ -215,7 +228,7 @@ test('owner signs in through the email form and protected API before viewing ser
   await page.route(host + '/ops/**', async (r) => {
     const req = r.request()
     expect(req.headers()['x-familybox-session']).toBeTruthy()
-    if (req.url().endsWith('push')) return r.fulfill({ json: { publicKey: 'test' } })
+    if (req.url().endsWith('push')) return r.fulfill({ json: { firebaseConfig: { ...web, messagingSenderId: '12345' } } })
     if (req.url().endsWith('audit'))
       return r.fulfill({
         json: {

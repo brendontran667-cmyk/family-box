@@ -193,7 +193,7 @@ export function Results({
               </option>
               {spas.map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} · {money(price(query.service, query.mode, query.duration, s.id))} ·{' '}
+                  {s.name} · {money(price(query.service, query.mode, query.duration, s.id, groupSize))} ·{' '}
                   {s.address}
                 </option>
               ))}
@@ -203,6 +203,7 @@ export function Results({
             .filter((s) => s.id === query.spaId)
             .map((s) => (
               <div key={s.id} className="tech spa-details">
+                {s.staffed === false && <p>{t("Chưa có KTV được phân công tại tiệm.")}</p>}
                 {imageUrl(s.image) && (
                   <img
                     src={imageUrl(s.image)}
@@ -415,7 +416,7 @@ export function Summary({
           {t("Đề xuất ·")} {b.techName || saved?.suggested}
         </p>
       )}
-      {saved?.technician && (
+      {saved?.technician && !(saved.groupAssignments && saved.groupAssignments.length > 1) && (
         <p>
           <UserRound />
           {t("Kỹ thuật viên")} {saved.technician}
@@ -427,14 +428,14 @@ export function Summary({
           {saved.groupAssignments.map((member) => (
             <div key={member.techId}>
               {member.image && <img src={imageUrl(member.image)} alt="" />}
-              <span>{member.name || t('Kỹ thuật viên')}</span>
+              <span>{member.name || t('Kỹ thuật viên')}{member.stage && ' · ' + stageLabel(member.stage)}</span>
             </div>
           ))}
         </div>
       )}
       <div className="result-total">
         {t("Dự kiến")}
-        <strong>{money(saved?.price ?? priceOverride ?? price(b.service, b.mode, b.duration, b.spaId))}</strong>
+        <strong>{money(saved?.price ?? priceOverride ?? price(b.service, b.mode, b.duration, b.spaId, b.partySize))}</strong>
       </div>
       {saved?.promoCode && <p>{t("Mã")} {saved.promoCode} {t("· giảm")} {money(saved.promoDiscount ?? 0)}</p>}
       {saved?.pointsUsed ? <p>{t("Dùng")} {saved.pointsUsed} {t("điểm · giảm")} {money(saved.pointsDiscount ?? 0)}</p> : null}
@@ -763,26 +764,14 @@ export function History({
                     ? b.status === 'pending'
                       ? t('Hết hạn')
                       : t('Đã qua')
-                    : t(states[b.status])}
+                    : b.expiredAt ? t('Hết hạn') : t(states[b.status])}
               </b>{' '}
               · #{b.id.slice(0, 8).toUpperCase()}
             </div>
             <Summary booking={b} today={today} />
-            {active && !b.paidAt && b.progress && (
+            {active && !b.paidAt && b.progress && !(b.groupAssignments && b.groupAssignments.length > 1) && (
               <p className="notice">
-                {
-                  (
-                    {
-                      offered: t('Chờ kỹ thuật viên nhận ca'),
-                      accepted: t('Kỹ thuật viên đã nhận lịch'),
-                      travel: t('Kỹ thuật viên đang di chuyển'),
-                      arrived: t('Kỹ thuật viên đã đến'),
-                      started: t('Đang thực hiện dịch vụ'),
-                      finished: t('Đã thực hiện dịch vụ'),
-                      refused: t('Spa đang phân công lại'),
-                    } as Record<string, string>
-                  )[b.progress]
-                }
+                {stageLabel(b.progress)}
               </p>
             )}
             {active && !past && b.moveNotice && (
@@ -863,4 +852,16 @@ export function Guide() {
       </div>
     </>
   )
+}
+
+function stageLabel(stage:string) {
+  return ({
+                      offered: t('Chờ kỹ thuật viên nhận ca'),
+                      accepted: t('Kỹ thuật viên đã nhận lịch'),
+                      travel: t('Kỹ thuật viên đang di chuyển'),
+                      arrived: t('Kỹ thuật viên đã đến'),
+                      started: t('Đang thực hiện dịch vụ'),
+                      finished: t('Đã thực hiện dịch vụ'),
+                      refused: t('Spa đang phân công lại'),
+                    } as Record<string,string>)[stage]
 }

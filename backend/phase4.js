@@ -1,3 +1,4 @@
+import { anyStage } from './group.js'
 import { broadcast, deliver } from './push.js'
 import { check, limit } from './auth.js'
 import { settings } from './business.js'
@@ -13,16 +14,15 @@ export async function move(env, id, customer, body, now) {
       (owner || row.customer === customer) &&
       ['pending', 'confirmed'].includes(row.status) &&
       !row.paidAt &&
-      !['travel', 'arrived', 'started', 'finished'].includes(row.progress) &&
+      !anyStage(row, ['travel', 'arrived', 'started', 'finished']) &&
       row.start_at > now,
     409,
     'Lịch không còn có thể đổi.',
   )
-  check(
-    (row.detail?.groupSize ?? 1) === 1,
-    409,
-    'Đặt nhóm cần được điều phối cùng lúc. Vui lòng liên hệ spa để đổi lịch cho cả nhóm.',
-  )
+  const size = row.detail?.groupSize ?? 1
+  const team = row.status === 'confirmed' ? row.detail?.groupAssignments : row.detail?.groupTechs
+  const tempKey = i => 'holds/' + id + (i ? '-move-' + i : '')
+  const changes = Array.from({length: size}, (_, i) => [tempKey(i), null])
   const original = row.change?.expiresAt > now ? row.change : null
   if (owner)
     check(
@@ -51,7 +51,7 @@ export async function move(env, id, customer, body, now) {
       'Chọn ngày hoặc giờ khác.',
     )
     const c = await settings(env)
-    const b = { ...row, ...row.detail, day, hour }
+    const b = { ...row, ...row.detail, day, hour, partySize: size }
     const start = timestamp(day, hour),
       end = start + row.duration * 60000
     const slots = await availableTimes(env, c, b, now, b.lat == null ? null : b, id)
@@ -64,6 +64,10 @@ export async function move(env, id, customer, body, now) {
       409,
       'Kỹ thuật viên hoặc phòng chưa trống giờ này. Vui lòng chọn giờ khác.',
     )
+    const selected = size === 1 ? [option] : (team ?? []).map(m =>
+      slots[0]?.options.find(o => o.techId === m.techId && o.spaId === option.spaId))
+    check(selected.length === size && selected.every(Boolean) &&
+      new Set(selected.map(o => o.techId)).size === size, 409, 'Không đủ KTV trống cho cả nhóm.')
     const mine = await store.query('bookings', 'customer', 'EQUAL', row.customer)
     check(
       !mine.some(
@@ -77,7 +81,18 @@ export async function move(env, id, customer, body, now) {
       'Trùng lịch hẹn của bạn.',
     )
     if (owner) {
+      if (row.status === 'confirmed') {
+        for (const member of selected.slice(1)) {
+          const key = id + '-group-' + member.techId
+          changes.push(['holds/' + key, {
+            id: key, booking: id, groupMember: true, mode: b.mode,
+            spaId: member.spaId, techId: member.techId, start_at: start, end_at: end,
+            expires_at: end + Math.max(c.setup, c.travel) * 60000,
+          }])
+        }
+      }
       Object.assign(next, {
+        teamProgress: {},
         day,
         hour,
         start_at: start,
@@ -95,24 +110,16 @@ export async function move(env, id, customer, body, now) {
       next.moveNotice = 'Đang chờ duyệt đổi giờ. Giờ mới được giữ trong 15 phút; lịch cũ vẫn giữ nguyên.'
       await store.save(
         ['bookings/' + id, next, true],
-        [
-          'holds/' + id,
-          {
-            id,
-            booking: id,
-            mode: b.mode,
-            spaId: option.spaId,
-            techId: option.techId,
-            start_at: start,
-            end_at: end,
-            expires_at: expiresAt,
-          },
-        ],
+        ...selected.map((member, i) => [tempKey(i), {
+          id: tempKey(i).slice(6), booking: id, mode: b.mode,
+          spaId: member.spaId, techId: member.techId, start_at: start,
+          end_at: end, expires_at: expiresAt,
+        }]),
       )
       return { id, expiresAt }
     }
   }
-  await store.save(['bookings/' + id, next, true], ['holds/' + id, null])
+  await store.save(['bookings/' + id, next, true], ...changes)
   return { id }
 }
 

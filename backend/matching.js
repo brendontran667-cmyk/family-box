@@ -87,7 +87,7 @@ export function candidates(c, b, busy, point, areaId) {
             near.filter(
               (o) =>
                 o.mode === 'spa' && (o.spaId === s.id || o.venue_key === normalize(venueName(s))),
-            ).length < s.rooms,
+            ).length + (b.partySize ?? b.groupSize ?? 1) <= s.rooms,
         )
   const options = []
   for (const spa of places) {
@@ -138,7 +138,7 @@ export async function availableTimes(env, c, b, now, point, excludeId) {
     )
   const start = timestamp(b.day, '00:00')
   const busy = (await schedule(env, start, start + 86400000)).filter(
-    (x) => !excludeId || x.id !== excludeId,
+    (x) => !excludeId || (x.id !== excludeId && x.booking !== excludeId),
   )
   const result = []
   for (let i = toMinutes(c.open); i + b.duration <= toMinutes(c.close); i += c.step) {

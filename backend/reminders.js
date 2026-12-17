@@ -1,4 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { members, stage } from './group.js'
+const waiting = b => members(b).filter(id => ['offered', 'accepted'].includes(stage(b, id)))
+import { expirePending } from './orders.js'
 import { check } from './auth.js'
 import { alertTechnician } from './push.js'
 import { notifyWaitlist } from './waitlist.js'
@@ -38,7 +41,7 @@ export async function reminders(env, now) {
         b.status === 'confirmed' &&
         !b.paidAt &&
         b.detail?.techId != null &&
-        (!b.progress || ['offered', 'accepted'].includes(b.progress)) &&
+        waiting(b).length > 0 &&
         b.remindedStart !== b.start_at,
     )
     .sort((a, b) => a.start_at - b.start_at)
@@ -49,7 +52,7 @@ export async function reminders(env, now) {
     )
     const sent = await Promise.allSettled(
       due.map((b) =>
-        alertTechnician(env, b, 'Bạn có ca sắp tới. Mở ứng dụng để xem giờ và địa điểm.'),
+        alertTechnician(env, b, 'Bạn có ca sắp tới. Mở ứng dụng để xem giờ và địa điểm.', waiting(b)),
       ),
     )
     for (const [i, outcome] of sent.entries()) {
@@ -66,6 +69,7 @@ export async function reminders(env, now) {
       'Chưa gửi được toàn bộ lời nhắc.',
     )
   }
+  await expirePending(store, now)
   const waitlist = await notifyWaitlist(env, now, 5)
   return { ok: true, waitlist }
 }

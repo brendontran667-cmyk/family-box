@@ -124,6 +124,7 @@ export function publicConfig(c) {
         id,
         image,
         rooms,
+        staffed: c.staff.some(t => t.active && t.areas.includes(area) && t.spas.includes(id) && t.services.some(n => services.includes(n))),
         name,
         address,
         area,
@@ -386,7 +387,8 @@ export async function deleteRecord(env, { type, id, version }, now) {
       if (b.status !== 'confirmed' && !(b.status === 'pending' && b.start_at > now)) return false
       if (isService) return b.service === id
       if (isArea) return d.areaId == null ? b.area === item.name : d.areaId === id
-      if (b.status === 'pending') return d.preferred === id
+      if (b.status === 'pending') return d.preferred === id || d.groupTechs?.some(x => x.techId === id)
+      if (d.groupAssignments?.some(x => x.techId === id)) return true
       return d.techId == null
         ? b.technician_key === item.name.toLowerCase() || b.technician === item.name
         : d.techId === id

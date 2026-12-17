@@ -26,6 +26,7 @@ export function PartnerSpas({ book }: { book: (spaId: number, area: string, ids:
       return <article className="venue-card" key={spa.id}>
         <VenuePhoto name={spa.name} src={imageUrl(spa.image)}/>
         <div><h3>{spa.name}</h3>
+          {spa.staffed === false && <p>{t("Chưa có KTV được phân công tại tiệm.")}</p>}
           <p><MapPin aria-hidden="true"/>{[spa.address, area?.name].filter(Boolean).join(', ')}</p>
           <p><Clock3 aria-hidden="true"/>{spa.open} – {spa.close}</p>
           {groups.length > 0 && <details><summary>{t("Dịch vụ tại tiệm (")}{ids.length})</summary><p>{groups.map(g => t(g)).join(' · ')}</p></details>}

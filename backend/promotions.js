@@ -98,7 +98,7 @@ export async function quoteBooking(env, customer, booking, now) {
   )
   check(requestedPoints <= pointsBalance, 400, 'Bạn không đủ điểm thưởng.')
   const pointsDiscount = Math.min(requestedPoints * 100, Math.max(0, basePrice - promoDiscount))
-  const pointsUsed = pointsDiscount === requestedPoints * 100 ? requestedPoints : Math.floor(pointsDiscount / 100) * 100
+  const pointsUsed = Math.floor(pointsDiscount / 10000) * 100
   return {
     basePrice,
     promoCode: promo?.code ?? '',

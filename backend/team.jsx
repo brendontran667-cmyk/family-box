@@ -56,7 +56,7 @@ async function api(body, path = '/team') {
 const pushApi = (body) => api(body, '/team/push')
 function Job({ b, busy, run, city, now }) {
   const [reject, show] = useState(false)
-  const [payment, pay] = useState('tech')
+  const [payment, pay] = useState(b.group ? 'desk' : 'tech')
   const send = (action, extra = {}) => run({ action, id: b.id, revision: b.revision, ...extra })
   const dest = b.lat != null && b.lng != null ? b.lat + ',' + b.lng : b.place + ', ' + city
   const done = b.stage === 'finished'
@@ -69,13 +69,13 @@ function Job({ b, busy, run, city, now }) {
         </span>
         <b className={'badge ' + b.stage}>{label[b.stage]}</b>
       </div>
-      {['accepted', 'travel', 'arrived', 'started'].includes(b.stage) && (
+      {b.lead && ['accepted', 'travel', 'arrived', 'started'].includes(b.stage) && (
         <TripMap
           travel={b.stage === 'travel'}
           request={(body) => api(body, '/team/trip/' + b.id)}
         />
       )}
-      <h3>{b.service}</h3>
+      <h3>{b.service}</h3>{b.group && <p>Ca nhóm · Quầy ghi thu một lần cho cả nhóm</p>}
       <div className="meta">
         {b.duration} phút · {b.mode === 'home' ? 'Tại nhà' : 'Tại spa'} · {money(b.price)}
       </div>
@@ -167,7 +167,7 @@ function Job({ b, busy, run, city, now }) {
               <label>
                 Thanh toán
                 <select value={payment} onChange={(e) => pay(e.target.value)}>
-                  <option value="tech">Tôi trực tiếp thu tiền</option>
+                  {!b.group && <option value="tech">Tôi trực tiếp thu tiền</option>}
                   <option value="desk">Quầy phụ trách thu</option>
                 </select>
               </label>

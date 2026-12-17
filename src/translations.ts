@@ -1,5 +1,6 @@
 // Vietnamese source text → English, Korean, Simplified Chinese
 export const translations: Record<string, readonly [string, string, string]> = {
+  "Chưa có KTV được phân công tại tiệm.": ["No therapist assigned to this spa yet.","아직 이 스파에 배정된 관리사가 없습니다.","此店尚未分配技师。"],
   "Cắt tóc Nam": ["Men’s haircut","남성 커트","男士理发"],
   "Cạo mặt": ["Face shave","면도","修面"],
   "Ráy tai": ["Ear cleaning","귀 청소","采耳"],

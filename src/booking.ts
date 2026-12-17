@@ -43,6 +43,7 @@ type Spa = {
   area: number
   services: number[]
   rooms?: number
+  staffed?: boolean
   open: string
   close: string
 }
@@ -159,6 +160,7 @@ export type Point = { lat: number; lng: number }
 export type Booking = Search & {
   created_at?: number
   progress?: string
+  expiredAt?: number
   change?: { day: string; hour: string; expiresAt?: number }
   moveNotice?: string
   id: string
@@ -181,7 +183,7 @@ export type Booking = Search & {
   groupSize?: number
   groupIndex?: number
   groupTotal?: number
-  groupAssignments?: { techId: number | null; name: string | null; image: string | null; spaId: number | null }[]
+  groupAssignments?: { stage?: string; techId: number | null; name: string | null; image: string | null; spaId: number | null }[]
   suggested?: string
   requestedVenue?: string
   technician: string | null

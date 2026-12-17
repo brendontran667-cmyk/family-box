@@ -1,0 +1,78 @@
+import { randomBytes, createCipheriv, createDecipheriv, scryptSync } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
+import assert from 'node:assert/strict'
+
+const projectId = 'tn-spa-bmt-667'
+function validate(rows) {
+  assert(Array.isArray(rows) && rows.some(([key]) => key === 'system/guard'))
+  const paths = new Set()
+  function plain(value) {
+    if (value === null || typeof value === 'boolean' || typeof value === 'string') return
+    if (typeof value === 'number') return assert(Number.isFinite(value))
+    assert(Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype,
+      'Only plain JSON fields supported')
+    Object.values(value).forEach(plain)
+  }
+  for (const [key, data] of rows) {
+    assert(typeof key === 'string' && /^[^/]+\x2f[^/]+$/u.test(key) && !paths.has(key))
+    paths.add(key)
+    plain(data)
+  }
+}
+export function seal(rows, password) {
+  validate(rows)
+  assert(password && password.length >= 16, 'Use a strong BACKUP_PASSWORD of at least 16 characters')
+  const salt = randomBytes(16), iv = randomBytes(12)
+  const aes = createCipheriv('aes-256-gcm', scryptSync(password,salt,32),iv)
+  const body = aes.update(JSON.stringify({ projectId, version:1, at:Date.now(), rows }))
+  return Buffer.concat([salt, iv, body, aes.final(), aes.getAuthTag()])
+}
+export function openBackup(bytes,password) {
+  const aes = createDecipheriv('aes-256-gcm', scryptSync(password,bytes.subarray(0,16),32),bytes.subarray(16,28))
+  aes.setAuthTag(bytes.subarray(-16))
+  const data = JSON.parse(Buffer.concat([aes.update(bytes.subarray(28,-16)),aes.final()]).toString())
+  assert(data.version === 1 && data.projectId === projectId)
+  validate(data.rows)
+  return data
+}
+export async function restore(db,target,rows) {
+  assert(/^recovery-[a-z0-9]+$/.test(target),'Only recovery-* databases allowed')
+  validate(rows)
+  assert.equal((await db.listCollections()).length,0,'Target must be empty')
+  for (let i=0;i<rows.length;i+=200) {
+    const batch = db.batch()
+    for (const [path,data] of rows.slice(i,i+200)) batch.create(db.doc(path),data)
+    await batch.commit()
+  }
+  for (const [path,data] of rows) assert.deepEqual((await db.doc(path).get()).data(),data)
+}
+async function run([action,file,target]) {
+  const password = process.env.BACKUP_PASSWORD
+  assert(file && ['export','verify','restore'].includes(action) && password?.length >= 16)
+  const data = action === 'export' ? null : openBackup(readFileSync(file), password)
+  if (action === 'verify') return console.log(new Date(data.at), data.rows.length)
+  const require = createRequire(new URL('../functions/package.json',import.meta.url))
+  const {initializeApp} = require('firebase-admin/app')
+  const {getFirestore} = require('firebase-admin/firestore')
+  const app = initializeApp({projectId})
+  if (action === 'restore') {
+    await restore(getFirestore(app,target),target,data.rows)
+    return console.log('Verified',data.rows.length)
+  }
+  const db = getFirestore(app)
+  const collections = await db.listCollections()
+  const rows = await db.runTransaction(async tx => {
+    const result = []
+    for (const collection of collections)
+      for (const doc of (await tx.get(collection)).docs) result.push([doc.ref.path,doc.data()])
+    return result
+  },{readOnly:true})
+  const bytes = seal(rows,password)
+  assert.deepEqual(openBackup(bytes,password).rows,rows)
+  writeFileSync(file,bytes,{flag:'wx',mode:0o600})
+  console.log('Saved',rows.length)
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
+  await run(process.argv.slice(2))
