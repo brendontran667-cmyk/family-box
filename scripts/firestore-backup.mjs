@@ -18,22 +18,39 @@ function validate(rows) {
   for (const [key, data] of rows) {
     assert(typeof key === 'string' && /^[^/]+\x2f[^/]+$/u.test(key) && !paths.has(key))
     paths.add(key)
-    plain(data)
+    if (key.startsWith('images/') && Buffer.isBuffer(data.bytes)) {
+      const {bytes,...meta} = data
+      plain(meta)
+    } else plain(data)
   }
 }
-export function seal(rows, password) {
+export function seal(rows, password, source = projectId) {
   validate(rows)
   assert(password && password.length >= 16, 'Use a strong BACKUP_PASSWORD of at least 16 characters')
   const salt = randomBytes(16), iv = randomBytes(12)
   const aes = createCipheriv('aes-256-gcm', scryptSync(password,salt,32),iv)
-  const body = aes.update(JSON.stringify({ projectId, version:1, at:Date.now(), rows }))
+  const images = []
+  const packed = rows.map(([key,data]) => {
+    if (!key.startsWith('images/') || !Buffer.isBuffer(data.bytes)) return [key,data]
+    images.push(key)
+    return [key,{...data,bytes:data.bytes.toString('base64')}]
+  })
+  const body = aes.update(JSON.stringify({ projectId:source, version:2, at:Date.now(), rows:packed, images }))
   return Buffer.concat([salt, iv, body, aes.final(), aes.getAuthTag()])
 }
-export function openBackup(bytes,password) {
+export function openBackup(bytes,password, source = projectId) {
   const aes = createDecipheriv('aes-256-gcm', scryptSync(password,bytes.subarray(0,16),32),bytes.subarray(16,28))
   aes.setAuthTag(bytes.subarray(-16))
   const data = JSON.parse(Buffer.concat([aes.update(bytes.subarray(28,-16)),aes.final()]).toString())
-  assert(data.version === 1 && data.projectId === projectId)
+  assert([1,2].includes(data.version) && data.projectId === source)
+  if (data.version === 2) {
+    const images = new Set(data.images)
+    for (const [key,doc] of data.rows) if (images.delete(key)) {
+      assert(key.startsWith('images/') && typeof doc.bytes === 'string')
+      doc.bytes = Buffer.from(doc.bytes,'base64')
+    }
+    assert.equal(images.size,0)
+  }
   validate(data.rows)
   return data
 }
@@ -41,22 +58,32 @@ export async function restore(db,target,rows) {
   assert(/^recovery-[a-z0-9]+$/.test(target),'Only recovery-* databases allowed')
   validate(rows)
   assert.equal((await db.listCollections()).length,0,'Target must be empty')
-  for (let i=0;i<rows.length;i+=200) {
-    const batch = db.batch()
-    for (const [path,data] of rows.slice(i,i+200)) batch.create(db.doc(path),data)
-    await batch.commit()
+  if (db.databaseId) assert.equal(db.databaseId,target)
+  let batch = db.batch(), count = 0, size = 0
+  for (const [path,data] of rows) {
+    const length = Buffer.isBuffer(data.bytes) ? data.bytes.length : Buffer.byteLength(JSON.stringify(data))
+    if (count && (count >= 200 || size + length > 4000000)) {
+      await batch.commit()
+      batch = db.batch()
+      count = size = 0
+    }
+    batch.create(db.doc(path),data)
+    count++
+    size += length
   }
+  if (count) await batch.commit()
   for (const [path,data] of rows) assert.deepEqual((await db.doc(path).get()).data(),data)
 }
 async function run([action,file,target]) {
   const password = process.env.BACKUP_PASSWORD
   assert(file && ['export','verify','restore'].includes(action) && password?.length >= 16)
-  const data = action === 'export' ? null : openBackup(readFileSync(file), password)
+  const source = process.env.FIRESTORE_EMULATOR_HOST ? 'demo-tn-recovery' : projectId
+  const data = action === 'export' ? null : openBackup(readFileSync(file), password, source)
   if (action === 'verify') return console.log(new Date(data.at), data.rows.length)
   const require = createRequire(new URL('../functions/package.json',import.meta.url))
   const {initializeApp} = require('firebase-admin/app')
   const {getFirestore} = require('firebase-admin/firestore')
-  const app = initializeApp({projectId})
+  const app = initializeApp({projectId:source})
   if (action === 'restore') {
     await restore(getFirestore(app,target),target,data.rows)
     return console.log('Verified',data.rows.length)
@@ -69,8 +96,8 @@ async function run([action,file,target]) {
       for (const doc of (await tx.get(collection)).docs) result.push([doc.ref.path,doc.data()])
     return result
   },{readOnly:true})
-  const bytes = seal(rows,password)
-  assert.deepEqual(openBackup(bytes,password).rows,rows)
+  const bytes = seal(rows,password,source)
+  assert.deepEqual(openBackup(bytes,password,source).rows,rows)
   writeFileSync(file,bytes,{flag:'wx',mode:0o600})
   console.log('Saved',rows.length)
 }

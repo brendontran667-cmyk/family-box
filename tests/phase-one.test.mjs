@@ -149,8 +149,11 @@ test('points are redeemed in whole blocks and expired requests refund only once'
 import { openBackup, restore, seal } from '../scripts/firestore-backup.mjs'
 test('encrypted snapshot round trip, integrity, isolated restore and overwrite prevention', async () => {
   const password = crypto.randomUUID()
-  const rows = [['system/guard',{revision:10}],['bookings/xyz',{name:'Mẫu',detail:{ids:[1,2]}}]]
+  const rows = [['system/guard',{revision:10}],['images/sample-0',{parts:1,bytes:Buffer.from([0,255,72])}],['bookings/xyz',{name:'Mẫu',detail:{ids:[1,2]}}]]
   const bytes = seal(rows,password)
+  const rehearsal = seal(rows,password,'demo-tn-recovery')
+  assert.throws(()=>openBackup(rehearsal,password))
+  assert.deepEqual(openBackup(rehearsal,password,'demo-tn-recovery').rows,rows)
   const docs = new Map()
   const db = {
     listCollections: async () => [...docs.keys()],
