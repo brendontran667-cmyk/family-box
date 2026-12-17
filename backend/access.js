@@ -45,12 +45,12 @@ export function scopedBusiness(c, role) {
   if (!role || role.role === 'dispatcher')
     return {
       ...c,
-      staff: c.staff.map(({ loginEmail, share, lat, lng, ...staff }) => staff),
+      staff: c.staff.map(({ loginEmail, pushGeneration, pointAddress, share, lat, lng, ...staff }) => staff),
     }
   const spa = c.spas.find((item) => item.id === role.spaId)
   const staff = c.staff
     .filter((tech) => tech.active && tech.spas.includes(role.spaId))
-    .map(({ loginEmail, share, lat, lng, ...item }) => item)
+    .map(({ loginEmail, pushGeneration, pointAddress, share, lat, lng, ...item }) => item)
   return {
     ...c,
     areas: c.areas.filter((area) => area.id === spa?.area),

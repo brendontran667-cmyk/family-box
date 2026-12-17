@@ -146,7 +146,7 @@ test('partner configuration, scoped staff, catalog, hours, permissions and revoc
     },
     201,
   )
-  assert.deepEqual(sent, ['https://tn-spa-bmt-667.web.app/partner'])
+  assert.deepEqual(sent, ['https://tn-spa-bmt-667.web.app/partner?booking='+id])
   assert.equal((await api(undefined, 200, b)).orders.length, 0)
   await edit('removeStaff', { id: 0 }, 409)
   const act = async (action, extra = {}, status = 200) =>

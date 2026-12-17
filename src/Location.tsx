@@ -15,6 +15,8 @@ export default function Location({
 }) {
   const element = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
+  const [accuracy,setAccuracy]=useState(0)
+  const attempt=useRef(0)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -44,6 +46,7 @@ export default function Location({
     const size = new ResizeObserver(() => m.invalidateSize())
     size.observe(element.current!)
     return () => {
+      attempt.current++
       size.disconnect()
       m.remove()
       map.current = null
@@ -65,6 +68,9 @@ export default function Location({
     }
   }, [point])
   function put({ lat, lng }: Point) {
+    attempt.current++
+    setBusy(false)
+    setAccuracy(0)
     if (!validPoint(lat, lng, area)) {
       setNotice(
         t('Vị trí này ngoài bán kính phục vụ ') + zone.radius + t(' km. Hãy kiểm tra lại địa chỉ.'),
@@ -78,14 +84,17 @@ export default function Location({
   function locate() {
     if (!navigator.geolocation)
       return setNotice(t('Thiết bị không hỗ trợ định vị. Hãy chạm vào bản đồ để ghim.'))
+    const seq=++attempt.current
     setBusy(true)
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
+        if(attempt.current!==seq)return
         setBusy(false)
         const p = { lat: coords.latitude, lng: coords.longitude }
-        if (put(p)) map.current?.setView(p, 17)
+        if (put(p)){setAccuracy(Math.ceil(coords.accuracy));map.current?.setView(p, 17)}
       },
       () => {
+        if(attempt.current!==seq)return
         setBusy(false)
         setNotice(t('Không lấy được vị trí. Bạn có thể chạm vào bản đồ hoặc chỉ nhập địa chỉ.'))
       },
@@ -124,6 +133,9 @@ export default function Location({
             type="button"
             className="link"
             onClick={() => {
+              attempt.current++
+              setBusy(false)
+              setAccuracy(0)
               change(null)
               setNotice('')
             }}
@@ -132,6 +144,7 @@ export default function Location({
           </button>
         )}
       </div>
+      {accuracy>0 && <small>GPS ± {accuracy} m</small>}
       <small role="status">
         {notice ||
           (point

@@ -100,6 +100,13 @@ test('group shift, reassignment, rescheduling, collision, notifications, desk re
   assert.equal((await job(other)).stage,'offered')
   const now = Date.now()
   await store.commit([[key,{...await store.get(key),start_at:now+1000,end_at:now+3601000}]])
+  sent.length=0
+  env.messaging.send=async data=>{if(data.token==='phone1')throw Error('offline');sent.push(data.token)}
+  await assert.rejects(reminders({...env,store},now),{status:503})
+  env.messaging.send=async data=>sent.push(data.token)
+  await reminders({...env,store},now)
+  await reminders({...env,store},now)
+  assert.deepEqual(sent,['phone0','phone1'])
   for (const token of [ana,other])
     for (const action of ['accepted','arrived','started']) {
       const codes=(await call('/bookings',guest)).data.find(b=>b.id===id).startCodes

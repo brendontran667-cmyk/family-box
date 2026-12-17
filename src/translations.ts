@@ -1,5 +1,10 @@
 // Vietnamese source text → English, Korean, Simplified Chinese
 export const translations: Record<string, readonly [string, string, string]> = {
+  "Đang chạy từ màn hình chính":["Running as an app","앱으로 실행 중","正在独立运行"],
+  "Đã cài. Mở lại bằng biểu tượng trên màn hình chính.":["Installed. Open from your home screen.","설치 완료. 홈 화면에서 여세요.","已安装。请从主屏幕打开。"],
+  "Đang mở trong trình duyệt":["Running in browser","브라우저에서 실행 중","在浏览器中打开"],
+  "Xem tất cả lịch":["Show all bookings","전체 예약 보기","查看所有预约"],
+  "Lịch không còn khả dụng cho tài khoản này.":["Booking unavailable for this account.","이 계정에서 볼 수 없는 예약입니다.","该账户无法查看此预约。"],
   "Ghi nhớ đăng nhập trên thiết bị này":["Stay signed in on this device","이 기기에서 로그인 유지","在此设备上保持登录"],
   "Bỏ chọn nếu dùng thiết bị chung.":["Uncheck on a shared device.","공용 기기에서는 선택을 해제하세요.","使用共用设备时请取消勾选。"],
   "Giờ này không còn trống. Hãy kiểm tra lịch trước khi đặt lại.":["Time unavailable. Check your bookings before trying again.","예약할 수 없는 시간입니다. 예약 내역을 확인하세요.","该时段已满，请先检查预约。"],

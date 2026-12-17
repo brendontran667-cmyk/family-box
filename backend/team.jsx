@@ -1,3 +1,4 @@
+import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import {checkConnection} from './connection.js'
 import { TripMap } from '../src/TripMap'
 import { useState, useEffect, useRef } from 'react'
@@ -68,8 +69,8 @@ function Job({ b, busy, run, city, now }) {
     const timer=setTimeout(()=>expire(true),delay)
     return ()=>clearTimeout(timer)
   },[b.end])
-  const visible=!expired && now<b.end
-  const dest = b.lat != null && b.lng != null ? b.lat + ',' + b.lng : b.place + ', ' + city
+  const visible=!expired && now<b.end && ['accepted','travel','arrived','started'].includes(b.stage)
+  const dest = b.mode==='home' && b.lat != null && b.lng != null ? b.lat + ',' + b.lng : b.place + ', ' + city
   const done = b.stage === 'finished'
   const late = b.end <= now && ['offered', 'accepted'].includes(b.stage)
   return (
@@ -82,7 +83,7 @@ function Job({ b, busy, run, city, now }) {
       </div>
       {visible && b.lead && ['accepted', 'travel', 'arrived', 'started'].includes(b.stage) && (
         <TripMap
-          travel={b.stage === 'travel'}
+          travel={b.mode==='home'&&b.stage === 'travel'}
           request={(body) => api(body, '/team/trip/' + b.id)}
         />
       )}
@@ -406,6 +407,7 @@ function Income({ rows }) {
   )
 }
 function App() {
+  const [target,focusOrder]=useLinkedOrder()
   const [data, set] = useState(null),
     [tab, go] = useState(0),
     [busy, lock] = useState(false),
@@ -457,7 +459,8 @@ function App() {
       if (!document.hidden) void refresh()
     }
     const show = (e) => {
-      if (e.data === 'open-appointments') {
+      if (orderId(e.data?.booking)||e.data === 'open-appointments') {
+        focusOrder(orderId(e.data?.booking))
         go(0)
         update()
       }
@@ -532,7 +535,7 @@ function App() {
           </button>
         </div>
       )}
-      {tab === 0 && <Jobs {...{ data, run, busy, now }} />}
+      {tab===0 && (target?<><LinkedOrder id={target} rows={data.orders} clear={()=>focusOrder('')}/>{data.orders.filter(b=>b.id===target).map(b=><Job key={b.id+':'+b.revision} {...{b,busy,run,city:data.city,now}}/>)}</>:<Jobs {...{data,run,busy,now}}/>)}
       {tab === 1 && <Shifts {...{ data, run, busy }} />}
       {tab === 2 && <Income rows={data.income} />}
       {tab === 3 && <Phone team call={pushApi} />}

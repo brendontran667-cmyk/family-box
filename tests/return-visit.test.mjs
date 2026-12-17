@@ -69,6 +69,7 @@ test('paid spa visit, private reminders, rebooking, fee changes and financial re
   await tick(days[1])
   await tick(days[1])
   assert.equal(sent.length,1)
+  assert.ok((await store.query('audit')).some(x=>x.ref===first&&x.event.includes('Nhắc đặt lại')))
   assert.ok(sent[0].data.link.endsWith('?history=1&rebook='+first))
   await request(path,guest,{day:days[1]})
   const second = await book(0,0)

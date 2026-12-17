@@ -101,6 +101,7 @@ test('KTV access, shifts, assignment, reminder, refusal, progress, payment and r
   const clock = { ...env, store, PUSH_VAPID: 'mock' }
   await reminders(clock, now)
   const first = await store.snapshot(key)
+  assert.ok((await store.query('audit')).some(x=>x.ref===id&&x.event.includes('nhắc ca')))
   assert.equal(first.data.remindedStart, now + 300000)
   await reminders(clock, now)
   assert.equal((await store.snapshot(key)).time, first.time)
@@ -128,9 +129,13 @@ test('KTV access, shifts, assignment, reminder, refusal, progress, payment and r
   assert.equal((await team(undefined, 200, other)).income.length, 0)
   assert.equal((await job()).phone, undefined)
   const after = (await ops('config')).data
+  await store.commit([['pushDevices/tech-0',{devices:['old-phone']}]])
   after.staff[0].loginEmail = ''
   assert.equal((await ops('config', after)).status, 200)
   await team(undefined, 403)
+  assert.ok(!await store.get('pushDevices/tech-0'))
+  assert.ok((await store.get('system/business')).staff[0].pushGeneration)
+  assert.ok((await store.query('audit')).some(x=>x.ref==='KTV-0'&&x.event.includes('Thu hồi')))
 })
 test('only the named main-branch workflow runs reminders', () => {
   const repository = 'brendontran667-cmyk/family-box',

@@ -66,7 +66,7 @@ export async function list(env, customer, now, all = false) {
       .bind(customer)
       .all()
     return result.results.map((row) => {
-      const { techShare, spaShare, returnFee, ...safe } = unpack(row)
+      const { techShare, spaShare, returnFee, reminderPending, ...safe } = unpack(row)
       return safe
     })
   }
@@ -113,7 +113,7 @@ function forGuest(row, now = Date.now()) {
     stars,
     detail,
   } = row
-  const { techShare, spaShare, returnFee, ...safe } = unpack({
+  const { techShare, spaShare, returnFee, reminderPending, ...safe } = unpack({
     id,
     mode,
     area,
@@ -168,9 +168,7 @@ function allocateGroup(options, size, mode, c) {
   )?.[1]
   return selected?.slice(0, size) ?? []
 }
-function share(total, count, index) {
-  return Math.floor(total / count) + (index < total % count ? 1 : 0)
-}
+import {share,allocation} from './allocation.js'
 export async function create(env, customer, b, now) {
   const { mode, area, service, duration, day, hour, requestKey } = b
   check(
@@ -191,7 +189,7 @@ export async function create(env, customer, b, now) {
       .bind(customer, requestKey)
       .first()
     if (row) {
-      const { techShare, spaShare, returnFee, ...safe } = unpack(row)
+      const { techShare, spaShare, returnFee, reminderPending, ...safe } = unpack(row)
       return safe
     }
   }
@@ -578,7 +576,7 @@ export async function decide(env, id, body, now) {
         progress: tech?.loginEmail ? 'offered' : null,
         progressTimes: {},
         refusal: null,
-        remindedStart: null,
+        remindedStart: null, reminderPending:null,
         technician,
         venue,
         technician_key: normalize(technician),
@@ -668,10 +666,7 @@ export async function collect(env, id, body, now) {
     'Hãy kiểm tra số tiền và tip.',
   )
   const rate = b.techShare ?? (await settings(env)).share
-  const tech = Math.round((b.price * rate) / 100)
-  const spa = b.returnFee == null
-    ? Math.round((b.price * (b.spaShare ?? 0)) / 100)
-    : b.price - tech - Math.round(b.price * b.returnFee / 100)
+  const {tech,spa}=allocation(b.price,rate,b.spaShare??0,b.returnFee)
   const pointsEarned = Math.floor(b.price / 10000)
   const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10)
   if (env.store) {

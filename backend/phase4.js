@@ -98,7 +98,7 @@ export async function move(env, id, customer, body, now) {
         start_at: start,
         end_at: end,
         change: null,
-        remindedStart: null,
+        remindedStart: null, reminderPending:null,
         progress: row.status === 'confirmed' && row.progress ? 'offered' : row.progress,
         progressTimes: {},
         moveNotice: 'Đã đổi giờ từ ' + row.hour + ' ngày ' + row.day + '.',
@@ -232,6 +232,6 @@ export function observe(env, path, actor, now) {
           .catch(() => {})
       }
     }
-    await Promise.allSettled([path.endsWith('/collect') ? deliver(env,'u-'+row.customer,reviewReminder(row)) : broadcast(env,row,event,actor), mail()])
+    await Promise.allSettled([path.endsWith('/collect') ? deliver(env,'u-'+row.customer,reviewReminder(row),{booking:row.id}) : broadcast(env,row,event,actor), mail()])
   }
 }

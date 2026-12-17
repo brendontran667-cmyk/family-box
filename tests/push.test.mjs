@@ -99,7 +99,8 @@ test('review alerts route to the review panel and reject external notification t
     readFileSync(new URL('../public/firebase-messaging-sw.js', import.meta.url), 'utf8'),
     { self, URL },
   )
-  for (const link of [origin + '/admin?view=reviews', 'https://example.org/admin']) {
+  const booking=crypto.randomUUID()
+  for (const link of [origin + '/admin?view=reviews', 'https://example.org/admin',origin+'/admin?view=orders&booking='+booking,origin+'/ktv/?booking='+booking]) {
     let task
     const waitUntil = (p) => {
       task = p
@@ -112,6 +113,6 @@ test('review alerts route to the review panel and reject external notification t
     })
     await task
   }
-  assert.deepEqual(messages, ['open-reviews'])
-  assert.deepEqual(opened, [origin + '/'])
+  assert.deepEqual(JSON.parse(JSON.stringify(messages)), ['open-reviews',{booking}])
+  assert.deepEqual(opened, [origin + '/',origin+'/ktv/?booking='+booking])
 })

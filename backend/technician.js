@@ -223,8 +223,8 @@ export async function technician(env, user, path, body, now) {
         ? 'Spa đang phân công lại kỹ thuật viên.'
         : action === 'finished' ? 'Đã hoàn thành phần việc. Chỉ thanh toán cho chủ nền tảng.' : stages[action]
     await Promise.allSettled([
-      deliver(env, 'owner', stages[action]),
-      deliver(env, 'u-' + b.customer, members(b).length > 1 && action !== 'refused' ? t.name + ' · ' + message : message),
+      deliver(env, 'owner', stages[action],{booking:b.id}),
+      deliver(env, 'u-' + b.customer, members(b).length > 1 && action !== 'refused' ? t.name + ' · ' + message : message,{booking:b.id}),
     ])
   }
   return { ok: true }

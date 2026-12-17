@@ -200,6 +200,9 @@ export function Phone({
   }
   return (
     <section className="phone-options">
+      <div role="status"><b>{team?'TN KTV':admin?t('Quản trị'):t('Khách hàng')}</b>
+        <p>{standalone()?t('Đang chạy từ màn hình chính'):installed?t('Đã cài. Mở lại bằng biểu tượng trên màn hình chính.'):t('Đang mở trong trình duyệt')}</p>
+      </div>
       {!installed && (
         <div>
           <h3>

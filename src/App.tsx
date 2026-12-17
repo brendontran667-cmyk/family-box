@@ -1,3 +1,4 @@
+import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import { ReturnVisit, returnSearch } from './ReturnVisit'
 import { Ratings, SavedTechs, needsRating, useFavoriteTechs } from './Reviews'
 import { chooseLanguage, languages, language } from './i18n'
@@ -137,6 +138,7 @@ export default function App() {
         ? 'history'
         : null,
   )
+  const [target,focusOrder]=useLinkedOrder()
   const rebookTarget = useRef(new URLSearchParams(location.search).get('rebook'))
   const [query, setQuery] = useState(initial)
   const modeHasServices = services.some((item) => serviceAvailable(item, query.mode))
@@ -195,11 +197,13 @@ export default function App() {
   useEffect(() => {
     const show = (e: MessageEvent) => {
       if (typeof e.data?.rebook === 'string' && !['review', 'cancel'].includes(view || '')) {
+        focusOrder('')
         rebookTarget.current = e.data.rebook
         setView('history')
         setRefresh(n => n + 1)
       }
-      if (e.data === 'open-appointments' && !['review', 'cancel'].includes(view || '')) {
+      if ((orderId(e.data?.booking)||e.data === 'open-appointments') && !['review', 'cancel'].includes(view || '')) {
+        focusOrder(orderId(e.data?.booking))
         setView('history')
         setRefresh((n) => n + 1)
       }
@@ -310,6 +314,7 @@ export default function App() {
     if (query.day && query.day < dates[0]) setQuery((q) => ({ ...q, day: '', hour: '' }))
   }, [dates[0], query.day])
   function signIn(next: Session | null) {
+    if(!next)focusOrder('')
     checkedAt.current=0
     persist(next)
     setSession(next)
@@ -751,8 +756,9 @@ export default function App() {
                 </button>
               )}
               {session.email && <Legacy session={session} key={session.id} done={()=>setRefresh(n=>n+1)}/>}
-              <SavedTechs favorites={favoriteTechs} book={showResults}/>
-              {catalog.bookingExtras && session.email && <Waitlist session={session} />}
+              {!loading&&<LinkedOrder id={target} rows={bookings} clear={()=>focusOrder('')}/>}
+              {!target&&<SavedTechs favorites={favoriteTechs} book={showResults}/>}
+              {!target && catalog.bookingExtras && session.email && <Waitlist session={session} />}
               {loading ? (
                 <p role="status">{t("Đang tải lịch…")}</p>
               ) : error ? (
@@ -760,9 +766,9 @@ export default function App() {
                   {error}
                 </p>
               ) : (
-                <History notifications={() => setView('phone')} favorites={favoriteTechs}
+                target&&!bookings.some(b=>b.id===target)?null:<History notifications={() => setView('phone')} favorites={favoriteTechs}
                   contact={session.email ? chatAbout : undefined}
-                  bookings={bookings}
+                  bookings={target?bookings.filter(b=>b.id===target):bookings}
                   now={now}
                   today={dates[0]}
                   cancel={(b) => {

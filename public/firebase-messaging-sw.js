@@ -48,6 +48,11 @@ self.addEventListener('notificationclick', (event) => {
       const existing = new URL(client.url)
       if (existing.origin === target.origin && existing.pathname === target.pathname) {
         await client.focus()
+        const booking=target.searchParams.get('booking')
+        if(booking && /^[a-f0-9-]{36}$/.test(booking)){
+          client.postMessage({booking})
+          return
+        }
         if (target.pathname === '/' && target.searchParams.has('rebook')) {
           client.postMessage({ rebook: target.searchParams.get('rebook') })
           return

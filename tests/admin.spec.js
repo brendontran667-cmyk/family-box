@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 import { otp } from './otp.mjs'
 import { bundleAdmin } from '../backend/build.mjs'
 import worker from '../backend/worker.js'
@@ -51,7 +52,7 @@ async function admin(page, withOrder = false) {
     await route.fulfill({
       status: response.status,
       headers: Object.fromEntries(response.headers),
-      body: Buffer.from(await response.arrayBuffer()),
+      body: req.resourceType()==='document'?(await response.text()).replace('</style>',()=>readFileSync('node_modules/leaflet/dist/leaflet.css','utf8')+'</style>'):Buffer.from(await response.arrayBuffer()),
     })
   }
   await page.route(url + '/**', intercept)
@@ -86,6 +87,10 @@ test('owner configures business, area, spa, staff and price on mobile', async ({
   const city = 'Địa danh hiển thị trên website'
   await click('Sửa TP. Buôn Ma Thuột')
   await expect(field(city)).toHaveValue('Buôn Ma Thuột, Đắk Lắk')
+  await click('Xem tâm và thử bán kính')
+  await page.locator('.editor .trip-map').click({position:{x:132,y:114},timeout:4000})
+  await expect(page.locator('.editor')).toContainText('Trong vùng')
+  await click('Đóng bản đồ')
   await field(city).fill('Đắk Lắk')
   await expect(page.locator('.editor .note')).toContainText('TP. Buôn Ma Thuột, Đắk Lắk')
   if (process.env.SNAPSHOTS) await page.screenshot({ path: '.tmp/area-edit.png' })
@@ -106,9 +111,22 @@ test('owner configures business, area, spa, staff and price on mobile', async ({
   await click('Thêm kỹ thuật viên')
   await field('Tên kỹ thuật viên').fill('Người thử')
   await field('Spa thử').check()
+  await page.getByText(/Xem thử chia tiền/).click()
+  await page.getByRole('combobox',{name:'Số khách thử'}).selectOption('3')
+  await field('Tip thử').fill('10001')
+  await expect(page.locator('.editor')).toContainText('510.001đ')
+  await expect(page.locator('.editor')).toContainText('tip 3.334đ')
+  await click('Ghim điểm xuất phát')
+  await page.locator('.editor .trip-map').click({position:{x:132,y:114},timeout:4000})
+  await page.getByRole('button',{name:'Thử điểm khách'}).click({timeout:3000})
+  await page.locator('.editor .trip-map').click({position:{x:132,y:114},timeout:4000})
+  await expect(page.locator('.editor')).toContainText('Thứ tự theo khoảng cách')
+  await click('Đóng bản đồ')
   await click('Thêm ca riêng')
   await field('Ngày').fill('2027-01-01')
   await save()
+  await page.getByText('Phân vùng và kiểm tra nhân sự').click()
+  await expect(page.locator('details').filter({hasText:'Phân vùng và kiểm tra nhân sự'})).toContainText('Người thử')
   await click('Lịch làm việc')
   await expect(page.getByText('Người thử')).toBeVisible()
   await click('Dịch vụ')

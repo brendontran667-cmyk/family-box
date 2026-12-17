@@ -1,3 +1,4 @@
+import {PointEditor,Preview} from './Planning.jsx'
 import { useState } from 'react'
 import { locationLabel } from '../src/booking.ts'
 import { nextId } from './records.js'
@@ -34,7 +35,7 @@ export function fresh(type, c) {
     shifts: [],
   }
 }
-export function Editor({ type, initial, c, locate, save, close, busy, error }) {
+export function Editor({ rows=[],type, initial, c, locate, save, close, busy, error }) {
   const [v, set] = useState(() => ({
     ...structuredClone(initial),
     ...(type === 'services' ? {
@@ -42,6 +43,8 @@ export function Editor({ type, initial, c, locate, save, close, busy, error }) {
       spaAvailable: initial.spaAvailable !== false,
     } : {}),
   }))
+  const [pinAddress,pin]=useState(null)
+  const openJobs=type==='staff'?rows.filter(b=>b.status==='confirmed'&&!b.paidAt&&b.end_at>Date.now()&&(b.techId===v.id||b.groupAssignments?.some(t=>t.techId===v.id))):[]
   const [off, changeOff] = useState('')
   const [processing, process] = useState(false)
   const patch = (changes) => set((old) => ({ ...old, ...changes }))
@@ -182,9 +185,10 @@ export function Editor({ type, initial, c, locate, save, close, busy, error }) {
       onSubmit={async (e) => {
         e.preventDefault()
         if (processing || busy) return
+        if(openJobs.length && (initial.loginEmail!==v.loginEmail || initial.active!==v.active) && !confirm('Có '+openJobs.length+' ca chưa kết thúc. Tiếp tục thay đổi quyền KTV?'))return
         if (
           ['areas', 'spas', 'staff'].includes(type) &&
-          v[addressKey]?.trim() &&
+          pinAddress!==(v[addressKey]??'') && v[addressKey]?.trim() &&
           (v[addressKey] !== initial?.[addressKey] || !Number.isFinite(v.lat))
         ) {
           process(true)
@@ -269,6 +273,7 @@ export function Editor({ type, initial, c, locate, save, close, busy, error }) {
                 Khi đổi địa bàn, hãy kiểm tra cả tọa độ tâm và bán kính phục vụ trên bản đồ.
               </p>
               {coordinates}
+              <PointEditor zone v={v} c={c} apply={point=>{pin(v[addressKey]??'');patch(point)}}/>
               {number('radius', 'Bán kính phục vụ (km)', 1, 500)}
             </>
           )}
@@ -397,6 +402,8 @@ export function Editor({ type, initial, c, locate, save, close, busy, error }) {
           {type === 'staff' && (
             <>
               <h3>Tài khoản ứng dụng KTV</h3>
+              {openJobs.length>0&&<p role="status">Còn {openJobs.length} ca đã phân. Kiểm tra lịch trước khi đổi quyền.</p>}
+              <small>Đổi hoặc xóa email sẽ ngắt kênh thông báo cũ. Bật lại thông báo trên máy được cấp quyền.</small>
               {input('loginEmail', 'Email đăng nhập của KTV', 'email', {
                 required: false,
                 maxLength: 254,
@@ -433,7 +440,9 @@ export function Editor({ type, initial, c, locate, save, close, busy, error }) {
               </label>
               {picks('areas', 'Khu vực phục vụ', c.areas)}
               {picks('spas', 'Tiệm làm việc', c.spas)}
+              <Preview v={v} c={c}/>
               <h3>Điểm xuất phát</h3>
+              <PointEditor v={v} c={c} apply={point=>{pin(v[addressKey]??'');patch(point)}}/>
               <small>
                 Chỉ quản trị viên thấy tọa độ. Khách được gợi ý theo khoảng cách từ điểm này.
               </small>

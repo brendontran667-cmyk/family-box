@@ -1,3 +1,4 @@
+import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import {checkConnection} from './connection.js'
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -960,6 +961,7 @@ function Ratings({ data, run }) {
 }
 const views = [Orders, Shop, Services, Staff, Revenue, Ratings]
 function Portal() {
+  const [target,focusOrder]=useLinkedOrder()
   const [ready, init] = useState(false),
     [data, set] = useState(),
     [busy, lock] = useState(false),
@@ -1025,7 +1027,8 @@ function Portal() {
   }, [!!data, tab, busy])
   useEffect(() => {
     const show = (e) => {
-      if (e.data === 'open-appointments' && data) {
+      if ((orderId(e.data?.booking)||e.data === 'open-appointments') && data) {
+        focusOrder(orderId(e.data?.booking))
         go(0)
         load().catch((e) => fail(e.message))
       }
@@ -1128,7 +1131,7 @@ function Portal() {
           </div>
         )}
         <fieldset disabled={busy}>
-          {View ? (
+          {tab===0&&target?<><LinkedOrder id={target} rows={data.orders} clear={()=>focusOrder('')}/>{data.orders.filter(b=>b.id===target).map(b=><Appointment key={b.id+':'+b.updated_at} b={b} run={run}/>)}</>:View ? (
             <View
               key={tab + '-' + data.shop.id + '-' + (tab === 0 ? '' : data.version)}
               data={data}

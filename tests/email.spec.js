@@ -334,13 +334,34 @@ test('KTV mobile login, accept a shift and open directions, calendar, income, no
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Mật khẩu', { exact: true }).fill('ExampleTestOnly')
   await click(page, 'Đăng nhập')
+  const notify=booking=>page.evaluate(booking=>navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{booking}})),booking)
+  await expect(page.getByRole('button',{name:'Nhận ca'})).toBeVisible()
+  await notify(crypto.randomUUID())
+  await expect(page.getByText(/Lịch không còn khả dụng/)).toBeVisible()
+  await notify(order.id)
+  await expect(page.locator('section.notice').filter({hasText:'#'+order.id.slice(0,8).toUpperCase()})).toBeVisible()
+  await expect(page.locator('a[href^="tel:"]')).toHaveCount(0)
   await click(page, 'Nhận ca')
   await expect(page.getByRole('link', { name: 'Chỉ đường' })).toHaveAttribute(
     'href',
     /google.com\/maps\/dir/,
   )
+  await expect(page.getByRole('link',{name:'Gọi khách'})).toHaveAttribute('href','tel:0900000000')
+  Object.assign(order,{stage:'travel',lead:true})
+  const points=[]
+  await page.route(host+'/team/trip/'+order.id,r=>{
+    if(r.request().method()==='POST')points.push(r.request().postDataJSON())
+    return r.fulfill({json:[]})
+  })
   await page.evaluate(()=>sessionStorage.clear())
   await page.reload()
+  await page.evaluate(()=>Object.defineProperty(navigator,'geolocation',{value:{watchPosition:fn=>{fn({coords:{latitude:12.68,longitude:108.04}});return 1},clearWatch:()=>{}}}))
+  await click(page,'Bản đồ lịch hẹn')
+  await click(page,'Chia sẻ vị trí với khách và quản trị khi đang đi')
+  await expect(page.getByText('Đang chia sẻ vị trí')).toBeVisible()
+  await click(page,'Dừng gửi vị trí')
+  await expect.poll(()=>points.length).toBe(2)
+  expect(points[1]).toEqual({stop:true,session:points[0].session})
   await expect(page.getByRole('link',{name:'Chỉ đường'})).toBeVisible()
   await click(page, 'Lịch tuần')
   await expect(page.getByText('Lưu lịch làm việc')).toBeVisible()
@@ -348,6 +369,9 @@ test('KTV mobile login, accept a shift and open directions, calendar, income, no
   await expect(page.getByText('Thu nhập của tôi')).toBeVisible()
   await click(page, 'Thông báo')
   await expect(page.getByText(/Cài lên màn hình chính/).first()).toBeVisible()
+  await expect(page.getByText('Đang mở trong trình duyệt')).toBeVisible()
+  await page.evaluate(()=>window.dispatchEvent(new Event('appinstalled')))
+  await expect(page.getByText(/Đã cài. Mở lại/)).toBeVisible()
 })
 
 test('customer chat keeps its composer visible on mobile and desktop', async ({ page }) => {

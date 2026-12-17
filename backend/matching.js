@@ -4,13 +4,8 @@ import { toMinutes } from './business.js'
 
 export const normalize = (s) =>
   s?.normalize('NFC').toLowerCase().trim().replace(/\s+/g, ' ') ?? null
-const rad = (n) => (n * Math.PI) / 180
-export function distance(a, b) {
-  const h =
-    Math.sin(rad(a.lat - b.lat) / 2) ** 2 +
-    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(a.lng - b.lng) / 2) ** 2
-  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)))
-}
+import {km as distance} from './allocation.js'
+export {distance}
 export const venueName = (s) => s.name + ' · ' + s.address
 export function validateSearch(c, b, now) {
   const area = c.areas.find((a) => a.active && a.name === b.area)

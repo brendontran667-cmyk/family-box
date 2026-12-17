@@ -1,3 +1,4 @@
+import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import {checkConnection} from './connection.js'
 import { OwnerSettings } from './OwnerSettings.jsx'
 import { initialAdminView } from './admin-view.js'
@@ -25,6 +26,7 @@ import {
   Tag,
   Shield,
 } from 'lucide-react'
+import {Coverage} from './Planning.jsx'
 import { Editor, fresh } from './editor.jsx'
 import { Appearance } from './appearance.jsx'
 import { PrivatePhoto } from './photos.jsx'
@@ -959,13 +961,15 @@ function Panel() {
     [note, tell] = useState(''),
     [refresh, reload] = useState(0)
   const type = view === 'calendar' ? 'staff' : view
+  const [target,focusOrder]=useLinkedOrder()
   const editing = draft !== null
   useEffect(() => {
     if (c?.brand) document.title = c.brand + ' · Quản trị'
   }, [c?.brand])
   useEffect(() => {
     const update = (e) => {
-      if (['open-appointments','open-reviews'].includes(e.data) && !editing && !busy) {
+      if ((orderId(e.data?.booking)||['open-appointments','open-reviews'].includes(e.data)) && !editing && !busy) {
+        focusOrder(orderId(e.data?.booking))
         navigate(e.data === 'open-reviews' ? 'reviews' : 'orders')
         reload((n) => n + 1)
       }
@@ -1184,7 +1188,7 @@ function Panel() {
             />
             </>
           ) : editing ? (
-            <Editor
+            <Editor rows={rows}
               locate={(address) => api('locate', { address })}
               key={type}
               {...{
@@ -1221,7 +1225,7 @@ function Panel() {
                   </p>
                 )}
               {access?.role==='partner' && <p className="note"><a href="/partner">Mở cổng đối tác để quản lý tiệm, KTV và doanh thu</a></p>}
-              {view === 'orders' && <Orders owner={access?.role==='owner'} {...{ c, rows, action, busy }} />}
+              {view === 'orders' && (target?<><LinkedOrder id={target} rows={rows} clear={()=>focusOrder('')}/>{rows.filter(b=>b.id===target).map(b=><Card key={b.id} owner={access?.role==='owner'} {...{b,c,action,busy}}/>)}</>:<Orders owner={access?.role==='owner'} {...{ c, rows, action, busy }} />)}
               {view === 'calendar' && <Calendar {...{ c, rows, edit: start }} />}
               {['revenue', 'reviews'].includes(view) && (
                 <Report
@@ -1246,6 +1250,7 @@ function Panel() {
               )}
               {items && (
                 <>
+                  {view==='staff' && <Coverage c={c}/>}
                   {view === 'areas' && (
                     <p className="note">
                       Địa danh hiển thị trên website · <b>{c.city}</b>

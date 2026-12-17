@@ -118,6 +118,25 @@ export async function withImages(env, c, old, commit) {
     for (const key of previous)
       if (!current.has(key))
         changes.push(['images/' + key + '-0', null], ['images/' + key + '-1', null])
+    // Preserve legacy channels until the first account change. Never trust a channel supplied by an editor.
+    for(const previous of old.staff){
+      const next=c.staff.find(t=>t.id===previous.id)
+      const from=previous.active?previous.loginEmail:''
+      const to=next?.active?next.loginEmail:''
+      if(next){
+        delete next.pushGeneration
+        if(previous.pushGeneration)next.pushGeneration=previous.pushGeneration
+      }
+      if((from||'')===(to||''))continue
+      if(next)next.pushGeneration=crypto.randomUUID()
+      changes.push(['pushDevices/tech-'+previous.id+(previous.pushGeneration?'-'+previous.pushGeneration:''),null])
+      changes.push(['audit/'+crypto.randomUUID(),{actor:env.OWNER_EMAIL||'Quản trị',ref:'KTV-'+previous.id,at:Date.now(),
+        event:(to?from?'Đổi email':'Cấp quyền':'Thu hồi quyền')+' · '+previous.name+' · '+(from||'—')+' → '+(to||'—')},false])
+    }
+    for(const t of c.staff.filter(t=>!old.staff.some(s=>s.id===t.id))){
+      delete t.pushGeneration
+      if(t.active&&t.loginEmail)changes.push(['audit/'+crypto.randomUUID(),{actor:env.OWNER_EMAIL||'Quản trị',ref:'KTV-'+t.id,at:Date.now(),event:'Cấp quyền · '+t.name+' · '+t.loginEmail},false])
+    }
     const config = { ...c, version: old.version + 1 }
     await env.store.save(['system/business', config], ...changes)
     return config
