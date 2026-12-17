@@ -74,6 +74,7 @@ async function fixture(t) {
         if (!f) return true
         const n = number(r.fields[f.field.fieldPath]),
           v = number(f.value)
+        if (f.op === 'LESS_THAN_OR_EQUAL') return n <= v
         return f.op === 'EQUAL' ? n === v : f.op === 'GREATER_THAN' ? n > v : n >= v
       })
       return Response.json(rows.map(([, document]) => ({ document })))

@@ -21,6 +21,7 @@ const defaults = {
   travel: 45,
   setup: 15,
   share: 70,
+  returnFee: 5,
   early: 120,
   late: 30,
   fee: 20,
@@ -42,11 +43,11 @@ export async function settings(env) {
   if (env.store) {
     const config = await env.store.get('system/business')
     check(config, 503, 'Chưa có dữ liệu kinh doanh.')
-    return config
+    return { returnFee: 5, ...config }
   }
   const row = await env.DB.prepare('SELECT version,config FROM business WHERE id=1').first()
   if (!row) return structuredClone(defaults)
-  const c = { ...JSON.parse(row.config), version: row.version }
+  const c = { returnFee: 5, ...JSON.parse(row.config), version: row.version }
   c.theme = { ...defaultTheme, ...c.theme }
   if (c.locationVersion) return c
 
@@ -290,6 +291,11 @@ function validate(c, old) {
       )
       seen.add(key)
     }
+    if (s.returnTrialStart) {
+      const start = Date.parse(s.returnTrialStart + 'T00:00:00Z')
+      valid(Number.isFinite(start) && new Date(start).toISOString().slice(0, 10) === s.returnTrialStart,
+        'Ngày bắt đầu thử phí đặt lại không hợp lệ.')
+    }
     s.address = field(s.address, 6, 160, 'địa chỉ tiệm')
     valid(
       areaIds.has(s.area) && num(s.rooms, 1, 100) && num(s.share, 0, 100),
@@ -344,6 +350,8 @@ export async function saveSettings(env, c) {
   check(c.version === old.version, 409, 'Cấu hình đã thay đổi. Hãy tải lại trang.')
   c.locationVersion = defaults.locationVersion
   c.nextIds = old.nextIds
+  if (c.returnFee === undefined) c.returnFee = old.returnFee ?? 5
+  valid(num(c.returnFee, 0, 50), 'Phí đặt lại phải từ 0 đến 50%.')
   validate(c, old)
   if (env.store) return withImages(env, c, old)
   return withImages(env, c, old, async (json) => {

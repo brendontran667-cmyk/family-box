@@ -18,7 +18,7 @@ export function adminFirestore(db) {
   async function query(collection, field, op, value) {
     let q = db.collection(collection)
     if (field) {
-      const operator = { EQUAL: '==', GREATER_THAN: '>', GREATER_THAN_OR_EQUAL: '>=' }[op]
+      const operator = { EQUAL: '==', GREATER_THAN: '>', GREATER_THAN_OR_EQUAL: '>=', LESS_THAN_OR_EQUAL: '<=' }[op]
       check(operator, 400, 'Điều kiện truy vấn không hợp lệ.')
       q = q.where(field, operator, value)
     }

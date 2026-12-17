@@ -225,6 +225,11 @@ export function Editor({ type, initial, c, locate, save, close, busy, error }) {
             Kỹ thuật viên nhận toàn bộ tip. Tỷ lệ spa được đặt theo từng cơ sở. {v.brand} nhận phần
             còn lại.
           </small>
+          {number('returnFee', 'Phí nền tảng khi đặt lại cùng tiệm (%)', 0, 50)}
+          <small>
+            Khi khách đã thanh toán lần trước và đặt lại tại cùng tiệm, KTV nhận 50% và toàn bộ tip,
+            tiệm nhận {50 - (v.returnFee ?? 5)}%. Phí được chốt khi xác nhận đơn, tính trên tiền dịch vụ sau ưu đãi.
+          </small>
           <h3>Điều kiện hủy lịch đã xác nhận</h3>
           <div className="grid">
             {number('early', 'Miễn phí nếu còn hơn (phút)', 1)}
@@ -384,6 +389,8 @@ export function Editor({ type, initial, c, locate, save, close, busy, error }) {
               <div className="grid">
                 {number('rooms', 'Số phòng phục vụ đồng thời', 1, 100)}
                 {number('share', 'Tỷ lệ cho spa (%)', 0, 100)}
+                {input('returnTrialStart', 'Ngày bắt đầu thử phí đặt lại trong 30 ngày', 'date', { required: false })}
+                <small>Để trống để áp dụng phí đặt lại thường xuyên. Ngoài thời gian thử, đơn dùng tỷ lệ thông thường của tiệm và KTV.</small>
               </div>
             </>
           )}

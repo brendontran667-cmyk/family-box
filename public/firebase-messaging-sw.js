@@ -48,6 +48,10 @@ self.addEventListener('notificationclick', (event) => {
       const existing = new URL(client.url)
       if (existing.origin === target.origin && existing.pathname === target.pathname) {
         await client.focus()
+        if (target.pathname === '/' && target.searchParams.has('rebook')) {
+          client.postMessage({ rebook: target.searchParams.get('rebook') })
+          return
+        }
         client.postMessage(target.pathname === '/admin' && target.searchParams.get('view') === 'reviews' ? 'open-reviews' : 'open-appointments')
         return
       }

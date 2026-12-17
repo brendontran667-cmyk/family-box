@@ -37,7 +37,7 @@ async function input(request, max = 8192) {
   return body
 }
 import { pushSettings } from './push.js'
-import { authorizeClock, reminders } from './reminders.js'
+import { authorizeClock, reminders, setReturnReminder } from './reminders.js'
 import { technician } from './technician.js'
 import { move, observe, mailReady } from './phase4.js'
 import { trip } from './trip.js'
@@ -376,6 +376,8 @@ export default {
       )
         await env.store.begin()
       if (firebase && method === 'POST' && path.startsWith('/bookings')) {
+        if (/^\/bookings\/[0-9a-f-]{36}\/reminder$/.test(path))
+          return reply(await setReturnReminder(env.store, user.id, path.split('/')[2], (await input(request)).day, now))
         observe(env, path, null, now)
         if (/^\/bookings\/[0-9a-f-]{36}\/move$/.test(path))
           return reply(await move(env, path.split('/')[2], user.id, await input(request), now))

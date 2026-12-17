@@ -175,6 +175,7 @@ export type Booking = Search & {
   policy?: Policy
   city?: string
   paidAt?: number
+  remindDay?: string
   stars?: number
   reviewedTechs?: { techId:number|null; stars:number }[]
   basePrice?: number

@@ -1,3 +1,4 @@
+import { ReturnVisit, returnSearch } from './ReturnVisit'
 import { Ratings, SavedTechs, needsRating, useFavoriteTechs } from './Reviews'
 import { chooseLanguage, languages, language } from './i18n'
 import { t, dayLabel } from './i18n'
@@ -135,6 +136,7 @@ export default function App() {
         ? 'history'
         : null,
   )
+  const rebookTarget = useRef(new URLSearchParams(location.search).get('rebook'))
   const [query, setQuery] = useState(initial)
   const modeHasServices = services.some((item) => serviceAvailable(item, query.mode))
   const [draft, setDraft] = useState(initial)
@@ -189,6 +191,11 @@ export default function App() {
     api<{ active?: boolean; publicKey?: string }>('/push', session, body)
   useEffect(() => {
     const show = (e: MessageEvent) => {
+      if (typeof e.data?.rebook === 'string' && !['review', 'cancel'].includes(view || '')) {
+        rebookTarget.current = e.data.rebook
+        setView('history')
+        setRefresh(n => n + 1)
+      }
       if (e.data === 'open-appointments' && !['review', 'cancel'].includes(view || '')) {
         setView('history')
         setRefresh((n) => n + 1)
@@ -285,7 +292,18 @@ export default function App() {
     setError('')
     api<Booking[]>('/bookings', session)
       .then((rows) => {
-        if (!ignore) setBookings(rows)
+        if (ignore) return
+        setBookings(rows)
+        if (rebookTarget.current) {
+          const booking = rows.find(b => b.id === rebookTarget.current)
+          rebookTarget.current = null
+          const url = new URL(location.href)
+          url.searchParams.delete('rebook')
+          window.history.replaceState(window.history.state, '', url)
+          const search = booking && returnSearch(booking)
+          if (search) showResults(search)
+          else setMessage(t('Không còn lịch phù hợp tại tiệm này.'))
+        }
       })
       .catch((e) => {
         if (!ignore) fail(e)
@@ -576,6 +594,7 @@ export default function App() {
           {view === 'details' && <ServiceDetails value={draft} book={() => showResults(draft)} />}
           {view === 'rate' && prompt && session && <>
             <p>{prompt.day.split('-').reverse().join('/')} · {prompt.hour}</p>
+            <ReturnVisit key={prompt.id} b={prompt} session={session} book={showResults} notifications={() => setView('phone')} />
             <Ratings b={prompt} session={session} favorites={favoriteTechs} book={showResults}/>
             <button className="outline" onClick={close}>{t('Đóng')}</button>
           </>}
@@ -697,7 +716,7 @@ export default function App() {
                   {error}
                 </p>
               ) : (
-                <History favorites={favoriteTechs}
+                <History notifications={() => setView('phone')} favorites={favoriteTechs}
                   contact={session.email ? chatAbout : undefined}
                   bookings={bookings}
                   now={now}

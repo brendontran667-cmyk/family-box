@@ -4,7 +4,7 @@ const publicPage = 'https://tn-spa-bmt-667.web.app'
 const tokenValid = (token) => typeof token === 'string' && token.length >= 100 && token.length <= 4096
 const notificationLink = (recipient, view) => publicPage + (recipient === 'owner'
   ? (view === 'reviews' ? '/admin?view=reviews' : '/admin?view=orders')
-  : recipient.startsWith('tech-') ? '/ktv/' : '/?history=1')
+  : recipient.startsWith('tech-') ? '/ktv/' : '/?history=1' + (view?.rebook ? '&rebook=' + encodeURIComponent(view.rebook) : ''))
 
 async function send(env, token, body, recipient, view) {
   try {

@@ -299,6 +299,7 @@ function Card({ b, c, action, busy }) {
       )}
       <p>
         {b.mode === 'home' ? 'Tại nhà' : 'Tại spa'} · {b.area} · <b>{money(b.price)}</b>
+        {b.returnFee != null && <strong> · Đặt lại cùng tiệm · Phí {b.returnFee}%</strong>}
       </p>
       <p>
         <b>{b.name}</b> · <a href={'tel:' + b.phone}>{b.phone}</a>
@@ -794,6 +795,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
               </div>
               <p>
                 {r.service} · {r.venue || r.area}
+                {r.returnFee != null && <b> · Đặt lại · Phí {r.returnFee}%</b>}
               </p>
               <small>
                 {r.splits?.length ? r.splits.map(x => x.name + " nhận " + money(x.commission + x.tip) + " (tip " + money(x.tip) + ")").join(" · ") : r.tech + " nhận " + money(r.tech_amount)} · Spa {money(r.spa_amount)} · {brand}{' '}
@@ -1229,7 +1231,7 @@ function Panel() {
                   <p className="note">
                     {c.city} · {c.open} – {c.close} ·{' '}
                     {c.accepting ? 'Đang nhận lịch' : 'Đã tạm ngừng'} · Kỹ thuật viên nhận {c.share}
-                    % mặc định
+                    % mặc định · Phí đặt lại cùng tiệm {c.returnFee ?? 5}%
                   </p>
                   <button onClick={() => start(c)}>Chỉnh sửa cấu hình</button>
                 </>

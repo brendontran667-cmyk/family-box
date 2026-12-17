@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { returnSearch } from './ReturnVisit'
 import { Heart, Star } from 'lucide-react'
 import { api, type Session } from './api'
 import { services, catalog, type Booking, type Search } from './booking'
@@ -287,7 +288,8 @@ function MemberRating({
           </button>
         </form>
       )}
-      <Rebook item={{ ...b, ...m }} book={book} />
+      {(!session.email || !returnSearch(b) || m.techId !== b.techId) &&
+        <Rebook item={{ ...b, ...m }} book={book} />}
     </div>
   )
 }

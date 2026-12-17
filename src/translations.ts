@@ -1,5 +1,15 @@
 // Vietnamese source text → English, Korean, Simplified Chinese
 export const translations: Record<string, readonly [string, string, string]> = {
+  "Đặt lại cùng tiệm": ["Book this spa again","같은 스파 재예약","再次预约此店"],
+  "Chọn giờ tại tiệm này": ["Choose a time at this spa","이 스파에서 시간 선택","在此店选择时间"],
+  "Nhắc đặt lại lúc 9 giờ ngày": ["Rebooking reminder at 9 AM on","오전 9시 재예약 알림 날짜","上午9点提醒再次预约，日期"],
+  "Nhắc tôi sau": ["Remind me later","나중에 알림","稍后提醒我"],
+  "Đổi ngày nhắc": ["Change reminder date","알림 날짜 변경","更改提醒日期"],
+  "Hủy nhắc": ["Cancel reminder","알림 취소","取消提醒"],
+  "Nhắc đặt lại lúc 9 giờ sáng (giờ Việt Nam)": ["Remind me at 9 AM (Vietnam time)","오전 9시에 알림 (베트남 시간)","上午9点提醒我（越南时间）"],
+  "Lưu lời nhắc": ["Save reminder","알림 저장","保存提醒"],
+  "Hãy bật thông báo trước.": ["Enable notifications first.","먼저 알림을 켜 주세요.","请先开启通知。"],
+  "Không còn lịch phù hợp tại tiệm này.": ["No matching appointment at this spa.","이 스파에 맞는 예약이 없습니다.","此店暂无合适的预约。"],
   "Chưa có KTV được phân công tại tiệm.": ["No therapist assigned to this spa yet.","아직 이 스파에 배정된 관리사가 없습니다.","此店尚未分配技师。"],
   "Cắt tóc Nam": ["Men’s haircut","남성 커트","男士理发"],
   "Cạo mặt": ["Face shave","면도","修面"],

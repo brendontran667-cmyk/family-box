@@ -5,6 +5,7 @@ import { timestamp } from '../src/booking.ts'
 import { deliver } from './push.js'
 
 function groupFits(slot, row, c) {
+  if (row.techId != null && !slot.options.some(option => option.techId === row.techId)) return false
   const size = row.partySize ?? 1
   if (size <= 1) return true
   const bySpa = new Map()
@@ -60,7 +61,7 @@ export async function addWaitlist(env, customer, body, now) {
   )
   const available = await availableTimes(env, c, query, now)
   check(
-    !available.some((slot) => !hour || slot.hour === hour),
+    !available.some((slot) => (!hour || slot.hour === hour) && groupFits(slot, query, c)),
     409,
     'Hiện đã có giờ phù hợp. Hãy chọn giờ để đặt lịch.',
   )
@@ -75,7 +76,7 @@ export async function addWaitlist(env, customer, body, now) {
       row.duration === duration &&
       row.day === day &&
       row.hour === (hour || '') &&
-      row.spaId === (spaId ?? null) && row.partySize === partySize,
+      row.spaId === (spaId ?? null) && (row.techId ?? null) === (techId ?? null) && row.partySize === partySize,
   )
   if (duplicate) return { id: duplicate.id, existing: true }
   check(prior.length < 5, 409, 'Bạn đang theo dõi tối đa 5 khung giờ.')

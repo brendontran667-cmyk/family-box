@@ -1,4 +1,5 @@
 import { TechnicianPhoto } from './TechnicianPhoto'
+import { ReturnVisit, returnSearch } from './ReturnVisit'
 import { Ratings, type useFavoriteTechs } from './Reviews'
 import { language } from './i18n'
 import { t, dayLabel, cancellationTerms } from './i18n'
@@ -95,6 +96,7 @@ export function Results({
   }, [needSpa, spas.length])
   const [data, setData] = useState<{ key: string; slots: Slot[]; error?: string }>()
   const key = JSON.stringify(query)
+  useEffect(() => { setWaitSaved(false); setWaitError('') }, [key])
   useEffect(() => {
     if (!managed || !catalog.accepting || needSpa) return
     let active = true
@@ -185,7 +187,7 @@ export function Results({
             <select
               value={query.spaId ?? ''}
               onChange={(e) =>
-                update({ spaId: e.target.value === '' ? undefined : +e.target.value })
+                update({ spaId: e.target.value === '' ? undefined : +e.target.value, preferredId: undefined, preferredName: undefined })
               }
             >
               <option value="" disabled>
@@ -337,7 +339,7 @@ export function Results({
                 setWaitBusy(true)
                 setWaitError('')
                 try {
-                  await api('/waitlist', session, query)
+                  await api('/waitlist', session, { ...query, techId: preferred ?? query.techId })
                   setWaitSaved(true)
                 } catch (e) {
                   setWaitError((e as Error).message)
@@ -704,6 +706,7 @@ const states = {
   cancelled: 'Đã hủy',
 }
 export function History({
+  notifications,
   favorites,
   contact,
   session,
@@ -723,6 +726,7 @@ export function History({
   now: number
   today: string
   cancel: (value: Booking) => void
+  notifications: () => void
   rebook: (value: Search) => void
   search: () => void
 }) {
@@ -793,6 +797,7 @@ export function History({
             {session.email && !past && active && !b.change && (
               <ChangeTime {...{ b, session, refresh }} />
             )}
+            {b.paidAt && <ReturnVisit b={b} session={session} book={rebook} notifications={notifications} />}
             {b.paidAt && <Ratings favorites={favorites} book={rebook} b={b} session={session} refresh={refresh} />}
 
             <div className="footer-actions">
@@ -806,7 +811,7 @@ export function History({
                 className="outline"
                 disabled={!services[b.service]?.active}
                 onClick={() =>
-                  rebook({
+                  rebook(returnSearch(b, null) ?? {
                     mode: b.mode,
                     service: b.service,
                     area: b.area,
@@ -816,7 +821,7 @@ export function History({
                   })
                 }
               >
-                {t("Đặt lại dịch vụ")}
+                {returnSearch(b) ? t("Chọn giờ tại tiệm này") : t("Đặt lại dịch vụ")}
               </button>
             </div>
           </article>

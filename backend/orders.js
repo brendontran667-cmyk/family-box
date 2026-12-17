@@ -32,7 +32,8 @@ export async function list(env, customer, now, all = false) {
     const rows = customer
       ? await forCustomer(env.store, customer)
       : await env.store.query('bookings', 'end_at', 'GREATER_THAN', now - 30 * 86400000)
-    const recent = rows.filter((row) => row.end_at > now - 30 * 86400000)
+    const recent = rows.filter((row) => row.end_at > now - 30 * 86400000 ||
+      (customer && (row.remindDay || row.reminderSentAt > now - 7 * 86400000)))
     if (customer)
       return recent
         .sort((a, b) => b.created_at - a.created_at)
@@ -60,7 +61,7 @@ export async function list(env, customer, now, all = false) {
       .bind(customer)
       .all()
     return result.results.map((row) => {
-      const { techShare, spaShare, ...safe } = unpack(row)
+      const { techShare, spaShare, returnFee, ...safe } = unpack(row)
       return safe
     })
   }
@@ -107,7 +108,7 @@ function forGuest(row, now = Date.now()) {
     stars,
     detail,
   } = row
-  const { techShare, spaShare, ...safe } = unpack({
+  const { techShare, spaShare, returnFee, ...safe } = unpack({
     id,
     mode,
     area,
@@ -128,6 +129,7 @@ function forGuest(row, now = Date.now()) {
     ...safe,
     ...(safe.groupAssignments?.length > 1 ? {groupAssignments: safe.groupAssignments.map(x =>
       ({...x, stage: stage(row, x.techId)}))} : {}),
+    ...(row.remindDay ? { remindDay: row.remindDay } : {}),
     expiredAt: row.expiredAt,
     reviewedTechs: row.reviewedTechs,
     created_at: row.created_at,
@@ -183,7 +185,7 @@ export async function create(env, customer, b, now) {
       .bind(customer, requestKey)
       .first()
     if (row) {
-      const { techShare, spaShare, ...safe } = unpack(row)
+      const { techShare, spaShare, returnFee, ...safe } = unpack(row)
       return safe
     }
   }
@@ -443,6 +445,21 @@ async function updateOrder(store, row, patch, now) {
   await store.save(...writes)
   return { id: row.id }
 }
+async function hasPaidVisit(env, row, spaId) {
+  if (row.mode !== 'spa' || spaId == null) return false
+  if (env.store) {
+    const history = await forCustomer(env.store, row.customer)
+    return history.some(previous =>
+      previous.id !== row.id && previous.mode === 'spa' && previous.status === 'confirmed' &&
+      previous.paidAt && previous.paidAt <= row.created_at && previous.detail?.spaId === spaId)
+  }
+  return !!(await env.DB.prepare(
+    `SELECT 1 FROM bookings b JOIN receipts r ON b.id=r.booking
+     WHERE b.customer=? AND b.id<>? AND b.mode='spa' AND b.status='confirmed'
+     AND r.spa_id=? AND r.paid_at<=? LIMIT 1`
+  ).bind(row.customer, row.id, spaId, row.created_at).first())
+}
+
 export async function decide(env, id, body, now) {
   const reject = body.status === 'declined'
   check(reject || body.status === 'confirmed', 400, 'Trạng thái không hợp lệ.')
@@ -487,12 +504,18 @@ export async function decide(env, id, body, now) {
       : spa
         ? venueName(spa)
         : field(body.venue, 8, 200, 'tên và địa chỉ spa')
+  const trial = spa?.returnTrialStart
+  const start = trial && timestamp(trial, '00:00')
+  const inTrial = !trial || (row.created_at >= start && row.created_at < start + 30 * 86400000)
+  const returning = b.returnFee != null || (inTrial && await hasPaidVisit(env, row, o.spaId))
+  const returnFee = returning ? (b.returnFee ?? c.returnFee ?? 5) : null
   const detail = JSON.stringify({
     ...(env.store ? row.detail : JSON.parse(row.detail || '{}')),
     techId: o.techId,
     spaId: o.spaId,
-    techShare: tech?.share ?? c.share,
-    spaShare: spa?.share ?? 0,
+    ...(returning ? { returnFee } : {}),
+    techShare: returning ? 50 : (tech?.share ?? c.share),
+    spaShare: returning ? 50 - returnFee : (spa?.share ?? 0),
   })
   const gap = c.setup * 60000,
     travel = c.travel * 60000
@@ -640,7 +663,9 @@ export async function collect(env, id, body, now) {
   )
   const rate = b.techShare ?? (await settings(env)).share
   const tech = Math.round((b.price * rate) / 100)
-  const spa = Math.round((b.price * (b.spaShare ?? 0)) / 100)
+  const spa = b.returnFee == null
+    ? Math.round((b.price * (b.spaShare ?? 0)) / 100)
+    : b.price - tech - Math.round(b.price * b.returnFee / 100)
   const pointsEarned = Math.floor(b.price / 10000)
   const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10)
   if (env.store) {
@@ -675,6 +700,7 @@ export async function collect(env, id, body, now) {
       tech_amount: tech + body.tip,
       spa_amount: spa,
       platform: b.price - tech - spa,
+      ...(b.returnFee != null ? { returnFee: b.returnFee } : {}),
       settled_at: null,
     }
     const writes = [

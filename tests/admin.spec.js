@@ -481,3 +481,85 @@ test('mobile owner can cancel then confirm deletion of a service and reload', as
   await expect(page.getByRole('button', { name: 'Sửa Massage chân' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Xóa Massage cổ vai gáy' })).toHaveCount(0)
 })
+
+test('owner edits and persists the repeat booking fee', async ({ page }) => {
+  await admin(page)
+  const click = name => clickControl(page, name)
+  await click('Cấu hình chung')
+  await click('Chỉnh sửa cấu hình')
+  const field = page.getByLabel(/Phí nền tảng khi đặt lại/)
+  await expect(field).toHaveValue('5')
+  await field.fill('8')
+  await expect(page.getByText(/tiệm nhận 42%/)).toBeVisible()
+  await click('Lưu thay đổi')
+  await expect(page.getByText(/Phí đặt lại cùng tiệm 8%/)).toBeVisible()
+  await page.reload()
+  await click('Cấu hình chung')
+  await click('Chỉnh sửa cấu hình')
+  await expect(field).toHaveValue('8')
+})
+
+test('mobile customer manages a reminder, opens the old therapist schedule and submits a repeat booking', async ({page,baseURL}) => {
+  test.skip(!baseURL?.startsWith('http://127.0.0.1:5188'))
+  await page.setViewportSize({width:390,height:844})
+  const api = 'http://127.0.0.1:8788'
+  const catalog = await (await page.request.get(api+'/catalog')).json()
+  const id = crypto.randomUUID()
+  const day = new Date(Date.now()+7*3600000).toISOString().slice(0,10)
+  const b = {id,mode:'spa',spaId:0,service:0,area:catalog.areas[0].name,day,hour:'08:00',
+    duration:60,technician:'Mai',techId:0,price:500000,status:'confirmed',paidAt:Date.now(),venue:'Spa A',label:catalog.services[0].name}
+  const spas = [0,1].map(i=>({id:i,name:'Spa '+i,area:catalog.areas[0].id,services:[0],rooms:2,address:'Địa chỉ thử'}))
+  let submitted
+  await page.addInitScript(()=>sessionStorage.setItem('familybox:session:v2',JSON.stringify({
+    id:'customer',token:'local',email:'guest@example.test',expires:Date.now()+3600000
+  })))
+  await page.route(api+'/**',async route=>{
+    const req=route.request()
+    const path=new URL(req.url()).pathname
+    const respond=json=>route.fulfill({json})
+    if(path==='/catalog') return respond({...catalog,managedStaff:true,managedSpas:true,spas})
+    if(path.endsWith('/reminder')) {
+      b.remindDay=req.postDataJSON().day
+      return respond({day:b.remindDay})
+    }
+    if(path==='/bookings' && req.method()==='POST') {
+      submitted=req.postDataJSON()
+      return respond({...b,...submitted,id:crypto.randomUUID(),status:'pending',paidAt:null})
+    }
+    if(path==='/bookings') return respond([b])
+    if(path==='/availability') return respond({version:catalog.version,slots:[
+      {hour:'10:00',options:[{spaId:0,techId:1,name:'Lan'}]},
+      {hour:'12:00',options:[{spaId:0,techId:1,name:'Lan'},{spaId:0,techId:0,name:'Mai'}]}
+    ]})
+    return respond([])
+  })
+  await page.goto('./?history=1')
+  const modal=page.getByRole('dialog')
+  const click=name=>modal.getByRole('button',{name}).click()
+  await click('Nhắc tôi sau')
+  const date=modal.locator('.return-visit input')
+  await date.fill(await date.getAttribute('min'))
+  await click('Lưu lời nhắc')
+  await click('Đổi ngày nhắc')
+  await date.fill(await date.getAttribute('max'))
+  await click('Lưu lời nhắc')
+  await click('Hủy nhắc')
+  await expect(modal.getByText('Nhắc tôi sau')).toBeVisible()
+  expect(b.remindDay).toBeNull()
+  await click(/Đặt lại cùng tiệm/)
+  await expect(modal.locator('.spa-picker select')).toHaveValue('0')
+  await expect(modal.getByRole('button',{name:'Chọn lúc 12:00'})).toBeVisible()
+  await expect(modal.getByRole('button',{name:'Chọn lúc 10:00'})).toHaveCount(0)
+  await click('Xem tất cả KTV')
+  await expect(modal.getByRole('button',{name:'Chọn lúc 10:00'})).toBeVisible()
+  await page.goto('./?history=1&rebook='+id)
+  await expect(modal.getByText(/Kỹ thuật viên · Mai/)).toBeVisible()
+  await modal.locator('.day-strip button').nth(2).click()
+  await click('Chọn lúc 12:00')
+  await modal.getByLabel('Họ và tên').fill('Khách thử')
+  await modal.getByLabel('Số điện thoại').fill('0900000000')
+  await modal.getByRole('checkbox',{name:/đồng ý/i}).check()
+  await click('Gửi yêu cầu đặt lịch')
+  await expect(modal).toContainText('Đã nhận yêu cầu')
+  expect(submitted).toMatchObject({spaId:0,techId:0,mode:'spa',hour:'12:00'})
+})

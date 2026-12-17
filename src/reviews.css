@@ -1,3 +1,31 @@
+.return-visit {
+  display: grid;
+  gap: 10px;
+  margin-block: 16px;
+  padding: 14px;
+  background: #f1f6f1;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.return-visit label, .return-visit input {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+.return-visit input {
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid #bdd1c2;
+  border-radius: 10px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+.return-visit .footer-actions {
+  margin: 0;
+  justify-content: center;
+  flex-wrap: wrap;
+}
 .reviews {
   margin: 18px 0;
 }
