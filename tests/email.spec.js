@@ -232,7 +232,7 @@ test('owner signs in through the email form and protected API before viewing ser
   const html = adminPage(true, await bundleAdmin(), c.brand, 'services', web)
   const host = 'https://admin.example.test'
   await page.route(host + '/admin**', async (r) =>
-    r.fulfill({ body: await html.text(), headers: Object.fromEntries(html.headers) }),
+    r.fulfill({ body: await html.clone().text(), headers: Object.fromEntries(html.headers) }),
   )
   await page.route(host + '/ops/**', async (r) => {
     const req = r.request()
@@ -261,6 +261,9 @@ test('owner signs in through the email form and protected API before viewing ser
   await page.getByLabel('Mật khẩu', { exact: true }).fill('ExampleTestOnly')
   await click(page, 'Đăng nhập')
   await expect(page.getByRole('button', { name: 'Xóa Massage chân' })).toBeVisible()
+  await page.evaluate(()=>sessionStorage.clear())
+  await page.reload()
+  await expect(page.getByRole('button',{name:'Xóa Massage chân'})).toBeVisible()
   await click(page, 'Spa')
   await page.getByText(/Phân công ngay/).click()
   await page.getByLabel('Nhân viên thử').check()
@@ -303,7 +306,7 @@ test('KTV mobile login, accept a shift and open directions, calendar, income, no
     revision: 1,
   }
   await page.route(host + '/ktv/', async (r) =>
-    r.fulfill({ body: await html.text(), headers: Object.fromEntries(html.headers) }),
+    r.fulfill({ body: await html.clone().text(), headers: Object.fromEntries(html.headers) }),
   )
   await page.route(host + '/team', async (r) => {
     if (r.request().method() === 'POST') {
@@ -336,6 +339,9 @@ test('KTV mobile login, accept a shift and open directions, calendar, income, no
     'href',
     /google.com\/maps\/dir/,
   )
+  await page.evaluate(()=>sessionStorage.clear())
+  await page.reload()
+  await expect(page.getByRole('link',{name:'Chỉ đường'})).toBeVisible()
   await click(page, 'Lịch tuần')
   await expect(page.getByText('Lưu lịch làm việc')).toBeVisible()
   await click(page, 'Thu nhập')
@@ -387,7 +393,7 @@ test('partner signs in, edits own shop, services and team, exports income on a n
  const {readFile}=await import('node:fs/promises')
  const css=await readFile('backend/partner.css','utf8')+await readFile('src/email.css','utf8')
  const html=adminPage(true,await bundleAdmin('partner'),'TN Spa',null,web,'partner')
- await page.route(host+'/partner',async r=>r.fulfill({body:(await html.text()).replace('</style>',css+'</style>'),headers:Object.fromEntries(html.headers)}))
+ await page.route(host+'/partner',async r=>r.fulfill({body:(await html.clone().text()).replace('</style>',css+'</style>'),headers:Object.fromEntries(html.headers)}))
  const week={open:'09:00',close:'19:00',off:[],week:[1,2,3,4,5],services:[0]}
  const data={shop:{...week,id:0,name:'Sen Xanh',rooms:2,address:'Địa chỉ thử',prices:[]},version:1,email,area:'Buôn Ma Thuột',proposals:[],orders:[],staff:[],
  services:[{id:0,name:'Massage chân',minutes:[60],spa:[420000]}],customers:1,returning:0,
@@ -416,6 +422,9 @@ test('partner signs in, edits own shop, services and team, exports income on a n
  await expect(page.getByText('Sen Xanh')).toBeVisible()
  const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320)
  await fits()
+ await page.evaluate(()=>sessionStorage.clear())
+ await page.reload()
+ await expect(page.getByText('Sen Xanh')).toBeVisible()
  await click(page,'Tiệm')
  await fits()
  await page.getByLabel('Tên tiệm').fill('Sen Mới')
@@ -450,3 +459,41 @@ test('partner signs in, edits own shop, services and team, exports income on a n
  await click(page,'Lịch hẹn')
  await expect(page.getByRole('heading',{name:'Lịch hẹn',exact:true})).toBeVisible()
 })
+
+for(const remember of [true,false]){
+  test('mobile app reopens after 13 hours, remember='+remember,async({context})=>{
+    test.skip(!!process.env.LIVE_CHECK)
+    const login=await stub(context)
+    login.verify()
+    const c=publicConfig(await settings(database()))
+    await context.route('**/catalog',r=>r.fulfill({json:{...c,firebase:web}}))
+    for(const path of ['bookings','favorites','favorite-techs','identity','link-legacy','logout','push'])
+      await context.route('**/'+path,r=>r.fulfill({json:[]}))
+    async function open(hours){
+      const p=await context.newPage()
+      await p.setViewportSize({width:375,height:812})
+      await p.clock.setFixedTime(new Date(Date.now()+hours*3600000))
+      await p.goto('./?history')
+      return p
+    }
+    const first=await open(0)
+    const box=first.getByRole('checkbox',{name:/Ghi nhớ đăng nhập/})
+    await expect(box).toBeChecked()
+    if(!remember)await box.uncheck()
+    await first.getByLabel('Email',{exact:true}).fill(email)
+    await first.getByLabel('Mật khẩu',{exact:true}).fill('ExampleTestOnly')
+    await click(first,'Đăng nhập')
+    await expect(first.locator('.account')).toContainText(email)
+    expect(await first.evaluate(()=>JSON.stringify(localStorage))).not.toContain('ExampleTestOnly')
+    await first.close()
+    const second=await open(13)
+    if(remember){
+      await expect(second.locator('.account')).toContainText(email)
+      await click(second,'Đăng xuất')
+      await expect(second.locator('.account')).toHaveCount(0)
+      await second.close()
+      const third=await open(14)
+      await expect(third.getByLabel('Email',{exact:true})).toBeVisible()
+    }else await expect(second.getByLabel('Email',{exact:true})).toBeVisible()
+  })
+}

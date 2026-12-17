@@ -35,7 +35,7 @@ startPhone(true)
 const phoneApi = (body) => api('push', body)
 const root = document.getElementById('root')
 const auth = root.dataset.config
-  ? setupEmail(JSON.parse(decodeURIComponent(root.dataset.config)))
+  ? setupEmail(JSON.parse(decodeURIComponent(root.dataset.config)), 'tn-admin')
   : null
 import { areaDeletionBlock, serviceDeletionBlock } from './records.js'
 const money = (n) => n.toLocaleString('vi-VN') + 'đ'
@@ -116,7 +116,7 @@ async function api(path, body) {
   const value = await res.json().catch(() => {
     throw new Error('Hãy đăng nhập lại.')
   })
-  if (!res.ok) throw new Error(value.error || 'Không thể cập nhật.')
+  if (!res.ok) throw Object.assign(new Error(value.error || 'Không thể cập nhật.'),{status:res.status})
   return value
 }
 function Metrics({ items }) {
@@ -1390,7 +1390,7 @@ function Gate() {
         else set('login')
       })
       .catch(async (e) => {
-        await signOutEmail()
+        if ([401,403].includes(e.status)) await signOutEmail()
         fail(e.message)
         set('login')
       })

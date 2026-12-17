@@ -356,7 +356,7 @@ export default function App() {
     }
   }, [session, view, refresh])
   useEffect(() => {
-    if (!session) return
+    if (!session?.expires) return
     const timer = setTimeout(
       () => {
         signIn(null)
@@ -704,7 +704,6 @@ export default function App() {
                       const next = {
                         id: user.uid,
                         email: user.email!,
-                        expires: Date.now() + 12 * 3600000,
                       }
                       await api('/identity', next, {})
                       signIn(next)

@@ -5,31 +5,29 @@ export const apiURL =
   (import.meta.env.DEV
     ? 'http://127.0.0.1:8788'
     : '')
-export type Session = { token?: string; id: string; email?: string; expires: number }
+export type Session = { token?: string; id: string; email?: string; expires?: number }
 const key = 'familybox:session:v2'
 export function currentSession(): Session | null {
+  if (catalog?.firebase) {
+    const user = emailAuth().currentUser
+    return user?.emailVerified && user.email ? {id:user.uid, email:user.email} : null
+  }
   try {
     const value = JSON.parse(sessionStorage.getItem(key) || 'null')
-    if (catalog?.firebase) {
-      const user = emailAuth().currentUser
-      return user?.emailVerified &&
-        user.uid === value?.id &&
-        value?.email &&
-        value.expires > Date.now()
-        ? value
-        : null
-    }
     return value?.token && value?.expires > Date.now() ? value : null
   } catch {
     return null
   }
 }
 export function persist(session: Session | null) {
+  if (catalog?.firebase) {
+    if (!session) void signOutEmail().catch(() => {})
+    return
+  }
   try {
     if (session) sessionStorage.setItem(key, JSON.stringify(session))
     else {
       sessionStorage.removeItem(key)
-      if (catalog?.firebase) void signOutEmail().catch(() => {})
     }
   } catch {
     /* Browser storage is optional. State still lives in memory. */
@@ -41,7 +39,8 @@ export async function api<T>(path: string, session: Session | null, body?: objec
   if (session && catalog?.firebase) {
     if (emailAuth().currentUser?.uid !== session.id)
       throw new LoginRequired('Phiên đã hết hạn. Hãy đăng nhập lại.')
-    token = await tokenFor().catch(() => {
+    token = await tokenFor().catch((error) => {
+      if (emailAuth().currentUser && error?.code !== 'auth/user-token-expired') throw error
       throw new LoginRequired('Hãy đăng nhập lại bằng email.')
     })
   }

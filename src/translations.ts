@@ -1,5 +1,7 @@
 // Vietnamese source text → English, Korean, Simplified Chinese
 export const translations: Record<string, readonly [string, string, string]> = {
+  "Ghi nhớ đăng nhập trên thiết bị này":["Stay signed in on this device","이 기기에서 로그인 유지","在此设备上保持登录"],
+  "Bỏ chọn nếu dùng thiết bị chung.":["Uncheck on a shared device.","공용 기기에서는 선택을 해제하세요.","使用共用设备时请取消勾选。"],
   "Giờ này không còn trống. Hãy kiểm tra lịch trước khi đặt lại.":["Time unavailable. Check your bookings before trying again.","예약할 수 없는 시간입니다. 예약 내역을 확인하세요.","该时段已满，请先检查预约。"],
   "Chỉ trả cho chủ nền tảng sau buổi, kể cả tip.":["Pay only the platform owner after service, including tips.","팁을 포함하여 서비스 후 플랫폼 운영자에게만 결제하세요.","服务后仅向平台方付款，包括小费。"],
   "Chỉ thanh toán cho chủ nền tảng sau buổi, gồm cả tip tùy chọn. Không trả cho KTV hoặc tiệm. Mọi thay đổi cần thống nhất trước.":["Pay only the platform owner after service, including optional tips. Do not pay the therapist or spa. Agree changes in advance.","서비스 후 선택 팁도 플랫폼 운영자에게만 결제하세요. 매장이나 담당자에게 결제하지 마세요. 변경 사항은 사전에 합의하세요.","服务后仅向平台方支付费用和自愿小费。请勿付给技师或门店。变更须事先同意。"],

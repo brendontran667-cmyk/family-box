@@ -2,6 +2,8 @@ import { initializeApp, type FirebaseOptions } from 'firebase/app'
 import {
   initializeAuth,
   browserSessionPersistence,
+  browserLocalPersistence,
+  setPersistence,
   signOut,
   type Auth,
   type User,
@@ -11,9 +13,15 @@ let auth: Auth | undefined
 export function setupEmail(options: FirebaseOptions, appName?: string) {
   if (!auth) {
     auth = initializeAuth(initializeApp(options, appName), {
-      persistence: browserSessionPersistence,
+      persistence: [browserLocalPersistence, browserSessionPersistence],
     })
     auth.languageCode = 'vi'
+    // Clear the old screen if a different tab changes the signed-in user.
+    let active: string | undefined
+    auth.onAuthStateChanged((user) => {
+      if (active && active !== user?.uid && !signingOut) location.reload()
+      active = user?.uid
+    })
   }
   return auth
 }
@@ -21,8 +29,18 @@ export function emailAuth() {
   if (!auth) throw new Error('Chưa tải được cấu hình đăng nhập.')
   return auth
 }
+export async function rememberDevice(remember: boolean) {
+  await setPersistence(emailAuth(), remember ? browserLocalPersistence : browserSessionPersistence)
+}
+let signingOut = false
 export async function signOutEmail() {
-  if (auth) await signOut(auth)
+  if (!auth) return
+  signingOut = true
+  try {
+    await signOut(auth)
+  } finally {
+    signingOut = false
+  }
 }
 export async function tokenFor(user?: User | null) {
   const current = emailAuth().currentUser

@@ -8,7 +8,7 @@ import {
   sendPasswordResetEmail,
   type User,
 } from 'firebase/auth'
-import { emailAuth, emailError, signOutEmail } from './email'
+import { emailAuth, emailError, rememberDevice, signOutEmail } from './email'
 
 type Stage = 'login' | 'register' | 'forgot' | 'verify'
 export function EmailForm({
@@ -24,6 +24,7 @@ export function EmailForm({
 }) {
   const auth = emailAuth()
   const [email, address] = useState(auth.currentUser?.email ?? '')
+  const [remember, setRemember] = useState(true)
   const [pass, password] = useState('')
   const [stage, go] = useState<Stage>(
     auth.currentUser && !auth.currentUser.emailVerified ? 'verify' : 'login',
@@ -73,6 +74,7 @@ export function EmailForm({
       }
       let user = auth.currentUser
       if (action === 'login' || action === 'register') {
+        await rememberDevice(remember)
         const method =
           action === 'register' ? createUserWithEmailAndPassword : signInWithEmailAndPassword
         user = (await method(auth, email.trim(), pass)).user
@@ -191,6 +193,16 @@ export function EmailForm({
               >
                 {visible ? <EyeOff size={19} /> : <Eye size={19} />}
               </button>
+            </div>
+          )}
+          {!forgot && (
+            <div>
+              <label className="remember-device">
+                <input type="checkbox" checked={remember} disabled={busy}
+                  onChange={e => setRemember(e.target.checked)} />
+                {t('Ghi nhớ đăng nhập trên thiết bị này')}
+              </label>
+              <small>{t('Bỏ chọn nếu dùng thiết bị chung.')}</small>
             </div>
           )}
           {stage === 'login' && link(t('Quên mật khẩu?'), () => change('forgot'))}

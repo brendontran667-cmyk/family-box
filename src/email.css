@@ -192,3 +192,19 @@
 .phone-options button:disabled {
   opacity: 0.6;
 }
+.mail-form label.remember-device {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.mail-form .remember-device input[type='checkbox'] {
+  appearance: auto;
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex: none;
+  margin: 0;
+  accent-color: #15624c;
+}
