@@ -1,3 +1,4 @@
+import {TreatmentEditor} from './TreatmentEditor.jsx'
 import {PointEditor,Preview} from './Planning.jsx'
 import { useState } from 'react'
 import { locationLabel } from '../src/booking.ts'
@@ -18,7 +19,7 @@ export function fresh(type, c) {
   }
   if (type === 'areas') return { ...base, lat: area.lat, lng: area.lng, radius: 10 }
   if (type === 'services')
-    return { ...base, description: '', minutes: [60], home: [0], spa: [0], homeAvailable: true, spaAvailable: true, photo: 0 }
+    return { ...base, steps:[], description: '', minutes: [60], home: [0], spa: [0], homeAvailable: true, spaAvailable: true, photo: 0 }
   if (type === 'spas')
     return { ...base, ...shifts, area: area.id, address: '', rooms: 1, share: 0, prices: [] }
   return {
@@ -185,6 +186,12 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
       onSubmit={async (e) => {
         e.preventDefault()
         if (processing || busy) return
+        if(type==='services'){
+          if(v.steps?.some(s=>!s.vi.trim())){alert('Hãy nhập nội dung tiếng Việt cho từng bước.');return}
+          if(v.minutes.some((n,i)=>i&&n<=v.minutes[i-1])){alert('Thời lượng cần tăng dần và không được trùng.');return}
+          const lost=c.spas.flatMap(s=>s.prices??[]).filter(p=>p.service===v.id&&!v.minutes.includes(p.duration))
+          if(lost.length&&!confirm('Đổi thời lượng sẽ gỡ '+lost.length+' giá riêng của tiệm cho thời lượng cũ. Tiếp tục?'))return
+        }
         if(openJobs.length && (initial.loginEmail!==v.loginEmail || initial.active!==v.active) && !confirm('Có '+openJobs.length+' ca chưa kết thúc. Tiếp tục thay đổi quyền KTV?'))return
         if (
           ['areas', 'spas', 'staff'].includes(type) &&
@@ -295,6 +302,8 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
             <>
               <fieldset>
                 <legend>Hình thức phục vụ</legend>
+                {input('category','Danh mục (ví dụ Combo)','text',{required:false,maxLength:60})}
+                <div className="row">{toggle('featured','Dịch vụ nổi bật')}{toggle('estimatedDuration','Thời lượng dự kiến')}</div>
                 <div className="row">
                   {toggle('homeAvailable', 'Có thể đặt tại nhà')}
                   {toggle('spaAvailable', 'Có thể đặt tại spa')}
@@ -361,9 +370,10 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
                   <button
                     type="button"
                     className="alt"
+                    disabled={v.minutes.length>=20||v.minutes.at(-1)>=480}
                     onClick={() =>
                       patch({
-                        minutes: [...v.minutes, v.minutes.at(-1) + 30],
+                        minutes: [...v.minutes, Math.min(480,v.minutes.at(-1)+30)],
                         home: [...v.home, 0],
                         spa: [...v.spa, 0],
                       })
@@ -372,7 +382,9 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
                     Thêm thời lượng
                   </button>
                 </div>
+                <small>Nhập thời lượng tăng dần. Giá riêng của từng tiệm được quản lý trong mục Spa.</small>
               </fieldset>
+              <TreatmentEditor {...{v,c,patch,process}} busy={busy||processing}/>
             </>
           )}
           {type === 'spas' && (

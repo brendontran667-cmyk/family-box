@@ -347,3 +347,43 @@ test('3A daily close is owner-only and rejects stale or duplicate submissions',a
  await req(path,body,409)
  assert.equal((await req(path)).closed.hash,fresh.hash)
 })
+
+test('service translations, steps, photos and prices survive Firebase saves, check roles and stale writes',async t=>{
+ const {req,c,guest}=await setup(t)
+ const row=c.services[0], id=row.id
+ const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='
+ Object.assign(row,{gallery:[image,image,image],steps:[{vi:'Bước đầu',en:'Step one',ko:'시작','zh-CN':'开始'}],notes:'Lưu ý riêng',benefits:'Thư giãn',audience:'Khách mới',details:{en:{name:'First visit',notes:'Check first'}}})
+ await req('/ops/config',c,403,guest)
+ const saved=await req('/ops/config',c)
+ await req('/ops/config',c,409)
+ const live=await req('/catalog',undefined,200,guest)
+ assert.equal(live.services[id].gallery.length,3)
+ assert.equal(JSON.stringify(live.services[id]).includes('base64'),false)
+ for(const k of ['steps','notes','benefits','audience','details','minutes','spa','home'])assert.deepEqual(live.services[id][k],row[k])
+ for(const bad of [{steps:[{vi:' '}]},{steps:[{vi:'Test',en:123}]},{gallery:['https://invalid.example']},{gallery:Array(7).fill(image)},{details:{en:{notes:'x'.repeat(601)}}}]){
+  const broken=structuredClone(saved)
+  Object.assign(broken.services[0],bad)
+  await req('/ops/config',broken,400)
+ }
+ const old=structuredClone(saved)
+ delete old.services[0].steps
+ const kept=await req('/ops/config',old)
+ assert.deepEqual(kept.services[0].steps,row.steps)
+ kept.services[0].steps=[]
+ const cleared=await req('/ops/config',kept)
+ assert.deepEqual(cleared.services[0].steps,[])
+})
+
+test('service-only updates preserve assignments, separate prices and unrelated settings',async t=>{
+ const {req,c,guest}=await setup(t)
+ const item={...c.services[0],steps:[{vi:'Một',ko:'하나'}],spa:c.services[0].spa.map(x=>x+1000)}
+ const patch={version:c.version,serviceOnly:true,item,staff:[],spas:[],brand:'ignored'}
+ await req('/ops/config',patch,403,guest)
+ await req('/ops/config',{...patch,item:{...item,spa:[]}},400)
+ await req('/ops/config',{...patch,item:{...item,name:c.services[1].name}},400)
+ const saved=await req('/ops/config',patch)
+ assert.deepEqual(saved.services[0],item)
+ assert.deepEqual(saved.services.slice(1),c.services.slice(1))
+ for(const key of ['staff','spas','areas','theme','brand','share'])assert.deepEqual(saved[key],c[key])
+ await req('/ops/config',patch,409)
+})

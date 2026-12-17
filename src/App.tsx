@@ -5,6 +5,7 @@ import { chooseLanguage, languages, language } from './i18n'
 import { t, dayLabel } from './i18n'
 import { Highlands } from './Highlands'
 import { House,UserRound } from 'lucide-react'
+import { displayServices } from './booking'
 import { ServiceDetails } from './ServiceDetails'
 import { ServiceCatalog } from './ServiceCatalog'
 import { Support } from './Support'
@@ -501,6 +502,7 @@ export default function App() {
               <span className="locale-short" aria-hidden="true">{languages[locale].short}</span>
               <select aria-label={t('Ngôn ngữ')} value={locale} onChange={event => {
                 chooseLanguage(event.target.value)
+                displayServices(language)
                 setLocale(language)
               }}>
                 {Object.entries(languages).map(([code, { flag, name }]) =>
@@ -643,7 +645,7 @@ export default function App() {
           }
         >
           {toast}
-          {view === 'details' && <ServiceDetails value={draft} book={() => showResults(draft)} />}
+          {view === 'details' && <ServiceDetails value={draft} book={(duration) => showResults({...draft,duration})} />}
           {view === 'rate' && prompt && session && <>
             <p>{prompt.day.split('-').reverse().join('/')} · {prompt.hour}</p>
             <ReturnVisit key={prompt.id} b={prompt} session={session} book={showResults} notifications={() => setView('phone')} />

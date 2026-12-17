@@ -19,6 +19,7 @@ function slots(c, visibleOnly = false) {
         !c.areas.some((a) => a.active && row.areas.includes(a.id))
       )
         continue
+      if(type==='services')for(const index of (row.gallery??[]).keys())result.push([row.gallery,index])
       if(type==='spas'){
         result.push([row,'logo'])
         for(const index of (row.gallery??[]).keys())result.push([row.gallery,index])
@@ -96,12 +97,16 @@ export async function discardImages(env, ids) {
 export async function withImages(env, c, old, commit) {
   const previous = keys(old)
   const uploads = []
+  const galleries=new Set(c.services.map(s=>s.gallery).filter(Boolean))
+  let standard=0
   for (const [owner, field] of slots(c)) {
     const value = owner[field]
     if (value === undefined || value === '') continue
     check(typeof value === 'string', 400, 'Dữ liệu ảnh không hợp lệ.')
     if (mediaKey.test(value) && previous.has(value)) continue
-    check(uploads.length < 2, 400, 'Chỉ lưu tối đa hai ảnh mỗi lần.')
+    if(galleries.has(owner))check(value.length<=360000,413,'Ảnh bổ sung vượt dung lượng.')
+    else check(++standard<=2,400,'Chỉ lưu tối đa hai ảnh chính mỗi lần.')
+    check(uploads.length<8,400,'Quá nhiều ảnh mới.')
     const file = decode(value)
     owner[field] = file.key
     uploads.push(file)

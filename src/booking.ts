@@ -18,7 +18,16 @@ export function locationLabel(area: string, city?: string) {
   if (zone.endsWith(', ' + place)) return area
   return area + ', ' + city
 }
+export type ServiceLanguage='en'|'ko'|'zh-CN'
+export type TreatmentStep={vi:string}&Partial<Record<ServiceLanguage,string>>
 export type Service = {
+  details?:Partial<Record<ServiceLanguage,Partial<Record<'name'|'category'|'description'|'benefits'|'audience'|'notes',string>>>>
+  steps?:TreatmentStep[]
+  gallery?:string[]
+  benefits?:string
+  audience?:string
+  notes?:string
+  catalogPhoto?:number
   category?: string
   featured?: boolean
   estimatedDuration?: boolean
@@ -136,6 +145,13 @@ export function dayLabel(day: string, today: string) {
   )
 }
 export let hours = ['08:00', '10:00', '12:00', '14:00', '16:00', '18:00', '20:00']
+export function displayServices(locale:string){
+  services=catalog.services.map(s=>{
+    const detail=locale==='vi'?undefined:s.details?.[locale as ServiceLanguage]
+    if(!detail)return s
+    return {...s,name:detail.name||s.name,category:detail.category||s.category,description:detail.description||s.description}
+  })
+}
 export function install(data: Catalog) {
   catalog = data
   services = data.services

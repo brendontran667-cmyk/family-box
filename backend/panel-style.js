@@ -1,5 +1,25 @@
 import { appearanceStyle } from './appearance-style.js'
 export const style = `
+${typeof __TREATMENT_CSS__==='undefined'?'':__TREATMENT_CSS__}
+.treat-editor{min-width:0}
+.treat-editor input,.treat-editor select,.treat-editor textarea{max-width:100%;min-width:0}
+.treat-editor label{margin:12px 0}
+.treat-editor img{max-width:100%;object-fit:cover;border-radius:10px}
+.treat-editor .treat-step{display:flex;align-items:center;gap:10px;border-bottom:1px solid #e8ded0;padding:5px 0;margin:8px 0}
+.treat-step>label{flex:1;min-width:0;margin:0}
+.treat-step button{min-width:40px;min-height:44px;padding:9px}
+.treat-step .grip{touch-action:none;cursor:grab}
+.treat-step.moving{opacity:.65}
+.treat-step.target{box-shadow:inset 0 3px #984125}
+.treat-preview{padding:14px;border:1px solid #dfd5c5;border-radius:16px;background:#fffaf1}
+.treat-preview summary{cursor:pointer;font-weight:600;padding:8px 0}
+.treat-preview .modal-body{max-width:570px;margin:10px auto;overflow-wrap:anywhere}
+.treat-preview .picture{display:block;overflow:hidden}
+.treat-preview .service-details{background:#fffaf1;color:#233829}
+.treat-preview .service-details>.picture img{width:100%;height:100%;object-fit:cover}
+.treat-preview .detail-action button{background:var(--primary);color:var(--on-primary);opacity:1}
+@media(max-width:640px){.treat-step{flex-wrap:wrap}.treat-step>.row{flex-basis:100%;justify-content:flex-end}.treat-preview{padding:8px}.treat-editor fieldset{min-width:0}}
+
 *{box-sizing:border-box}body{margin:0;background:#f5f6f0;color:#173b31;font:16px/1.5 system-ui,sans-serif}
 button,input,textarea,select{font:inherit;color:inherit}
 button,.button{background:#155441;border:1px solid transparent;padding:10px 17px;border-radius:12px;color:#fff;cursor:pointer;font-weight:600;display:inline-flex;gap:8px;align-items:center;justify-content:center;text-decoration:none}

@@ -2,6 +2,7 @@ import { services, defaultArea } from '../src/booking.ts'
 import { check } from './auth.js'
 import { nextId, areaDeletionBlock, serviceDeletionBlock } from './records.js'
 import { defaultTheme, textLimits, hexColor } from '../src/theme.ts'
+import {withTreatments,validateTreatment} from './treatments.js'
 import { withImages } from './media.js'
 
 const center = { lat: 12.68449, lng: 108.05087 }
@@ -43,11 +44,12 @@ export async function settings(env) {
   if (env.store) {
     const config = await env.store.get('system/business')
     check(config, 503, 'Chưa có dữ liệu kinh doanh.')
-    return { returnFee: 5, ...config, theme:{...defaultTheme,...config.theme} }
+    return withTreatments({ returnFee: 5, ...config, theme:{...defaultTheme,...config.theme} })
   }
   const row = await env.DB.prepare('SELECT version,config FROM business WHERE id=1').first()
   if (!row) return structuredClone(defaults)
   const c = { returnFee: 5, ...JSON.parse(row.config), version: row.version }
+  withTreatments(c)
   c.theme = { ...defaultTheme, ...c.theme }
   if (c.locationVersion) return c
 
@@ -211,6 +213,46 @@ function validateAppearance(c, old) {
   c.theme = Object.fromEntries(Object.keys(defaultTheme).map((k) => [k, theme[k]]))
   c.brand = field(c.brand,1,60,'tên thương hiệu')
 }
+function validateService(s,old) {
+    validateTreatment(s,old)
+    s.description = field(s.description, 0, 450, 'mô tả')
+    valid(
+      num(s.photo, 0, 3) &&
+        Array.isArray(s.minutes) &&
+        s.minutes.length > 0 &&
+        s.minutes.length <= 20,
+    )
+    valid(
+      s.minutes.every((n, i) => num(n, 10, 480) && (!i || n > s.minutes[i - 1])),
+      'Thời lượng từ 10 đến 480 phút, theo thứ tự tăng dần.',
+    )
+    for (const mode of ['home', 'spa'])
+      valid(
+        Array.isArray(s[mode]) &&
+          s[mode].length === s.minutes.length &&
+          s[mode].every((n) => num(n, 1000, 100000000)),
+        'Giá mỗi gói phải từ 1.000đ đến 100.000.000đ.',
+      )
+  }
+
+// Save only the requested item. Do not re-normalize other services or unrelated settings.
+function editService(old,item){
+  valid(item && Number.isInteger(item.id) && typeof item.active==='boolean')
+  const c=structuredClone(old)
+  const index=c.services.findIndex(s=>s.id===item.id)
+  const prior=c.services[index]
+  if(!prior)valid(c.services.length<500&&item.id===nextId(c,'services'),'Mã dịch vụ không hợp lệ.')
+  item.name=field(item.name,1,80,'tên dịch vụ')
+  valid(!c.services.some(s=>s.id!==item.id&&s.name.toLowerCase()===item.name.toLowerCase()),'Tên dịch vụ đã tồn tại.')
+  valid(item.homeAvailable!==false||item.spaAvailable!==false||!item.active,'Chọn hình thức phục vụ.')
+  validateService(item,prior)
+  if(prior)c.services[index]=item
+  else c.services.push(item)
+  valid(c.services.some(s=>s.active),'Cần ít nhất một dịch vụ đang mở.')
+  for(const spa of c.spas)if(spa.prices)
+    spa.prices=spa.prices.filter(p=>p.service!==item.id||item.minutes.includes(p.duration))
+  return c
+}
 function validate(c, old) {
   validateAppearance(c,old)
   c.city=field(c.city,1,60,'city')
@@ -252,26 +294,7 @@ function validate(c, old) {
     valid(!(a.lat === 1 && a.lng === 1), 'Hãy nhập tọa độ thực của khu vực.')
     valid(num(a.radius, 1, 500), 'Bán kính từ 1 đến 500 km.')
   }
-  for (const s of c.services) {
-    s.description = field(s.description, 0, 450, 'mô tả')
-    valid(
-      num(s.photo, 0, 3) &&
-        Array.isArray(s.minutes) &&
-        s.minutes.length > 0 &&
-        s.minutes.length <= 20,
-    )
-    valid(
-      s.minutes.every((n, i) => num(n, 10, 480) && (!i || n > s.minutes[i - 1])),
-      'Thời lượng từ 10 đến 480 phút, theo thứ tự tăng dần.',
-    )
-    for (const mode of ['home', 'spa'])
-      valid(
-        Array.isArray(s[mode]) &&
-          s[mode].length === s.minutes.length &&
-          s[mode].every((n) => num(n, 1000, 100000000)),
-        'Giá mỗi gói phải từ 1.000đ đến 100.000.000đ.',
-      )
-  }
+  for (const s of c.services) validateService(s,old.services.find(x=>x.id===s.id))
   const serviceIds = new Set(c.services.map((s) => s.id))
   const areaIds = new Set(c.areas.map((a) => a.id))
   for (const s of [...c.spas, ...c.staff]) {
@@ -354,7 +377,9 @@ export async function saveSettings(env, c) {
   const old = await settings(env)
   check(c.version === old.version, 409, 'Cấu hình đã thay đổi. Hãy tải lại trang.')
   const versions=old.appearanceHistory??[]
-  if(c.appearanceOnly===true){
+  if(c.serviceOnly===true){
+    c=editService(old,c.item)
+  }else if(c.appearanceOnly===true){
     const restored=versions.find(v=>v.version===c.restoreVersion)
     if(c.restoreVersion!=null)check(restored,409,'Phiên bản đã hết hạn.')
     if(restored)c={...c,brand:restored.brand,theme:restored.theme}

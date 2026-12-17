@@ -30,6 +30,7 @@ import {
   Shield,
 } from 'lucide-react'
 import {Coverage} from './Planning.jsx'
+import {copyService} from './TreatmentEditor.jsx'
 import { Editor, fresh } from './editor.jsx'
 import { Appearance } from './appearance.jsx'
 import { PrivatePhoto } from './photos.jsx'
@@ -1093,6 +1094,7 @@ function Panel() {
   function save(v) {
     if (setting) return action('config', v)
     const { city = c.city, ...item } = v
+    if(type==='services')return action('config',{version:c.version,serviceOnly:true,item})
     const list = [...c[type]]
     const index = list.findIndex((entry) => entry.id === v.id)
     if (index === -1) list.push(item)
@@ -1306,6 +1308,7 @@ function Panel() {
                           >
                             Chỉnh sửa
                           </button>
+                          {view==='services'&&<button type="button" className="alt" aria-label={'Sao chép '+v.name} disabled={busy} onClick={()=>start(copyService(c,v))}>Sao chép</button>}
                           {['areas', 'staff', 'services'].includes(view) && (
                             <button
                               className="red"

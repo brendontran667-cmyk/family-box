@@ -52,7 +52,7 @@ async function admin(page, withOrder = false) {
     await route.fulfill({
       status: response.status,
       headers: Object.fromEntries(response.headers),
-      body: req.resourceType()==='document'?(await response.text()).replace('</style>',()=>readFileSync('node_modules/leaflet/dist/leaflet.css','utf8')+'</style>'):Buffer.from(await response.arrayBuffer()),
+      body: req.resourceType()==='document'?(await response.text()).replace('</style>',()=>readFileSync('src/service-details.css','utf8')+readFileSync('node_modules/leaflet/dist/leaflet.css','utf8')+'</style>'):Buffer.from(await response.arrayBuffer()),
     })
   }
   await page.route(url + '/**', intercept)
@@ -671,4 +671,88 @@ test('3A daily tasks and custom storefront controls on narrow phones',async({pag
  await page.getByRole('button',{name:/Khôi phục bản/}).first().click()
  await expect(page.getByLabel('Hiện Spa gần bạn')).toBeChecked()
  await expect(page.getByLabel('Nút đặt lịch',{exact:true})).toHaveValue('Đặt lịch ngay')
+})
+
+test('service editor publishes ordered steps, gallery and localized content and duplicates inactive',async({page,context,baseURL})=>{
+ test.skip(!baseURL?.startsWith('http://127.0.0.1:5188'))
+ const env=await admin(page)
+ const click=name=>clickControl(page,name)
+ await page.setViewportSize({width:390,height:900})
+ await click('Dịch vụ')
+ await click('Sửa Massage toàn thân')
+ await page.getByLabel('Lợi ích',{exact:true}).fill('Thư giãn nhẹ')
+ await page.getByLabel('Đối tượng phù hợp').fill('Khách mới')
+ await page.getByLabel('Lưu ý trước khi đặt').fill('Đến sớm')
+ await page.getByLabel('Thêm ảnh bổ sung').setInputFiles(['public/images/spa.webp','public/images/services.webp'])
+ await expect(page.getByLabel('Gỡ ảnh bổ sung 2')).toBeEnabled()
+ for(let i=1;i<=3;i++){
+  await click('Thêm bước liệu trình')
+  await page.getByLabel('Bước '+i,{exact:true}).fill('Mục '+i)
+ }
+ await click('Xóa bước 3')
+ const langs=page.getByLabel('Ngôn ngữ nội dung')
+ for(const lang of ['en','ko','zh-CN']){
+ await langs.selectOption(lang)
+ await page.getByLabel('Tên bản dịch').fill('Spa '+lang)
+ await page.locator('.treat-step textarea').first().fill('First '+lang)
+ }
+ await langs.selectOption('vi')
+ await click('Đưa bước 2 lên')
+ const drag=async()=>{
+ const handle=page.getByRole('button',{name:'Kéo bước 1'})
+ const dest=page.locator('.treat-step').last()
+ await handle.scrollIntoViewIfNeeded()
+ const a=await handle.boundingBox(), b=await dest.boundingBox()
+ await page.mouse.move(a.x+10,a.y+10)
+ await page.mouse.down()
+ await page.mouse.move(b.x+25,b.y+25,{steps:8})
+ await page.mouse.up()
+ }
+ await drag()
+ await expect(page.locator('.treat-step textarea').first()).toHaveValue('Mục 1')
+ await drag()
+ await page.getByLabel('Tại nhà',{exact:true}).nth(1).fill('649000')
+ await page.locator('.treat-preview summary').click()
+ await expect(page.locator('.service-details li').first()).toHaveText('Mục 2')
+ await expect(page.locator('.service-details')).toContainText('Đến sớm')
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390)
+ if(process.env.SVC_SHOTS)await page.screenshot({path:'.tmp/treatment-admin.png'})
+ await click('Lưu thay đổi')
+ await expect(page.getByText('Đã lưu thay đổi.')).toBeVisible()
+ await click('Sao chép Massage toàn thân')
+ await expect(page.getByLabel('Đang hoạt động')).not.toBeChecked()
+ await expect(page.locator('.treat-step textarea')).toHaveCount(2)
+ await click('Lưu thay đổi')
+ await expect(page.getByText('Đã lưu thay đổi.')).toBeVisible()
+ const client=await context.newPage()
+ await client.route('http://127.0.0.1:8788/**',async route=>{
+ const r=route.request()
+ const res=await worker.fetch(new Request(r.url(),{headers:r.headers(),method:r.method(),body:r.postData()||undefined}),env)
+ await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())})
+ })
+ await client.goto('./')
+ await expect(client.locator('.card-main')).toHaveCount(4)
+ for(const lang of ['en','ko','zh-CN','vi']){
+ await client.locator('.locale-picker select').selectOption(lang)
+ await client.locator('.card-main').first().click()
+ const detail=client.locator('.service-details')
+ await expect(detail.locator('h3')).toHaveText(lang==='vi'?'Massage toàn thân':'Spa '+lang)
+ await expect(detail.locator('li').last()).toHaveText(lang==='vi'?'Mục 1':'First '+lang)
+ await expect(detail.locator('li').first()).toHaveText('Mục 2')
+ await detail.locator('.treatment-options').first().locator('button').last().click()
+ await detail.locator(':scope > .picture img').evaluate(i=>i.decode())
+ await detail.locator('.treatment-options').last().locator('button').nth(1).click()
+ await expect(detail.locator('dd').first()).toContainText('90')
+ await expect(detail.locator('dd').last()).toContainText('649.000đ')
+ for(const width of [320,390,1440]){
+ await client.setViewportSize({width,height:900})
+ expect(await detail.evaluate(d=>d.scrollWidth-d.clientWidth)).toBeLessThanOrEqual(1)
+ if(lang==='vi'&&process.env.SVC_SHOTS)await client.screenshot({path:'.tmp/treatment-guest-'+width+'.png'})
+ }
+ if(lang==='vi'){
+ await detail.locator('.detail-action button').click()
+ await expect(client.getByRole('dialog')).toContainText('90 phút')
+ }else await client.keyboard.press('Escape')
+ }
+ await client.close()
 })

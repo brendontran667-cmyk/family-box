@@ -47,6 +47,7 @@ async function apiBundle(outfile, platform) {
       __TEAM__: JSON.stringify(await bundleAdmin(true)),
       __TEAM_CSS__: JSON.stringify(await readFile('backend/team.css', 'utf8')),
       __PANEL__: JSON.stringify(await bundleAdmin()),
+      __TREATMENT_CSS__: JSON.stringify(await readFile('src/service-details.css','utf8')),
       __MAIL_CSS__: JSON.stringify(await readFile('src/email.css', 'utf8')),
     },
   })

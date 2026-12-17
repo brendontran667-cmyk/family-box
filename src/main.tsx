@@ -1,4 +1,4 @@
-import { t } from './i18n'
+import { t,language } from './i18n'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource/be-vietnam-pro/400.css'
@@ -7,7 +7,7 @@ import '@fontsource/be-vietnam-pro/600.css'
 import '@fontsource-variable/lora/wght.css'
 import '@fontsource-variable/lora/wght-italic.css'
 import { api } from './api'
-import { install, type Catalog } from './booking'
+import { displayServices,install, type Catalog } from './booking'
 import App from './App'
 import { defaultTheme } from './theme'
 import './style.css'
@@ -30,6 +30,7 @@ async function start() {
     data.theme = { ...defaultTheme, ...data.theme }
     if (data.firebase) await setupEmail(data.firebase,preview?'tn-preview':undefined).authStateReady()
     install(data)
+    displayServices(language)
     root.render(
       <StrictMode>
         <App />

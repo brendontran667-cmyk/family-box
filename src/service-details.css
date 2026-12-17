@@ -10,3 +10,10 @@
 .detail-action { position:sticky; bottom:0; background:#fffefa; border-top:1px solid var(--line); padding:12px 0; }
 .detail-action button { width:100%; }
 .card-body .detail-link { margin-left:auto; } .card-body .detail-link + svg { margin-left:0; }
+.service-details { overflow-wrap:anywhere; min-width:0 }
+.service-details p {white-space:pre-line;line-height:1.65}
+.service-details .treatment-options{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.service-details .treatment-options button{border:1px solid #dbcec1;background:white;color:#283d30;border-radius:12px;min-height:44px;padding:9px 12px;font:inherit;font-size:14px}
+.service-details .treatment-options button[aria-pressed=true]{outline:2px solid var(--primary,#994832);outline-offset:1px;background:var(--soft,#fff4e9)}
+.service-details .treatment-options button:has(img),.service-details .treatment-options button:has(.picture){padding:0;overflow:hidden;width:64px;height:48px}
+.service-details .treatment-options :is(img,.picture),.service-details>.picture img{display:block;width:100%;height:100%;object-fit:cover}

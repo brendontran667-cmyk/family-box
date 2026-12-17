@@ -56,10 +56,10 @@ export async function prepare(file, kind) {
     await img.decode().catch(() => {
       throw new Error('Không đọc được ảnh. Hãy chọn tệp khác.')
     })
-    const max = { hero: 1920, logo: 480, staff: 720, services: 1100, spas: 1100 }[kind]
+    const max = { hero: 1920, logo: 480, staff: 720, gallery: 960, services: 1100, spas: 1100 }[kind]
     let scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight))
     const canvas = document.createElement('canvas')
-    for (let attempt = 0; attempt < 4; attempt++) {
+    for (let attempt = 0; attempt < 7; attempt++) {
       canvas.width = Math.max(1, Math.round(img.naturalWidth * scale))
       canvas.height = Math.max(1, Math.round(img.naturalHeight * scale))
       const ctx = canvas.getContext('2d')
@@ -70,7 +70,7 @@ export async function prepare(file, kind) {
       ctx.imageSmoothingQuality = 'high'
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
       const result = canvas.toDataURL(kind === 'logo' ? 'image/png' : 'image/jpeg', 0.86)
-      if (result.startsWith('data:image/') && result.length < 1800000) return result
+      if (result.startsWith('data:image/') && result.length < (kind==='gallery'?360000:1800000)) return result
       scale *= 0.76
     }
     throw new Error('Không thể thu nhỏ ảnh này. Hãy thử ảnh khác.')
