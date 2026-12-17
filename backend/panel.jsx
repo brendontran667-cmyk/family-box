@@ -1292,12 +1292,6 @@ function Panel() {
                     <button disabled={busy} onClick={() => start(fresh(view, c))}>
                       Thêm {names[view].toLowerCase()}
                     </button>
-                    {view === 'services' && !c.services.some(s => s.name.toLowerCase().includes('nặn mụn')) &&
-                      <button className="alt" disabled={busy} onClick={() => start({
-                        ...fresh('services', c), name: 'Nặn mụn', active: false,
-                        homeAddon: true, homeBody: false, homeAvailable: true, spaAvailable: false,
-                        minutes: [30], home: [0], spa: [0],
-                      })}>Thêm Nặn mụn</button>}
                   </div>
                   {!items.length && (
                     <p className="note">

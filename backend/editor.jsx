@@ -1,6 +1,6 @@
 import {TreatmentEditor} from './TreatmentEditor.jsx'
 import {PointEditor,Preview} from './Planning.jsx'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { locationLabel } from '../src/booking.ts'
 import { nextId } from './records.js'
 import { PhotoInput } from './photos.jsx'
@@ -50,6 +50,7 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
   const openJobs=type==='staff'?rows.filter(b=>b.status==='confirmed'&&!b.paidAt&&b.end_at>Date.now()&&(b.techId===v.id||b.groupAssignments?.some(t=>t.techId===v.id))):[]
   const [off, changeOff] = useState('')
   const [processing, process] = useState(false)
+  const rulesEdited = useRef(false)
   const patch = (changes) => set((old) => ({ ...old, ...changes }))
   function input(key, title, kind = 'text', props = {}) {
     return (
@@ -60,16 +61,19 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
           value={v[key] ?? ''}
           required
           {...props}
-          onChange={(e) =>
+          onChange={(e) => {
+            const value = e.target.value
             patch({
               [key]:
                 kind === 'number'
-                  ? e.target.value === ''
+                  ? value === ''
                     ? null
-                    : +e.target.value
-                  : e.target.value,
+                    : +value
+                  : value,
+              ...(type === 'services' && key === 'name' && !initial.name && !rulesEdited.current
+                ? serviceRuleDefaults({ name: value }) : {}),
             })
-          }
+          }}
         />
       </label>
     )
@@ -79,7 +83,10 @@ export function Editor({ rows=[],type, initial, c, locate, save, close, busy, er
       <input
         type="checkbox"
         checked={!!v[key]}
-        onChange={(e) => patch({ [key]: e.target.checked })}
+        onChange={(e) => {
+          if (key === 'homeAddon' || key === 'homeBody') rulesEdited.current = true
+          patch({ [key]: e.target.checked })
+        }}
       />
       {title}
     </label>
