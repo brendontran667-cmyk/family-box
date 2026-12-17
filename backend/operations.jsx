@@ -44,7 +44,7 @@ export function Operations({ view, api }) {
             <>
               <p>
                 Phần doanh thu nền tảng {money(data.revenue)} · Lợi nhuận sau chi phí đã nhập{' '}
-                {money(data.net)}
+                {money(data.net)}<br/><small>Tạm tính. Hãy nhập đủ chi phí vận hành, thuế và phí phát sinh trước khi chốt lãi ròng.</small>
               </p>
               <form
                 onSubmit={async (e) => {
@@ -128,7 +128,7 @@ export function Operations({ view, api }) {
                     {c.email} · {c.phone}
                   </p>
                   <p>
-                    {c.visits} buổi đã thu · {money(c.sales)}
+                    {c.visits} buổi đã thu · {money(c.sales)} · {c.cancelled} đơn hủy
                   </p>
                 </article>
               ))}

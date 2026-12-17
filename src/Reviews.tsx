@@ -58,7 +58,7 @@ function Rebook({ item, book }: { item: Favorite; book: Book }) {
   )
 }
 
-export function useFavoriteTechs(session: Session | null) {
+export function useFavoriteTechs(session: Session | null,sync=0) {
   const [items, setItems] = useState<Favorite[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -77,7 +77,7 @@ export function useFavoriteTechs(session: Session | null) {
     return () => {
       active = false
     }
-  }, [session])
+  }, [session,sync])
   async function toggle(techId: number, booking?: string) {
     if (!session || busy) return
     setBusy(true)

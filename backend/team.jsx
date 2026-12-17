@@ -1,3 +1,4 @@
+import {checkConnection} from './connection.js'
 import { TripMap } from '../src/TripMap'
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -40,6 +41,7 @@ const today = () => dateOptions(Date.now(), 1)[0]
 const weekday = (d) =>
   ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][new Date(d + 'T00:00Z').getUTCDay()]
 async function api(body, path = '/team') {
+  if(body) checkConnection()
   const res = await fetch(path, {
     method: body ? 'POST' : 'GET',
     headers: {
@@ -56,8 +58,17 @@ async function api(body, path = '/team') {
 const pushApi = (body) => api(body, '/team/push')
 function Job({ b, busy, run, city, now }) {
   const [reject, show] = useState(false)
-  const [payment, pay] = useState(b.group ? 'desk' : 'tech')
+
   const send = (action, extra = {}) => run({ action, id: b.id, revision: b.revision, ...extra })
+  const [expired,expire]=useState(Date.now()>=b.end)
+  useEffect(()=>{
+    const delay=b.end-Date.now()
+    expire(delay<=0)
+    if(delay<=0 || delay>2147483647)return
+    const timer=setTimeout(()=>expire(true),delay)
+    return ()=>clearTimeout(timer)
+  },[b.end])
+  const visible=!expired && now<b.end
   const dest = b.lat != null && b.lng != null ? b.lat + ',' + b.lng : b.place + ', ' + city
   const done = b.stage === 'finished'
   const late = b.end <= now && ['offered', 'accepted'].includes(b.stage)
@@ -69,22 +80,22 @@ function Job({ b, busy, run, city, now }) {
         </span>
         <b className={'badge ' + b.stage}>{label[b.stage]}</b>
       </div>
-      {b.lead && ['accepted', 'travel', 'arrived', 'started'].includes(b.stage) && (
+      {visible && b.lead && ['accepted', 'travel', 'arrived', 'started'].includes(b.stage) && (
         <TripMap
           travel={b.stage === 'travel'}
           request={(body) => api(body, '/team/trip/' + b.id)}
         />
       )}
-      <h3>{b.service}</h3>{b.group && <p>Ca nhóm · Quầy ghi thu một lần cho cả nhóm</p>}
+      <h3>{b.service}</h3>{b.group && <p>Ca nhóm · Chủ nền tảng thu một lần cho cả nhóm</p>}
       <div className="meta">
         {b.duration} phút · {b.mode === 'home' ? 'Tại nhà' : 'Tại spa'} · {money(b.price)}
       </div>
       <p className="pin">
         <MapPin />
-        {b.place || b.area}
+        {(visible || b.mode==='spa') && b.place || b.area}
       </p>
-      {b.name && <strong>{b.name}</strong>}
-      {b.phone && (
+      {visible && b.name && <strong>{b.name}</strong>}
+      {visible && b.phone && (
         <div className="pair">
           <a href={'tel:' + b.phone}>
             <PhoneCall /> Gọi khách
@@ -108,7 +119,7 @@ function Job({ b, busy, run, city, now }) {
       ) : late ? (
         <p className="info">Đã qua ca. Liên hệ điều phối để cập nhật.</p>
       ) : done ? (
-        <p className="info">{b.paid ? 'Đã ghi thu' : 'Đang chờ quầy ghi thu'}</p>
+        <p className="info">{b.paid ? 'Đã ghi thu' : 'Chờ chủ nền tảng xác nhận thanh toán'}</p>
       ) : (
         <fieldset disabled={busy}>
           {b.stage === 'offered' && (
@@ -145,63 +156,25 @@ function Job({ b, busy, run, city, now }) {
             <button onClick={() => send('arrived')}>Tôi đã đến nơi</button>
           )}
           {b.stage === 'arrived' && (
-            <button onClick={() => send('started')}>Bắt đầu dịch vụ</button>
+            <form onSubmit={e=>{e.preventDefault();send('started',{code:new FormData(e.currentTarget).get('code')})}}>
+              <label>Mã từ Lịch của tôi trên máy khách
+                <input name="code" inputMode="numeric" required pattern="[0-9]{6}" maxLength={6} placeholder="6 chữ số"/>
+              </label>
+              <button disabled={busy}>Bắt đầu dịch vụ</button>
+            </form>
           )}
           {b.stage === 'started' && (
             <form
               onSubmit={(e) => {
                 e.preventDefault()
-                const f = new FormData(e.currentTarget),
-                  tip = Number(f.get('tip')),
-                  amount = Number(f.get('amount'))
-                if (
-                  confirm(
-                    payment === 'tech'
-                      ? 'Xác nhận đã thu ' + money(amount + tip) + ' gồm tiền tip?'
-                      : 'Hoàn thành dịch vụ và để quầy ghi thu?',
-                  )
-                )
-                  send('finished', { payment, amount, tip })
+                if(confirm('Hoàn thành dịch vụ? Chỉ chủ nền tảng nhận tiền và tip.'))
+                  send('finished',{payment:'platform'})
               }}
             >
-              <label>
-                Thanh toán
-                <select value={payment} onChange={(e) => pay(e.target.value)}>
-                  {!b.group && <option value="tech">Tôi trực tiếp thu tiền</option>}
-                  <option value="desk">Quầy phụ trách thu</option>
-                </select>
-              </label>
-              {payment === 'tech' && (
-                <>
-                  <label>
-                    Đã thu dịch vụ (đồng)
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      name="amount"
-                      min={b.price}
-                      max={b.price}
-                      placeholder={String(b.price)}
-                      required
-                    />
-                  </label>
-                  <label>
-                    Tip (đồng)
-                    <input
-                      type="number"
-                      name="tip"
-                      inputMode="numeric"
-                      min="0"
-                      max="100000000"
-                      defaultValue="0"
-                      required
-                    />
-                  </label>
-                </>
-              )}
+              <p>Không thu tiền của khách. Chủ nền tảng nhận cả tiền dịch vụ và tip rồi thanh toán cho bạn.</p>
               {now < b.end && (
                 <small>
-                  Ghi thu từ{' '}
+                  Xác nhận từ{' '}
                   {new Date(b.end).toLocaleTimeString('vi-VN', {
                     hour: '2-digit',
                     minute: '2-digit',
@@ -424,9 +397,9 @@ function Income({ rows }) {
                 ? 'Cần đối chiếu với spa'
                 : r.holder === 'tech'
                   ? 'Cần nộp ' + money(r.payable)
-                  : 'Chờ nhận ' + money(r.receivable)}
+                  : r.receivable ? 'Chờ nhận ' + money(r.receivable) : 'Đã nhận đủ phần KTV'}
           </p>
-          {r.due && !r.settled && <small>Hạn {date(dateOptions(r.due, 1)[0])}</small>}
+          {r.due && !r.settled && (r.payable>0 || r.receivable>0) && <small>{Date.now()>r.due?'Quá hạn':'Hạn'} {date(dateOptions(r.due, 1)[0])}</small>}
         </article>
       ))}
     </>

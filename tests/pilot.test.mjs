@@ -39,7 +39,7 @@ test('12 bookings across two spas and home, from customer request through review
     const techId = spaId === 1 ? 4 : 0
     const price = c.services[0][mode][0] * partySize
     const day = dateOptions(Date.now())[1+Math.floor(i/3)]
-    const body = { version,terms:'2026-12-v1',requestKey:crypto.randomUUID(),mode,spaId,techId,
+    const body = { version,terms:'2026-12-v2',requestKey:crypto.randomUUID(),mode,spaId,techId,
       partySize,price,day,hour:['10:00','12:00','16:00'][i%3],area:c.areas[0].name,
       service:0,duration:60,name:'Khách thử',phone:'0900000000',address:'Địa chỉ thử' }
     if (i === 0) await request('/bookings',guest,{...body,partySize:4,price:price*4},409)
@@ -56,14 +56,15 @@ test('12 bookings across two spas and home, from customer request through review
       for(const x of assigned) {
         const auth = accounts[x.techId]
         const job = (await request('/team',auth)).orders.find(b=>b.id===id)
-        await request('/team',auth,{id,revision:job.revision,action,payment:'desk'})
+        const code=action==='started'?(await request('/bookings',guest)).find(b=>b.id===id).startCodes.find(c=>c.techId===x.techId).code:undefined
+        await request('/team',auth,{id,revision:job.revision,action,payment:'platform',code})
       }
     }
     for(const action of ['accepted','travel','arrived','started']) await act(action)
     await store.commit([[key,{...await store.get(key),start_at:now-3601000,end_at:now-1000}]])
     await act('finished')
     const tip = 10001+i
-    await ops(id+'/collect',{amount:price,tip,holder:mode==='home'?'platform':'spa'})
+    await ops(id+'/collect',{amount:price,tip,holder:'platform'})
     for(const x of assigned) await request('/bookings/'+id+'/review',guest,{
       techId:x.techId,stars:5,again:true,comment:'Dữ liệu diễn tập',
       scores:{skill:5,attitude:5,hygiene:5,punctuality:5},
@@ -75,6 +76,10 @@ test('12 bookings across two spas and home, from customer request through review
     assert.equal(r.tech_amount,Math.round(price*0.7)+tip)
     for(const party of ['tech','spa','platform']) {
       const amount = outstanding(r,party)
+      if(party==='tech' && r.splits.length){
+        for(const x of r.splits) await ops(id+'/settle',{amount:x.commission+x.tip,party,techId:x.techId,reference:id+'-'+x.techId})
+        continue
+      }
       if(amount) await ops(id+'/settle',{amount,party,reference:id+'-'+party})
     }
     assert.ok((await receipt()).settled_at)

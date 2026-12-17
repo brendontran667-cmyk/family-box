@@ -10,8 +10,9 @@ const config = JSON.stringify(options)
 const serviceId = 'o0Elew4L5xZAn9CPgwNx1P882eU2'
 const actor = (s) => s.padEnd(28, 'x')
 
+const keys = generateKeyPair('RS256')
 async function fixture(t) {
-  const { publicKey, privateKey } = await generateKeyPair('RS256')
+  const { publicKey, privateKey } = await keys
   const jwk = { ...(await exportJWK(publicKey)), kid: 'one', alg: 'RS256' }
   const docs = new Map(),
     users = new Map()
@@ -23,6 +24,7 @@ async function fixture(t) {
     const email = name + '@example.test'
     const id = actor(name)
     const token = await new SignJWT({
+      jti:crypto.randomUUID(),
       email,
       auth_time: Math.floor(Date.now() / 1000),
       email_verified: verified,

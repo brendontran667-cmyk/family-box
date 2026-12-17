@@ -67,7 +67,7 @@ test('per-therapist reviews, private feedback, favorites, payment reminder and o
   const paid = await call('/ops/' + id + '/collect', owner, {
     amount: 250000,
     tip: 0,
-    holder: 'spa',
+    holder: 'platform',
   })
   assert.equal(paid.status, 200, JSON.stringify(paid.data))
   assert.equal(sent[0].token, 'guest-device')

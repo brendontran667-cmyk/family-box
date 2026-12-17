@@ -109,7 +109,7 @@ export async function saveCustomer(store, user, now) {
   if (old?.data.email !== user.email) {
     try {
       await store.commit([
-        [path, { ...user, created_at: old?.data.created_at ?? now }, old?.time ?? false],
+        [path, { ...old?.data, ...user, created_at: old?.data.created_at ?? now }, old?.time ?? false],
       ])
     } catch (e) {
       if (e.status !== 409 || (await store.get(path))?.email !== user.email) throw e

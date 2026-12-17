@@ -15,13 +15,14 @@ export function adminFirestore(db) {
     return doc.exists ? { data: doc.data(), time: updateTag(doc) } : null
   }
   const get = async (path) => (await snapshot(path))?.data
-  async function query(collection, field, op, value) {
+  async function query(collection, field, op, value, maximum) {
     let q = db.collection(collection)
     if (field) {
       const operator = { EQUAL: '==', GREATER_THAN: '>', GREATER_THAN_OR_EQUAL: '>=', LESS_THAN_OR_EQUAL: '<=' }[op]
       check(operator, 400, 'Điều kiện truy vấn không hợp lệ.')
       q = q.where(field, operator, value)
     }
+    if(maximum) q=q.limit(maximum)
     return (await q.get()).docs.map((doc) => doc.data())
   }
   async function commit(changes) {

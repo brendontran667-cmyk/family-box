@@ -1,13 +1,14 @@
-import { reviewReminder } from './phase4.js'
+import { verifyStart } from './start.js'
+
 import { check, limit } from './auth.js'
 import { settings, saveSettings, toMinutes } from './business.js'
 import { working } from './matching.js'
-import { collect } from './orders.js'
+
 import { members, stage as memberStage, anyStage } from './group.js'
 import { alertTechnician, deliver, pushSettings, technicianChannel } from './push.js'
 import { dateOptions } from '../src/booking.ts'
 
-import { outstanding, parties } from './settlements.js'
+import { allocations, outstanding, parties } from './settlements.js'
 export const stages = {
   offered: 'Chờ KTV nhận',
   accepted: 'Đã nhận ca',
@@ -28,7 +29,7 @@ const error = 'Lịch đã thay đổi. Hãy tải lại.'
 const assigned = (b, t) => b.status === 'confirmed' && members(b).includes(t.id)
 function appointment(b, now, t) {
   const stage = memberStage(b, t.id)
-  const visible = !['offered', 'finished'].includes(stage) && b.end_at > now - 3600000
+  const visible = !['offered', 'finished'].includes(stage) && b.end_at > now
   return {
     id: b.id,
     revision: b.updated_at,
@@ -71,17 +72,7 @@ async function dashboard(env, c, t, now) {
     orders,
     calendar: { open: t.open, close: t.close, week: t.week, off: t.off, shifts: t.shifts },
     income: [...receipts, ...extras].filter(Boolean)
-      .map(r => {
-        if (!r.splits?.length) return r.tech_id === t.id ? r : null
-        const i = r.splits.findIndex(x => x.techId === t.id)
-        if (i < 0) return null
-        const part = r.splits[i]
-        const total = part.commission + part.tip
-        const before = r.splits.slice(0, i).reduce((sum, x) => sum + x.commission + x.tip, 0)
-        const paid = r.tech_amount - outstanding(r, 'tech')
-        const balance = Math.max(0, total - Math.max(0, paid - before))
-        return { ...r, tech_amount: total, tip: part.tip, balance }
-      }).filter(Boolean)
+      .flatMap(allocations).filter(r=>r.tech_id===t.id)
       .sort((a, b) => b.paid_at - a.paid_at)
       .map((r) => ({
         id: r.booking,
@@ -188,6 +179,7 @@ export async function technician(env, user, path, body, now) {
     check(b.start_at - now <= 7200000, 409, 'Chỉ cập nhật hành trình trong hai giờ trước ca.')
   if (action === 'started')
     check(b.start_at - now <= 15 * 60000, 409, 'Chỉ bắt đầu sớm tối đa 15 phút.')
+  if (action === 'started') await verifyStart(env,b,t.id,body.code,now)
   if (action === 'finished')
     check(now >= b.end_at, 409, 'Chưa hết thời lượng. Nếu kết thúc sớm hãy báo điều phối.')
   const row = {
@@ -218,14 +210,8 @@ export async function technician(env, user, path, body, now) {
   }
   const audit = record(user, stages[action], b.id, now)
   if (action === 'finished') {
-    check(members(b).length < 2 || body.payment === 'desk', 400, 'Quầy ghi thu đơn nhóm.')
-    check(['tech', 'desk'].includes(body.payment), 400, 'Xác nhận ai thu tiền.')
-    if (body.payment === 'tech') {
-      check(body.amount === b.price, 400, 'Số tiền thu phải bằng giá dịch vụ.')
-      store.save = (...writes) =>
-        save(...writes.map((w) => (w[0] === key ? [key, { ...row, paidAt: now }, true] : w)), audit)
-      await collect(env, b.id, { amount: body.amount, tip: body.tip, holder: 'tech' }, now)
-    } else await save([key, { ...row, deskCollection: true }, true], audit)
+    check(!body.payment || body.payment==='platform',400,'Chỉ chủ nền tảng thu tiền dịch vụ và tip.')
+    await save([key,{...row,awaitingOwner:true},true],audit)
   } else if (action === 'refused') {
     const holds = await store.query('holds', 'booking', 'EQUAL', b.id)
     await save([key, row, true], audit, ...holds.map(h => ['holds/' + h.id, null]))
@@ -235,9 +221,7 @@ export async function technician(env, user, path, body, now) {
     const message =
       action === 'refused'
         ? 'Spa đang phân công lại kỹ thuật viên.'
-        : action === 'finished' && body.payment === 'tech'
-          ? reviewReminder(row)
-          : stages[action]
+        : action === 'finished' ? 'Đã hoàn thành phần việc. Chỉ thanh toán cho chủ nền tảng.' : stages[action]
     await Promise.allSettled([
       deliver(env, 'owner', stages[action]),
       deliver(env, 'u-' + b.customer, members(b).length > 1 && action !== 'refused' ? t.name + ' · ' + message : message),

@@ -5,7 +5,7 @@ export async function trip(env, user, id, role, body, now) {
   const row = await env.store.get('bookings/' + id)
   check(
     row?.status === 'confirmed' &&
-      !row.paidAt &&
+      !row.paidAt && row.end_at > now &&
       !['offered', 'refused', 'finished'].includes(row.progress) &&
       row.progress,
     404,

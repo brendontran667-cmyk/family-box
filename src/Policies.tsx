@@ -16,7 +16,7 @@ export function Policies() {
     ],
     [
       t('Giá và thanh toán'),
-      t('Thanh toán trực tiếp sau buổi theo giá đã xác nhận. Tip tùy chọn. Mọi thay đổi dịch vụ hoặc chi phí cần được hai bên thống nhất trước.'),
+      t('Chỉ thanh toán cho chủ nền tảng sau buổi, gồm cả tip tùy chọn. Không trả cho KTV hoặc tiệm. Mọi thay đổi cần thống nhất trước.'),
     ],
     [
       t('Quyền riêng tư'),
@@ -36,7 +36,7 @@ export function Policies() {
         </details>
       ))}
       <small>
-        {t("Phiên bản 2026-12-v1 ·")} <a href={'tel:' + c.phone}>{c.phone}</a>
+        {t("Phiên bản 2026-12-v2 ·")} <a href={'tel:' + c.phone}>{c.phone}</a>
       </small>
     </section>
   )

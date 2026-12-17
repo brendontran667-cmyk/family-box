@@ -114,6 +114,7 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
     actions.push(action)
     return r.fulfill({ json: { active: action !== 'disable' } })
   })
+  await page.route('**/link-legacy',r=>r.fulfill({json:r.request().method()==='GET'?{available:true}:{count:2}}))
   let moved
   const day = new Date(Date.now() + 31 * 36e5).toISOString().slice(0, 10)
   const appointment = {
@@ -141,7 +142,7 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   })
   await page.route('**/bookings', (r) =>
     r.fulfill({
-      json: [{ ...appointment, change: moved, moveNotice: moved ? 'Đang chờ duyệt đổi giờ.' : '' }],
+      json: [{ ...appointment, payout:{bank:'Test Bank',account:'000012345',recipient:'Test'},startCodes:[{techId:1,name:'Mai',code:'012345',expires:Date.now()+60000}], change: moved, moveNotice: moved ? 'Đang chờ duyệt đổi giờ.' : '' }],
     }),
   )
   await page.route('**/identity', (r) => r.fulfill({ json: { id: user.localId, email } }))
@@ -158,6 +159,14 @@ test('customer registers, verifies, starts a session, signs out, requests a pass
   auth.verify()
   await click(page, 'Tôi đã xác nhận email')
   await expect(page.locator('.account').getByText(email, { exact: true })).toBeVisible()
+  await expect(page.getByText('012345',{exact:true})).toBeVisible()
+  await expect(page.getByText('000012345',{exact:true})).toBeVisible()
+  await page.locator('summary').filter({hasText:'Liên kết lịch cũ'}).click()
+  await page.getByLabel('Mã tài khoản cũ').fill('ABCDEF1234567890')
+  await page.getByLabel('Authenticator OTP').fill('001234')
+  await page.getByLabel(/Chuyển lịch một lần/).check()
+  await click(page,'Liên kết lịch cũ bằng OTP')
+  await expect(page.getByText(/Số lịch đã liên kết · 2/)).toBeVisible()
   await page.getByRole('dialog').getByText('Cài ứng dụng & thông báo').click()
   await click(page, 'Bật thông báo')
   await click(page, 'Gửi thông báo thử')
@@ -242,6 +251,11 @@ test('owner signs in through the email form and protected API before viewing ser
       json: req.url().endsWith('config') ? c : req.url().endsWith('identity') ? { email, role: 'owner' } : [],
     })
   })
+  let uploaded
+  await page.route(host+'/ops/appIcon',r=>{
+    if(r.request().method()==='POST')uploaded=r.request().postDataJSON()
+    return r.fulfill({json:{version:uploaded?1:0}})
+  })
   await page.goto(host + '/admin?view=services')
   await page.getByLabel('Email', { exact: true }).fill(email)
   await page.getByLabel('Mật khẩu', { exact: true }).fill('ExampleTestOnly')
@@ -255,6 +269,13 @@ test('owner signs in through the email form and protected API before viewing ser
   expect(c.staff[0].spas).toEqual([0])
   await click(page, 'Cài app & thông báo')
   await expect(page.getByText('Cài lên màn hình chính')).toBeVisible()
+  await click(page,'Cấu hình chung')
+  await expect(page.getByText(/KHÔNG CHUYỂN TIỀN/)).toBeVisible()
+  await click(page,'Giao diện')
+  page.once('dialog',d=>d.accept())
+  await page.locator('input[name=image]').first().setInputFiles('public/images/spa.webp')
+  await click(page,'Lưu biểu tượng')
+  await expect.poll(()=>Object.keys(uploaded?.images??{})).toEqual(['180','192','512'])
   await click(page, 'Nhật ký quản trị')
   await expect(page.getByText(/Thao tác thử/)).toBeVisible()
 })

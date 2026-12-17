@@ -203,7 +203,7 @@ export function observe(env, path, actor, now) {
         : path.endsWith('/collect')
           ? 'Đã thu tiền'
           : path.endsWith('/settle')
-            ? 'Đã đối soát'
+            ? (receipt?.settled_at?'Đã đối soát':'Ghi nhận chi trả một phần')
             : {
                 pending: 'Đã nhận yêu cầu đặt lịch',
                 confirmed: 'Đã xác nhận lịch',

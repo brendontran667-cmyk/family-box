@@ -59,7 +59,7 @@ test('KTV access, shifts, assignment, reminder, refusal, progress, payment and r
   await call('/identity', guest, {})
   const book = await call('/bookings', guest, {
     version: (await team()).version,
-    terms: '2026-12-v1',
+    terms: '2026-12-v2',
     requestKey: crypto.randomUUID(),
     mode: 'home',
     area: 'TP. Buôn Ma Thuột',
@@ -104,13 +104,25 @@ test('KTV access, shifts, assignment, reminder, refusal, progress, payment and r
   assert.equal(first.data.remindedStart, now + 300000)
   await reminders(clock, now)
   assert.equal((await store.snapshot(key)).time, first.time)
-  for (const step of ['travel', 'arrived', 'started']) await act(step)
+  for (const step of ['travel', 'arrived']) await act(step)
+  const codes=async()=> (await call('/bookings',guest)).data[0].startCodes
+  const [{code}]=await codes()
+  assert.match(code,/^[0-9]{6}$/)
+  await act('started',{code:'wrong'},400)
+  await act('started',{code})
+  await act('started',{code},409)
+  assert.deepEqual(await codes(),[])
   const cash = { payment: 'tech', amount: 480000, tip: 10000 }
   await act('finished', cash, 409)
   await store.commit([
     [key, { ...(await store.get(key)), start_at: now - 3601000, end_at: now - 1000 }],
   ])
-  await act('finished', cash)
+  assert.equal((await job()).phone,undefined)
+  assert.equal((await job()).place,null)
+  await act('finished',cash,400)
+  await act('finished',{payment:'platform'})
+  assert.equal((await team()).income.length,0)
+  assert.equal((await ops(id+'/collect',{holder:'platform',amount:480000,tip:10000})).status,200)
   await act('finished', cash, 409)
   assert.equal((await team()).income[0].amount, 336400)
   assert.equal((await team(undefined, 200, other)).income.length, 0)

@@ -34,7 +34,7 @@ import {
   type Search,
 } from './booking'
 import { Finder, Modal, Picker, Switch, titles, type Field } from './Controls'
-import { Guide, History, Results, Checkout, Cancel, Receipt } from './Schedule'
+import { groupSlotFits,type Slot, Guide, History, Results, Checkout, Cancel, Receipt } from './Schedule'
 import { Auth } from './Auth'
 import { EmailForm } from './EmailForm'
 import { Waitlist } from './Waitlist'
@@ -103,6 +103,7 @@ function readList<T>(key: string): T[] {
     return []
   }
 }
+import { Legacy } from './Legacy'
 const saved = 'familybox:favorites:v1'
 function Brand() {
   const fallback = import.meta.env.BASE_URL + 'lotus.svg'
@@ -145,7 +146,9 @@ export default function App() {
   const favoriteVersion = useRef(0)
   const [session, setSession] = useState<Session | null>(currentSession)
   const [bookings, setBookings] = useState<Booking[]>([])
-  const favoriteTechs = useFavoriteTechs(session)
+  const [syncId,syncNow]=useState(0)
+  const [network,setNetwork]=useState(navigator.onLine?'':'offline')
+  const favoriteTechs = useFavoriteTechs(session,syncId)
   const [prompt,setPrompt]=useState<Booking>()
   const prompted=useRef(new Set<string>())
   const checkedAt=useRef(0)
@@ -259,7 +262,44 @@ export default function App() {
     return () => {
       favoriteVersion.current++
     }
-  }, [session])
+  }, [session,syncId])
+  useEffect(()=>{
+    let seq=0
+    const offline=()=>{seq++;setNetwork('offline')}
+    const refreshData=async()=>{
+      if(!navigator.onLine)return offline()
+      const id=++seq
+      setNetwork('checking')
+      try{
+        const [rows,availability]=await Promise.all([
+          session?api<Booking[]>('/bookings',session):Promise.resolve([]),
+          view==='review'?api<{version:number;slots:Slot[]}>('/availability',null,query):api('/health',null).then(()=>null)
+        ])
+        if(id!==seq)return
+        if(availability && (availability.version!==catalog.version || !availability.slots.some(s=>
+          s.hour===query.hour && groupSlotFits(s,query.partySize??1,query.mode) &&
+          s.options.some(o=>(query.techId==null || query.techId===o.techId) && (query.spaId==null || query.spaId===o.spaId))))){
+          setView('history')
+          setMessage(t('Giờ này không còn trống. Hãy kiểm tra lịch trước khi đặt lại.'))
+        }
+        setBookings(rows)
+        syncNow(n=>n+1)
+        setRefresh(n=>n+1)
+        setNetwork('')
+      }catch{if(id===seq)setNetwork('retry')}
+    }
+    const focus=()=>{if(navigator.onLine && !savingFavorite)syncNow(n=>n+1)}
+    window.addEventListener('offline',offline)
+    window.addEventListener('online',refreshData)
+    window.addEventListener('focus',focus)
+    if(network && navigator.onLine && network!=='retry')void refreshData()
+    return ()=>{
+      seq++
+      window.removeEventListener('offline',offline)
+      window.removeEventListener('online',refreshData)
+      window.removeEventListener('focus',focus)
+    }
+  },[session,view,query,savingFavorite])
   useEffect(() => {
     if (message) {
       const timer = setTimeout(() => setMessage(''), 2500)
@@ -392,7 +432,7 @@ export default function App() {
     setView('results')
   }
   async function save(payload?: object) {
-    if (!session || busy) return
+    if (!session || busy || network || !navigator.onLine) return
     setBusy(true)
     setError('')
     try {
@@ -443,6 +483,10 @@ export default function App() {
   )
   return (
     <div id="top">
+      {network && <div role="alert" style={{position:'fixed',bottom:0,left:0,right:0,zIndex:99999,background:'#763416',color:'white',padding:'12px',textAlign:'center'}}>
+        {network==='checking'?t('Đang kiểm tra lại lịch…'):t('Mất kết nối. Chưa thể gửi yêu cầu.')}
+        {network==='retry' && <button onClick={()=>window.dispatchEvent(new Event('online'))}>{t('Thử lại')}</button>}
+      </div>}
       <a className="skip-content" href="#noi-dung">{t("Đến phần đặt lịch")}</a>
       <header>
         <div className="wrap navbar">
@@ -495,7 +539,7 @@ export default function App() {
                 {t(theme.headline)}
                 {theme.emphasis && <><br /><em>{t(theme.emphasis)}</em></>}
               </h1>
-              <p>{[t(theme.intro), t(theme.note)].filter(Boolean).join(' · ')}</p>
+              <p>{[t(theme.intro), t(theme.note==='Thu tiền trực tiếp, tip tùy chọn.'?'Chỉ trả cho chủ nền tảng sau buổi, kể cả tip.':theme.note)].filter(Boolean).join(' · ')}</p>
               {canSearch && <Switch {...settings} />}
             </div>
             {canSearch && modeHasServices ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults({ ...query, hour: '' })} /> : <p className="notice">{canSearch ? t('Chưa có dịch vụ tại hình thức này.') : t("Spa chưa mở lịch đặt.")}</p>}
@@ -672,7 +716,7 @@ export default function App() {
               </>
             )}
           {session && view === 'review' && (
-            <Checkout booking={query} today={dates[0]} session={session} send={save} busy={busy} error={error} />
+            <Checkout booking={query} today={dates[0]} session={session} send={save} busy={busy || !!network} error={error} />
           )}
           {selected && view === 'booked' && (
             <Receipt contact={session?.email ? chatAbout : undefined} booking={selected} today={dates[0]} history={() => setView('history')} />
@@ -707,6 +751,7 @@ export default function App() {
                   {t("Cài ứng dụng & thông báo")}
                 </button>
               )}
+              {session.email && <Legacy session={session} key={session.id} done={()=>setRefresh(n=>n+1)}/>}
               <SavedTechs favorites={favoriteTechs} book={showResults}/>
               {catalog.bookingExtras && session.email && <Waitlist session={session} />}
               {loading ? (

@@ -39,8 +39,8 @@ type Option = {
   rating?: number
   count?: number
 }
-type Slot = { hour: string; options: Option[] }
-function groupSlotFits(slot: Slot, size: number, mode: Search['mode']) {
+export type Slot = { hour: string; options: Option[] }
+export function groupSlotFits(slot: Slot, size: number, mode: Search['mode']) {
   if (size <= 1) return true
   const bySpa = new Map<number | null, Set<number>>()
   for (const option of slot.options) {
@@ -112,9 +112,11 @@ export function Results({
           if (active) setData({ key, slots: [], error: e.message })
         })
     void load()
+    window.addEventListener('online',load)
     const timer = setInterval(load, 20000)
     return () => {
       active = false
+      window.removeEventListener('online',load)
       clearInterval(timer)
     }
   }, [key, managed, needSpa])
@@ -611,7 +613,7 @@ export function Checkout({
         </p>
       )}
       <p className="muted">
-        {catalog.brand} {t("lưu thông tin bạn gửi để liên hệ và điều phối dịch vụ. Đơn chờ duyệt được hủy miễn phí. Thanh toán trực tiếp sau buổi.")}
+        {catalog.brand} {t("lưu thông tin để điều phối. Đơn chờ duyệt được hủy miễn phí. Chỉ trả tiền dịch vụ và tip cho chủ nền tảng sau buổi.")}
       </p>
       <p className="notice">
         <Clock3 />
@@ -624,7 +626,7 @@ export function Checkout({
       )}
       <Policies />
       <label className="consent">
-        <input name="terms" type="checkbox" value="2026-12-v1" required /> {t("Tôi đồng ý điều khoản, chính sách hủy và việc xử lý thông tin đặt lịch.")}
+        <input name="terms" type="checkbox" value="2026-12-v2" required /> {t("Tôi đồng ý điều khoản, chính sách hủy và việc xử lý thông tin đặt lịch.")}
       </label>
       <button className="primary full" disabled={busy || quoting || (catalog.bookingExtras && (!quote || quoteKey !== quote.promoCode + ':' + quote.pointsUsed))}>
         {busy ? t('Đang gửi…') : t('Gửi yêu cầu đặt lịch')}
@@ -754,6 +756,11 @@ export function History({
         const active = ['pending', 'confirmed'].includes(b.status)
         return (
           <article key={b.id} className="appointment">
+            {b.startCodes?.filter(x=>x.expires>now).map(x=><p className="notice" key={x.techId}>
+              {t('Mã bắt đầu')} · {x.name} <strong>{x.code}</strong><br/>
+              {t('Chỉ đọc mã cho KTV khi bạn sẵn sàng bắt đầu.')}
+            </p>)}
+            {b.status==='confirmed' && !b.paidAt && !b.startCodes?.length && timestamp(b.day,b.hour)+b.duration*60000>now && b.progress!=='started' && <small>{t('Khi KTV đến, tải lại lịch để xem mã từ 15 phút trước giờ hẹn.')}</small>}
             {index === 0 && active && !past && <h3>{t("Lịch sắp tới")}</h3>}
             {b.status === 'confirmed' &&
               b.progress &&
@@ -763,16 +770,23 @@ export function History({
             <div className="order-state">
               <b>
                 {b.paidAt
-                  ? t('Hoàn thành · Đã thu trực tiếp')
+                  ? t('Hoàn thành · Đã thanh toán')
                   : past && active
                     ? b.status === 'pending'
                       ? t('Hết hạn')
-                      : t('Đã qua')
+                      : t('Chờ xác nhận thanh toán')
                     : b.expiredAt ? t('Hết hạn') : t(states[b.status])}
               </b>{' '}
               · #{b.id.slice(0, 8).toUpperCase()}
             </div>
             <Summary booking={b} today={today} />
+            {b.status==='confirmed' && !b.paidAt && <div className="notice" style={{overflowWrap:'anywhere'}}>
+              <strong>{t('Chỉ trả cho chủ nền tảng sau buổi, kể cả tip.')}</strong>
+              {b.payout ? <p>{b.payout.bank}<br/><b>{b.payout.account}</b><br/>{b.payout.recipient}<br/>
+                {money(b.price)} · {t('Nội dung chuyển khoản')} TN{b.id.slice(0,8).toUpperCase()}<br/>
+                {t('Nếu đã chuyển, chờ xác nhận. Không chuyển lần hai.')}</p> :
+                <p>{t('Liên hệ chủ nền tảng để nhận hướng dẫn thanh toán.')}</p>}
+            </div>}
             {active && !b.paidAt && b.progress && !(b.groupAssignments && b.groupAssignments.length > 1) && (
               <p className="notice">
                 {stageLabel(b.progress)}

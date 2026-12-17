@@ -12,7 +12,7 @@ Chủ spa chốt người trực chính, người thay thế, số điện tho�
 
 ## Cuối ca trực
 
-Đối chiếu mã đơn, tiền dịch vụ, tip, người thực thu và phiếu ghi thu. Với ca thu tại quầy, KTV đánh dấu chờ quầy thu. Quầy chỉ ghi thu khi đã nhận tiền. Nếu lệch, đối chiếu phiếu và số tiền người giữ bàn giao trước khi đánh dấu đối soát. Liệt kê các đơn chưa thu và các đơn cần đổi người vào sổ bàn giao. Tổng kết bốn chỉ số hằng ngày trong tab Tuần mở thử.
+Đối chiếu tiền thực nhận theo mã đơn. KTV chỉ báo hoàn thành. Chủ nền tảng nhận cả tiền dịch vụ và tip, sau đó ghi từng khoản chi trả kèm chứng từ.
 
 ## Khi website hoặc tài khoản quản trị gặp sự cố
 

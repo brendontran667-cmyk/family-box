@@ -50,7 +50,7 @@ test('migrate once, verify Firebase tokens, link legacy, book, collect, review a
   assert.equal((await call('/bookings', who)).data[0].id, legacyId)
   const b = {
     version: 0,
-    terms: '2026-12-v1',
+    terms: '2026-12-v2',
     requestKey: crypto.randomUUID(),
     mode: 'home',
     area: 'TP. Buôn Ma Thuột',
@@ -105,11 +105,12 @@ test('migrate once, verify Firebase tokens, link legacy, book, collect, review a
   ])
   assert.equal((await ops(id + '/collect', { amount: 480000, tip: 10000 })).status, 400)
   assert.equal(
-    (await ops(id + '/collect', { amount: 480000, tip: 10000, holder: 'spa' })).status,
+    (await ops(id + '/collect', { amount: 480000, tip: 10000, holder: 'platform' })).status,
     200,
   )
-  assert.equal((await store.get('receipts/' + id)).holder, 'spa')
-  assert.equal((await ops(id + '/settle', {})).status, 200)
+  assert.equal((await store.get('receipts/' + id)).holder, 'platform')
+  assert.equal((await ops(id+'/settle',{})).status,400)
+  assert.equal((await ops(id+'/settle',{party:'tech',amount:(await store.get('receipts/'+id)).tech_amount,reference:'CK1'})).status,200)
   assert.equal((await ops(id + '/settle', {})).status, 409)
   assert.equal(
     (await call('/bookings/' + id + '/review', who, { stars: 5, comment: 'Tốt' })).status,

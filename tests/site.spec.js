@@ -85,6 +85,12 @@ for (const width of [1440, 390]) {
       await modal.locator('.map').click({ position: { x: 135, y: 95 } })
       await expect(modal).toContainText('Đã ghim')
       await expect(modal.locator('.location-marker')).toBeVisible()
+      await modal.locator('.map').click({ position:{x:90,y:60} })
+      await button(modal,'Bỏ ghim').click()
+      await expect(modal.locator('.location-marker')).toHaveCount(0)
+      await page.evaluate(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_,fail)=>fail()}}))
+      await button(modal,'Vị trí của tôi').click()
+      await expect(modal).toContainText('Không lấy được vị trí')
     } else await expect(modal.locator('.map')).toHaveCount(0)
     if (width === 1440) {
       await expect
@@ -99,6 +105,14 @@ for (const width of [1440, 390]) {
         )
         .toBeGreaterThan(1)
       if (process.env.SNAPSHOTS) await page.locator('.map').screenshot({ path: '.tmp/map.png' })
+    }
+    if(width===1440){
+      await page.context().setOffline(true)
+      await expect(page.getByText(/Mất kết nối/)).toBeVisible()
+      await expect(modal.locator('form.entry button.primary.full')).toBeDisabled()
+      await page.context().setOffline(false)
+      await expect(modal.locator('form.entry button.primary.full')).toBeEnabled()
+      await expect(modal.getByLabel(/Địa chỉ tại/)).toHaveValue('Đơn kiểm thử tự hủy')
     }
     await snap(page, width + '-review')
     await modal.getByRole('checkbox', { name: /đồng ý/i }).check()

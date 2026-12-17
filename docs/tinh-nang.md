@@ -38,7 +38,7 @@ Thông báo hiển thị trạng thái chung. Chạm vào thông báo để mở
 | Lịch của tôi, trạng thái, đặt lại, hủy | Dùng được theo tài khoản. Lịch quá khứ hiển thị tối đa 30 ngày sau buổi. |
 | Đổi lịch | Giữ giờ cũ đến khi duyệt. Giờ mới được kiểm tra lúc gửi và khi duyệt. Không tự giữ chỗ mới. |
 | Phí hủy | Đơn chờ duyệt miễn phí. Đã xác nhận, trên 120 phút miễn phí, 30–120 phút dự kiến 20%, dưới 30 phút dự kiến 50%. Không tự thu. |
-| Thanh toán, tip, đánh giá | Thu trực tiếp sau buổi, tip tự nguyện. Đánh giá một lần cho đơn đã ghi thu trong 30 ngày. |
+| Thanh toán, tip, đánh giá | Chủ nền tảng thu sau buổi, tip tự nguyện. Đánh giá một lần cho đơn đã ghi thu trong 30 ngày. |
 
 ## Chủ spa
 
@@ -52,7 +52,7 @@ Thông báo hiển thị trạng thái chung. Chạm vào thông báo để mở
 | Lịch làm việc | Ca tuần, ca theo ngày, ngày nghỉ. Đổi ca không tự hủy lịch đã xác nhận. |
 | Cấu hình | Sửa thương hiệu, giờ, bước giờ, mở lịch, thời gian chờ, chia doanh thu và quy tắc hủy. Hiện mở lịch 7 ngày, bước 30 phút. |
 | Giao diện | Logo, ảnh bìa, nội dung, font, màu, ảnh dịch vụ, spa và KTV, xem trước. Biểu tượng cài trên máy dùng thiết kế TN Spa riêng. |
-| Doanh thu, công nợ | Ghi thu một lần, chọn bên giữ tiền, tip, chia tiền, hạn 7 ngày, xác nhận đã đối soát đủ, lọc tháng, spa, KTV, xuất CSV. Phiếu cũ thiếu người thu được loại khỏi tổng nợ. Không chuyển tiền tự động. |
+| Doanh thu, công nợ | Chủ nền tảng ghi thu một lần, tip, chia tiền, hạn 7 ngày, xác nhận đã đối soát đủ, lọc tháng, spa, KTV, xuất CSV. Phiếu cũ thiếu người thu được loại khỏi tổng nợ. Không chuyển tiền tự động. |
 | Đánh giá | Xem điểm, nhận xét theo tháng thu, spa, KTV. |
 | Nhật ký | Tối đa 200 thao tác gần nhất trong 30 ngày. Chỉ chủ spa xem qua API. |
 | Email lịch hẹn | Đã tích hợp Resend. Chờ cấu hình RESEND_API_KEY và RESEND_FROM trong Firebase Functions. Không ảnh hưởng email xác minh, đặt lại mật khẩu hay Web Push. |
@@ -64,15 +64,15 @@ Thông báo hiển thị trạng thái chung. Chạm vào thông báo để mở
 3. Cài trên điện thoại rồi bật thông báo phân công. Thử gửi thông báo ngay trong ứng dụng.
 4. Nhận ca hoặc nhập lý do từ chối để trả về danh sách chờ điều phối. Chủ spa cần phân lại hoặc báo khách.
 5. Sau khi nhận ca, dùng **Gọi khách** và **Chỉ đường**. Địa chỉ nhà và số điện thoại được ẩn khi hoàn thành hoặc sau giờ kết thúc một giờ.
-6. Cập nhật di chuyển, đến nơi và bắt đầu. Ca tại spa bỏ qua bước di chuyển.
-7. Sau giờ kết thúc, xác nhận tiền dịch vụ và tip hoặc chọn để quầy ghi thu. Chủ spa xử lý trường hợp sai giá hoặc kết thúc sớm.
+6. Cập nhật di chuyển, đến nơi rồi nhập mã 6 số từ lịch của khách để bắt đầu. Mỗi KTV có mã riêng. Chủ nền tảng có thể xác nhận ngoại lệ kèm lý do. Ca tại spa bỏ qua bước di chuyển.
+7. KTV xác nhận hoàn thành. Chủ nền tảng nhận tiền và ghi thu.
 8. Xem hoa hồng, tip theo tháng thu, tiền phải nộp và chờ nhận của mọi tháng. Chủ spa xác nhận đối soát.
 9. Đăng ký ca riêng, nghỉ hoặc trở về lịch tuần trong 60 ngày tới. Thay đổi có hiệu lực khi lưu, hệ thống chặn ca xung đột với lịch đã phân.
 10. Hệ thống kiểm tra ca sắp đến trong vòng một giờ, khi chưa bắt đầu đi. Lời nhắc phụ thuộc tác vụ định kỳ, kết nối mạng và quyền thông báo, có thể đến trễ. Luôn kiểm tra mục **Ca làm**.
 
 ## Phạm vi hiện tại
 
-Chưa có cổng riêng cho điều phối viên hoặc chủ tiệm đối tác. Chưa có đặt nhóm, thẻ thành viên, tích điểm, voucher, thanh toán trực tuyến hay theo dõi hành trình trực tiếp.
+Có cổng đối tác /partner, đặt nhóm, tích điểm, mã ưu đãi và chia sẻ hành trình. Chưa có thẻ thành viên hoặc cổng thanh toán tự động.
 
 ## Tài liệu cài đặt
 

@@ -8,7 +8,7 @@ Thông báo trình duyệt dùng Firebase Cloud Messaging (FCM); token được 
 
 [Đặt lịch](https://tn-spa-bmt-667.web.app/) · [Duyệt đơn dành cho chủ sở hữu](https://tn-spa-bmt-667.web.app/admin)
 
-Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ chủ sở hữu duyệt**. Khách thanh toán trực tiếp sau buổi. FamilyBox không xử lý chuyển khoản hay thanh toán thẻ, email lịch hẹn có thể bật qua Resend.
+Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ chủ sở hữu duyệt**. Khách trả tiền dịch vụ và tip cho chủ nền tảng sau buổi. FamilyBox không xử lý chuyển khoản hay thanh toán thẻ, email lịch hẹn có thể bật qua Resend.
 
 ## Vận hành giai đoạn 4
 
@@ -16,7 +16,7 @@ Khách gửi yêu cầu massage tại nhà hoặc tại spa. Mỗi đơn **chờ
 - Bước đặt lịch ở Buôn Ma Thuột là 30 phút. Các tâm vùng là mốc phục vụ tham khảo. Kiểm tra tâm, bán kính và điểm xuất phát thực của từng người trước khi dựa vào thứ tự khoảng cách.
 - Khách xem chính sách ở chân trang và phải tích đồng ý khi đặt. Đơn lưu thời điểm, phiên bản điều khoản và quy tắc hủy. Khi sửa nội dung, đồng bộ phiên bản ở giao diện và API.
 - **Lịch hẹn của tôi → Đổi lịch** giữ nguyên giờ cũ đến khi chủ spa chấp thuận. Đơn chờ duyệt vẫn cần được xác nhận riêng. Không giữ chỗ mới trong lúc chờ. Kiểm tra yêu cầu trước giờ cũ và trước hạn đặt của giờ mới.
-- Khi ghi thu, chọn bên giữ tiền. **Doanh thu** tính số còn chuyển cho các bên khác bằng tổng thu cả tip trừ phần người thu được hưởng. Hạn đối soát mặc định là 7 ngày sau thu. Xác nhận khi đã chuyển đủ, mỗi phiếu đối soát một lần. Phiếu cũ thiếu người thu được loại khỏi tổng công nợ. CSV có người thu, số còn chuyển, hạn và ngày đối soát.
+- **Cấu hình chung → Tài khoản nhận tiền** chỉ hiển thị mẫu cho chủ nền tảng khi chưa bật. Kiểm tra ngân hàng, số tài khoản, người nhận rồi lưu. Khách có lịch đã xác nhận và chưa thanh toán sẽ thấy thông tin chuyển khoản. Chủ nền tảng ghi thu một lần trong **Điều phối lịch hẹn**, sau đó vào **Doanh thu** để ghi từng khoản trả kèm chứng từ cho tiệm và từng KTV. Hạn đối soát là 7 ngày. Hệ thống tất toán khi đã trả đủ. Phiếu cũ giữ nguyên bên thu.
 - **Nhật ký quản trị** hiển thị tối đa 200 thao tác gần nhất trong 30 ngày, gồm cập nhật cấu hình, duyệt, hủy, đổi giờ, ghi thu, đối soát và lỗi gửi thư. Đây là giới hạn hiển thị.
 - Email nhắc đơn qua Resend hiện chưa được bật; email xác minh tài khoản do Firebase Authentication gửi. Có thể bật Resend sau khi cấu hình khóa và địa chỉ gửi đã xác minh. Khi bật, cần kiểm tra email cho các trạng thái lịch trước khi đưa vào vận hành.
 
@@ -40,7 +40,7 @@ Vào [Quản trị](https://tn-spa-bmt-667.web.app/admin) → **Giao diện**. B
 4. **Kỹ thuật viên** quản lý hồ sơ công khai, điện thoại nội bộ, kỹ năng, khu vực, tiệm, tỷ lệ và ca. Cần chọn cả khu vực của tiệm và tiệm tương ứng. Điểm xuất phát dùng để xếp theo khoảng cách đường thẳng đến ghim. Không theo dõi GPS trực tiếp. Sửa tên bằng cách chỉnh hồ sơ hiện tại. Với nhân sự mới, tạo hồ sơ mới.
 5. **Lịch làm việc** cho phép xem lịch theo ngày và sửa ca từng người. Ca riêng theo ngày thay thế ca tuần. Ngày nghỉ ưu tiên cao nhất. Việc đổi ca không hủy đơn đã duyệt. Quản trị viên cần kiểm tra lại các lịch đã hẹn khi thay đổi giờ làm.
 6. **Điều phối lịch hẹn** hiển thị các yêu cầu và cho phép tìm kiếm, lọc, duyệt, từ chối hoặc hủy. Xác minh điện thoại và thỏa thuận với khách trước khi duyệt hoặc hủy. Màn hình kiểm tra thay đổi sau mỗi 20 giây khi đang xem danh sách. Bấm **Tải lại** để cập nhật ngay.
-7. **Doanh thu** tổng hợp theo tháng thu tiền, có bộ lọc kỹ thuật viên và spa, xuất CSV, đối soát từng phiếu. Khi buổi đã kết thúc và thực thu tiền, nhập tip nếu có và xác nhận số tiền tại mục điều phối. Mỗi đơn chỉ ghi thu một lần. Đánh dấu đối soát khi đã thanh toán cho các bên. Nếu khách không sử dụng dịch vụ, chọn **Không thực hiện dịch vụ**.
+7. **Doanh thu** tổng hợp theo tháng thu tiền, có bộ lọc kỹ thuật viên và spa, xuất CSV, đối soát từng phiếu. Khi buổi đã kết thúc và thực thu tiền, nhập tip nếu có và xác nhận số tiền tại mục điều phối. Mỗi đơn chỉ ghi thu một lần. Ghi từng khoản thực trả kèm chứng từ. Nếu khách không sử dụng dịch vụ, chọn **Không thực hiện dịch vụ**.
 8. **Đánh giá** hiển thị nhận xét và điểm của khách theo tháng thu, tiệm và kỹ thuật viên. Mỗi tài khoản chỉ được đánh giá một lần cho mỗi đơn của mình đã ghi thu trong 30 ngày sau buổi. Khách khác chỉ xem điểm trung bình và số lượt của kỹ thuật viên khi chọn lịch.
 
 ### Xóa dịch vụ, kỹ thuật viên hoặc khu vực

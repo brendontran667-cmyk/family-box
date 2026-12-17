@@ -7,7 +7,7 @@ export const defaultTheme = {
   headline: 'Massage thư giãn',
   emphasis: 'theo cách của bạn',
   intro: 'Đặt tại nhà hoặc đến spa',
-  note: 'Thu tiền trực tiếp, tip tùy chọn.',
+  note: 'Chỉ trả cho chủ nền tảng sau buổi, kể cả tip.',
   servicesTitle: 'Dịch vụ nổi bật',
   font: 'serif',
   benefits: true,

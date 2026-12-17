@@ -88,7 +88,7 @@ export async function linkLegacy(env, ip, body, now, customer) {
   check(legacy && legacy.last_step >= 0 && legacy.last_step < step && !legacy.linked, 400, invalid)
   const rows = await env.store.query('bookings', 'customer', 'EQUAL', id)
   await env.store.save(
-    [doc, { ...legacy, linked: customer, last_step: step }],
+    [doc, { ...legacy, linked: customer, linked_step: step, last_step: -1 }],
     ...rows.map((b) => ['bookings/' + b.id, { ...b, customer }]),
   )
   return { count: rows.length }

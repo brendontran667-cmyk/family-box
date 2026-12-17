@@ -53,7 +53,7 @@ test('group shift, reassignment, rescheduling, collision, notifications, desk re
   await call('/identity', guest, {})
   const book = await call('/bookings', guest, {
     version: (await team()).version,
-    terms: '2026-12-v1',
+    terms: '2026-12-v2',
     requestKey: crypto.randomUUID(),
     mode: 'home',
     area: 'TP. Buôn Ma Thuột',
@@ -101,14 +101,18 @@ test('group shift, reassignment, rescheduling, collision, notifications, desk re
   const now = Date.now()
   await store.commit([[key,{...await store.get(key),start_at:now+1000,end_at:now+3601000}]])
   for (const token of [ana,other])
-    for (const action of ['accepted','arrived','started']) await act(action,token)
+    for (const action of ['accepted','arrived','started']) {
+      const codes=(await call('/bookings',guest)).data.find(b=>b.id===id).startCodes
+      await act(action,token,{code:codes[0]?.code})
+    }
   await store.commit([[key,{...await store.get(key),start_at:now-3601000,end_at:now-1000}]])
   await act('finished',other,{payment:'tech',amount:960000,tip:5},400)
-  for (const token of [ana,other]) await act('finished',token,{payment:'desk'})
+  for (const token of [ana,other]) await act('finished',token,{payment:'platform'})
   const collect = holder => ops(id+'/collect',{holder,amount:960000,tip:5})
   assert.equal((await collect('tech')).status,400)
-  assert.equal((await collect('spa')).status,200)
-  assert.equal((await collect('spa')).status,409)
+  assert.equal((await collect('spa')).status,400)
+  assert.equal((await collect('platform')).status,200)
+  assert.equal((await collect('platform')).status,409)
   assert.equal((await team()).income[0].amount,326403)
   assert.equal((await team(undefined,200,other)).income[0].amount,326402)
   const spa = {...c.staff[0],rooms:2,area:0,address:'Spa'}

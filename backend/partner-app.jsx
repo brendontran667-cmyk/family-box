@@ -1,3 +1,4 @@
+import {checkConnection} from './connection.js'
 import { useState, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
@@ -34,6 +35,7 @@ const avg = (rows) => (rows.length ? (sum(rows, 'stars') / rows.length).toFixed(
 const toggle = (array, id) => (array.includes(id) ? array.filter((x) => x !== id) : [...array, id])
 const image = (key) => (key?.startsWith('data:') ? key : '/media/' + key)
 async function api(body, path = 'api') {
+  if(body) checkConnection()
   const res = await fetch('/partner/' + path, {
     method: body ? 'POST' : 'GET',
     headers: { 'X-FamilyBox-Session': await tokenFor(), 'Content-Type': 'application/json' },
@@ -69,7 +71,7 @@ function Appointment({ b, run }) {
   const [tech, set] = useState(
     b.options.find((x) => x.techId === b.preferred)?.techId ?? b.options[0]?.techId,
   )
-  const [tip, setTip] = useState(0)
+
   const send = (action, data = {}) => run({ action, id: b.id, revision: b.updated_at, ...data })
   const change = b.change?.expiresAt > Date.now() ? b.change : null
   const pending = b.status === 'pending' && b.start_at > Date.now()
@@ -77,7 +79,7 @@ function Appointment({ b, run }) {
   const status = b.paidAt
     ? 'Đã thu'
     : due
-      ? 'Chờ thu'
+      ? 'Chờ chủ nền tảng thu'
       : pending
         ? 'Chờ duyệt'
         : {
@@ -173,27 +175,7 @@ function Appointment({ b, run }) {
           </div>
         </>
       )}
-      {due && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (confirm('Quầy đã thu ' + money(b.price + tip) + ' gồm tiền tip?'))
-              send('collect', { amount: b.price, tip })
-          }}
-        >
-          <label>
-            Tip cho KTV (đ)
-            <input
-              type="number"
-              min="0"
-              max="100000000"
-              value={tip}
-              onChange={(e) => setTip(Number(e.target.value))}
-            />
-          </label>
-          <button className="primary">Ghi thu tại quầy · {money(b.price + tip)}</button>
-        </form>
-      )}
+      {due && <p>Chờ chủ nền tảng xác nhận thanh toán. Tiệm không thu tiền dịch vụ hoặc tip.</p>}
     </article>
   )
 }
@@ -206,8 +188,8 @@ function Orders({ data, run }) {
   const filterBy = {
     'Cần xử lý': (b) =>
       b.change?.expiresAt > now ||
-      (b.status === 'pending' && b.start_at > now) ||
-      (b.status === 'confirmed' && !b.paidAt && b.end_at <= now),
+      (b.status === 'pending' && b.start_at > now),
+    'Chờ nền tảng thu': b=>b.status==='confirmed' && !b.paidAt && b.end_at<=now,
     'Sắp tới': (b) => b.status === 'confirmed' && b.end_at > now,
     'Đã thu': (b) => b.paidAt,
     'Tất cả': () => true,
@@ -840,7 +822,8 @@ function Revenue({ data }) {
         'Tip',
         'Hoa hồng KTV',
         'Phí nền tảng',
-        'Tiệm thực nhận',
+        'Phần của tiệm',
+        'Tiệm đã nhận',
         'Bên thu',
         'Tiệm còn trả',
         'Tiệm còn nhận',
@@ -855,6 +838,7 @@ function Revenue({ data }) {
         r.tech_amount - r.tip,
         r.platform,
         r.spa_amount,
+        r.spa_amount-r.balances.spa,
         party[r.holder],
         due(r),
         r.balances.spa,
@@ -889,7 +873,8 @@ function Revenue({ data }) {
       <Metrics
         items={[
           [rows.length + ' đơn đã thu', money(sum(rows, 'amount'))],
-          ['Tiệm thực nhận', money(sum(rows, 'spa_amount'))],
+          ['Phần của tiệm', money(sum(rows, 'spa_amount'))],
+          ['Tiệm đã nhận',money(rows.reduce((sum,r)=>sum+r.spa_amount-r.balances.spa,0))],
           ['Hoa hồng KTV', money(sum(rows, 'tech_amount') - sum(rows, 'tip'))],
           ['Tiền tip', money(sum(rows, 'tip'))],
           ['Phí nền tảng', money(sum(rows, 'platform'))],

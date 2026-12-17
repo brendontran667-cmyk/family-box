@@ -53,7 +53,7 @@ export async function directory(env) {
   const profiles = new Map(
     customers.map((c) => [
       c.id,
-      { id: c.id, email: c.email, name: '', phone: '', visits: 0, sales: 0, last: 0 },
+      { id: c.id, email: c.email, name: '', phone: '', cancelled:0, visits: 0, sales: 0, last: 0 },
     ]),
   )
   for (const b of bookings) {
@@ -61,7 +61,8 @@ export async function directory(env) {
     if (!c) continue
     if (b.created_at >= c.last)
       Object.assign(c, { name: b.name, phone: b.phone, last: b.created_at })
-    if (b.paidAt) {
+    if (b.status==='cancelled') c.cancelled++
+    else if (b.paidAt) {
       c.visits++
       c.sales += b.price
     }

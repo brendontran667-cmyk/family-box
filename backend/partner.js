@@ -1,7 +1,7 @@
 import { check, limit } from './auth.js'
 import { field, settings, saveSettings, toMinutes } from './business.js'
 import { nextId } from './records.js'
-import { list, decide, collect } from './orders.js'
+import { list, decide } from './orders.js'
 import { move, observe } from './phase4.js'
 import { working } from './matching.js'
 import { outstanding } from './settlements.js'
@@ -321,8 +321,7 @@ export async function partner(env, user, body, now, push = false) {
   }
   check(body.revision === b.updated_at, 409, 'Lịch đã thay đổi. Hãy tải lại.')
   observe(env, '/partner/' + id + '/' + action, user.email, now)
-  if (action === 'collect')
-    return collect(env, id, { holder: 'spa', tip: body.tip, amount: body.amount }, now)
+  check(action !== 'collect',403,'Chỉ chủ nền tảng ghi thu.')
   if (action === 'move') return move(env, id, null, { approve: body.approve, ref: body.ref }, now)
   if (action === 'confirmed' || action === 'declined') {
     if (action === 'confirmed')

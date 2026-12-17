@@ -1,3 +1,5 @@
+import {checkConnection} from './connection.js'
+import { OwnerSettings } from './OwnerSettings.jsx'
 import { initialAdminView } from './admin-view.js'
 import { reviewRows, summarize, ranking } from './review-stats.js'
 import { TripMap } from '../src/TripMap'
@@ -102,6 +104,7 @@ const state = (b) =>
         ? 'due'
         : b.status
 async function api(path, body) {
+  if(body) checkConnection()
   const headers = {}
   if (auth) headers['X-FamilyBox-Session'] = await tokenFor()
   if (body) headers['Content-Type'] = 'application/json'
@@ -129,8 +132,8 @@ function Metrics({ items }) {
   )
 }
 const holders = { tech: 'Kỹ thuật viên', spa: 'Spa', platform: 'Nền tảng' }
-import { outstanding, parties } from './settlements.js'
-const debt = (r) => Object.keys(parties).reduce((sum, p) => sum + outstanding(r, p), 0)
+import { allocations, techKey, overdue, outstanding, parties } from './settlements.js'
+const debt = (r) => r.allocated ? r.balance : Object.keys(parties).reduce((sum, p) => sum + outstanding(r, p), 0)
 function Audit() {
   const [data, show] = useState(null)
   useEffect(() => {
@@ -217,8 +220,8 @@ function Assign({ c, v, busy, action }) {
     </details>
   )
 }
-function Card({ b, c, action, busy }) {
-  const [holder, hold] = useState(auth ? '' : 'spa')
+function Card({ owner,b, c, action, busy }) {
+  const holder = 'platform'
   const [tip, setTip] = useState(0)
   const options = b.options || []
   const [picked, select] = useState(null)
@@ -247,6 +250,12 @@ function Card({ b, c, action, busy }) {
       {b.status === 'confirmed' && b.progress && !['offered', 'finished'].includes(b.progress) && (
         <TripMap request={() => api('trip/' + b.id)} />
       )}
+      {owner && b.status==='confirmed' && !b.paidAt && (b.groupAssignments?.length ? b.groupAssignments : [{techId:b.techId,name:b.technician}]).map(x=>
+        (x.techId===b.techId?b.progress:b.teamProgress?.[x.techId]?.stage)==='arrived' &&
+        <button key={x.techId} className="alt" disabled={busy} onClick={()=>{
+          const reason=prompt('Chỉ dùng khi khách đã đồng ý nhưng không lấy được mã. Nhập lý do để ghi nhật ký (5–180 ký tự).')
+          if(reason) action('start-exception',{id:b.id,revision:b.updated_at,techId:x.techId,reason})
+        }}>Bắt đầu ngoại lệ · {x.name}</button>)}
       {b.groupAssignments?.length > 1 && <ul>{b.groupAssignments.map((x,i) => {
         const stage = b.paidAt ? 'finished' : i ? b.teamProgress?.[x.techId]?.stage : b.progress
         return <li key={x.techId}>{x.name} · {({accepted:'Đã nhận',travel:'Đang đi',arrived:'Đã đến',started:'Đang làm',finished:'Hoàn thành'})[stage] || 'Chờ nhận'}</li>
@@ -260,7 +269,7 @@ function Card({ b, c, action, busy }) {
               travel: 'Đang di chuyển',
               arrived: 'Đã đến',
               started: 'Đang thực hiện',
-              finished: b.deskCollection && !b.paidAt ? 'Hoàn thành · Chờ quầy thu' : 'Hoàn thành',
+              finished: !b.paidAt ? 'Hoàn thành · Chờ chủ nền tảng thu' : 'Hoàn thành',
               refused: 'Cần phân lại',
             }[b.progress]
           }
@@ -368,7 +377,7 @@ function Card({ b, c, action, busy }) {
                         {[
                           x.name,
                           c.spas[x.spaId]?.name,
-                          x.km == null ? '' : x.km.toFixed(1) + ' km',
+                          x.km == null ? '' : x.km.toFixed(1) + ' km đường thẳng',
                         ]
                           .filter(Boolean)
                           .join(' · ')}
@@ -404,13 +413,13 @@ function Card({ b, c, action, busy }) {
           </div>
         </form>
       )}
-      {status === 'due' && (
+      {owner && status === 'due' && (
         <form
           onSubmit={(e) => {
             e.preventDefault()
             if (
               confirm(
-                'Xác nhận đã nhận trực tiếp ' +
+                'Xác nhận chủ nền tảng đã nhận ' +
                   money(b.price + tip) +
                   ' cho đơn #' +
                   short(b.id) +
@@ -421,21 +430,7 @@ function Card({ b, c, action, busy }) {
           }}
         >
           <div className="row">
-            {auth && (
-              <label>
-                Người thu tiền
-                <select required value={holder} onChange={(e) => hold(e.target.value)}>
-                  <option value="" disabled>
-                    Chọn người thu
-                  </option>
-                  {Object.entries(holders).filter(([k]) => k !== "tech" || !(b.groupSize > 1)).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <p>Chủ nền tảng nhận toàn bộ tiền dịch vụ và tip. Chỉ xác nhận khi đã nhận đủ.</p>
             <label>
               Tip cho kỹ thuật viên (đồng)
               <input
@@ -468,7 +463,7 @@ function Card({ b, c, action, busy }) {
     </article>
   )
 }
-function Orders({ rows, c, action, busy }) {
+function Orders({ owner,rows, c, action, busy }) {
   const [filter, setFilter] = useState('open'),
     [text, setText] = useState(''),
     [day, setDay] = useState('')
@@ -538,7 +533,7 @@ function Orders({ rows, c, action, busy }) {
       {list.map((b) => (
         <div key={b.id}>
           {state(b) === 'pending' && b.created_at && <small>Đã chờ {Math.max(0, Math.floor((now - b.created_at) / 60000))} phút · {now - b.created_at >= 900000 ? 'Ưu tiên liên hệ khách' : 'Chờ điều phối'}</small>}
-          <Card {...{ b, c, action, busy }} />
+          <Card owner={owner} {...{ b, c, action, busy }} />
         </div>
       ))}
       {!list.length && <Blank text="Chưa có đơn phù hợp" />}
@@ -624,7 +619,7 @@ function download(rows, month, brand) {
       'Mã đơn',
       'Dịch vụ',
       'Khu vực',
-      'Kỹ thuật viên',
+      'Kỹ thuật viên', 'Mã KTV', 'Phân bổ nhóm',
       'Tiệm',
       'Dịch vụ (đ)',
       'Tip',
@@ -632,7 +627,7 @@ function download(rows, month, brand) {
       'Spa',
       brand,
       'Người thu',
-      'Còn phải chuyển',
+      'Còn chuyển (dòng nhóm chỉ tính phần KTV)',
       'Hạn đối soát',
       'Ngày đối soát',
       'Đã đối soát',
@@ -642,7 +637,7 @@ function download(rows, month, brand) {
       r.booking,
       r.service,
       r.area,
-      r.tech,
+      r.tech, r.tech_id, r.allocated?'Có':'',
       r.venue,
       r.amount,
       r.tip,
@@ -718,8 +713,10 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
   const [tech, T] = useState(''),
     [spa, S] = useState('')
   const source = reviews ? reviewRows(records) : records
-  const rows = source.filter(
-    (r) => (!tech || r.tech === tech) && (!spa || r.venue === spa) && (!reviews || r.stars),
+  const people = reviews ? source : source.flatMap(allocations)
+  const options = new Map(people.filter(r=>r.tech).map(r=>[techKey(r),r]))
+  const rows = (tech ? people : source).filter(
+    (r) => (!tech || techKey(r) === tech) && (!spa || r.venue === spa) && (!reviews || r.stars),
   )
   const sum = (key) => rows.reduce((n, r) => n + r[key], 0)
   const unique = (k) =>
@@ -741,7 +738,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
         />
         <select aria-label="Kỹ thuật viên" value={tech} onChange={(e) => T(e.target.value)}>
           <option value="">Tất cả kỹ thuật viên</option>
-          {unique('tech')}
+          {Array.from(options,([k,r])=><option key={k} value={k}>{r.tech}{r.tech_id!=null?' · #'+r.tech_id:''}</option>)}
         </select>
         <select aria-label="Tiệm" value={spa} onChange={(e) => S(e.target.value)}>
           <option value="">Tất cả tiệm</option>
@@ -751,7 +748,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
           <button
             className="alt"
             disabled={!rows.length}
-            onClick={() => download(rows, month, brand)}
+            onClick={() => download(rows.flatMap(allocations), month, brand)}
           >
             Xuất CSV
           </button>
@@ -763,7 +760,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
         <>
           <p className="note">
             Theo ngày thu tiền tại Việt Nam. Phần {brand} chưa trừ chi phí. Đối soát là ghi nhận nội
-            bộ, không chuyển tiền.
+            bộ, không chuyển tiền. Khi lọc KTV hoặc xuất CSV, phiếu nhóm chia theo từng người. Chọn đúng người nhận khi ghi khoản trả KTV. Bỏ lọc để đối soát toàn phiếu.
           </p>
           <Metrics
             items={[
@@ -778,7 +775,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
           <h2>
             {auth && (
               <>
-                Còn phải chuyển{' '}
+                {tech?'Còn chuyển (đơn nhóm chỉ tính phần KTV)':'Còn phải chuyển'}{' '}
                 {money(rows.filter((r) => !r.settled_at).reduce((n, r) => n + debt(r), 0))} · chỉ
                 tính phiếu có người thu.{' '}
               </>
@@ -801,7 +798,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                 {r.splits?.length ? r.splits.map(x => x.name + " nhận " + money(x.commission + x.tip) + " (tip " + money(x.tip) + ")").join(" · ") : r.tech + " nhận " + money(r.tech_amount)} · Spa {money(r.spa_amount)} · {brand}{' '}
                 {money(r.platform)}
               </small>
-              {auth && !r.settled_at && debt(r) > 0 && (
+              {auth && !r.allocated && !r.settled_at && debt(r) > 0 && (
                 <details>
                   <summary>Ghi nhận chuyển từng phần</summary>
                   <form
@@ -810,7 +807,8 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                       const f = new FormData(e.currentTarget)
                       if (confirm('Ghi nhận khoản tiền thực tế đã chuyển?'))
                         action(r.booking + '/settle', {
-                          party: f.get('party'),
+                          party: String(f.get('party')).split(':')[0],
+                          techId: String(f.get('party')).includes(':') ? Number(String(f.get('party')).split(':')[1]) : undefined,
                           amount: Number(f.get('amount')),
                           reference: f.get('reference'),
                         })
@@ -819,8 +817,10 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                     <label>
                       Bên nhận
                       <select name="party">
+                        {r.centralized && r.splits?.length>0 && allocations(r).filter(x=>x.balance>0).map(x=>
+                          <option key={x.tech_id} value={'tech:'+x.tech_id}>{x.tech} · #{x.tech_id} · còn {money(x.balance)}</option>)}
                         {Object.keys(parties)
-                          .filter((p) => outstanding(r, p) > 0)
+                          .filter((p) => outstanding(r, p) > 0 && !(p==='tech' && r.centralized && r.splits?.length))
                           .map((p) => (
                             <option key={p} value={p}>
                               {holders[p]} · còn {money(outstanding(r, p))}
@@ -840,13 +840,13 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                   </form>
                 </details>
               )}
-              {r.transfers?.map((t) => (
+              {!r.allocated && r.transfers?.map((t) => (
                 <p key={t.reference}>
-                  {localDate(t.at)} · {holders[r.holder]} → {holders[t.party]} · {money(t.amount)} ·{' '}
+                  {localDate(t.at)} · {holders[r.holder]} → {holders[t.party]} {t.techId!=null && r.splits?.find(x=>x.techId===t.techId)?.name} · {money(t.amount)} ·{' '}
                   {t.reference}
                 </p>
               ))}
-              <div className="row">
+              {r.allocated ? <p>Còn trả KTV {money(r.balance)} {r.balance>0 && r.due<Date.now()?'· Quá hạn':''}</p> : <div className="row">
                 {auth && (
                   <p>
                     {r.holder
@@ -855,14 +855,14 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                         (r.settled_at ? 'Đã chuyển ' : 'Cần chuyển cho các bên còn lại ') +
                         money(r.settled_at ? r.amount + r.tip - r[parties[r.holder]] : debt(r)) +
                         ' · ' +
-                        (!r.settled_at && r.due < Date.now() ? 'Quá hạn ' : 'Hạn ') +
+                        (overdue(r,Date.now()) ? 'Quá hạn ' : 'Hạn ') +
                         localDate(r.due)
                       : 'Phiếu cũ chưa ghi người thu'}
                   </p>
                 )}
                 {r.settled_at ? (
                   <span className="badge">Đã đối soát · {localDate(r.settled_at)}</span>
-                ) : (
+                ) : r.centralized ? <small>Ghi từng khoản đã trả để tất toán.</small> : (
                   <button
                     disabled={busy}
                     onClick={() =>
@@ -873,7 +873,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
                     Đánh dấu đã đối soát
                   </button>
                 )}
-              </div>
+              </div>}
             </article>
           ))}
         </>
@@ -1162,6 +1162,7 @@ function Panel() {
         {error && <p role="alert">{error}</p>}
         {c &&
           (view === 'appearance' ? (
+            <>{auth && access?.role==='owner' && <OwnerSettings api={api} kind="appIcon"/>}
             <Appearance
               navigate={navigate}
               key={c.version}
@@ -1181,6 +1182,7 @@ function Panel() {
                 window.scrollTo(0, 0)
               }}
             />
+            </>
           ) : editing ? (
             <Editor
               locate={(address) => api('locate', { address })}
@@ -1219,7 +1221,7 @@ function Panel() {
                   </p>
                 )}
               {access?.role==='partner' && <p className="note"><a href="/partner">Mở cổng đối tác để quản lý tiệm, KTV và doanh thu</a></p>}
-              {view === 'orders' && <Orders {...{ c, rows, action, busy }} />}
+              {view === 'orders' && <Orders owner={access?.role==='owner'} {...{ c, rows, action, busy }} />}
               {view === 'calendar' && <Calendar {...{ c, rows, edit: start }} />}
               {['revenue', 'reviews'].includes(view) && (
                 <Report
@@ -1227,6 +1229,7 @@ function Panel() {
                   {...{ records, month, setMonth, action, busy, reviews: view === 'reviews' }}
                 />
               )}
+              {setting && auth && access?.role==='owner' && <OwnerSettings api={api} kind="payout"/>}
               {setting && (
                 <>
                   <p className="note">

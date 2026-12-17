@@ -1,3 +1,4 @@
+import { guestCodes } from './start.js'
 import { submitReview } from './quality.js'
 import { timestamp, services } from '../src/booking.ts'
 import { check, limit } from './auth.js'
@@ -34,11 +35,15 @@ export async function list(env, customer, now, all = false) {
       : await env.store.query('bookings', 'end_at', 'GREATER_THAN', now - 30 * 86400000)
     const recent = rows.filter((row) => row.end_at > now - 30 * 86400000 ||
       (customer && (row.remindDay || row.reminderSentAt > now - 7 * 86400000)))
-    if (customer)
-      return recent
+    if (customer){
+      const payout=recent.some(b=>b.status==='confirmed' && !b.paidAt)?await env.store.get('system/payout'):null
+      return Promise.all(recent
         .sort((a, b) => b.created_at - a.created_at)
         .slice(0, 100)
-        .map((row) => forGuest(row, now))
+        .map(async row => ({...forGuest(row, now),
+          ...(payout?.enabled && row.status==='confirmed' && !row.paidAt ? {payout:{bank:payout.bank,account:payout.account,recipient:payout.recipient}}:{}),
+          startCodes:await guestCodes(env,row,now)})))
+    }
     const selected = all
       ? recent.sort((a, b) => b.start_at - a.start_at)
       : recent
@@ -173,7 +178,7 @@ export async function create(env, customer, b, now) {
     400,
     'Thiếu mã yêu cầu.',
   )
-  if (env.store) check(b.terms === '2026-12-v1', 400, 'Hãy đọc và đồng ý điều khoản mới nhất.')
+  if (env.store) check(b.terms === '2026-12-v2', 400, 'Hãy đọc và đồng ý điều khoản mới nhất.')
   const mine = env.store ? await forCustomer(env.store, customer) : null
   const previous = async () => {
     if (mine) {
@@ -671,14 +676,15 @@ export async function collect(env, id, body, now) {
   const day = new Date(now + 7 * 3600000).toISOString().slice(0, 10)
   if (env.store) {
     const holder = body.holder
-    check(['tech', 'spa', 'platform'].includes(holder), 400, 'Người giữ tiền không hợp lệ.')
+    check(holder==='platform',400,'Chỉ chủ nền tảng nhận tiền dịch vụ và tip.')
     const members = b.groupAssignments ?? []
-    check(members.length < 2 || holder !== 'tech', 400, 'Đơn nhóm do quầy ghi thu một lần.')
+
     const splits = members.length > 1 ? members.map(({ techId, name }, i) => ({
       techId, name, commission: share(tech, members.length, i), tip: share(body.tip, members.length, i),
     })) : []
     const receipt = {
       splits,
+      centralized:true,
       holder,
       due: now + 7 * 86400000,
       booking: id,
@@ -702,7 +708,7 @@ export async function collect(env, id, body, now) {
       spa_amount: spa,
       platform: b.price - tech - spa,
       ...(b.returnFee != null ? { returnFee: b.returnFee } : {}),
-      settled_at: null,
+      settled_at: tech + body.tip + spa === 0 ? now : null,
     }
     const writes = [
       ['receipts/' + id, receipt, false],
@@ -756,6 +762,7 @@ export async function settle(env, id, now, body = {}) {
   if (env.store) {
     const r = await env.store.get('receipts/' + id)
     check(r && !r.settled_at, 409, 'Không có phiếu thu chưa đối soát.')
+    check(!r.centralized || body.party!==undefined,400,'Cần ghi từng khoản chuyển kèm chứng từ.')
     await env.store.save([
       'receipts/' + id,
       body.party !== undefined ? transfer(r, body, now) : { ...r, settled_at: now },

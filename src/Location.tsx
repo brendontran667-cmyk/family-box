@@ -72,7 +72,7 @@ export default function Location({
       return false
     }
     setNotice('')
-    change({ lat: +lat.toFixed(5), lng: +lng.toFixed(5) })
+    change({ lat, lng })
     return true
   }
   function locate() {

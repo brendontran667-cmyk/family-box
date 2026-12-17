@@ -32,7 +32,7 @@ test('paid spa visit, private reminders, rebooking, fee changes and financial re
   c = await ops('config',c)
   const days = dateOptions(Date.now(), 32)
   async function book(spaId, techId, token = guest) {
-    const body = {version:c.version,terms:'2026-12-v1',requestKey:crypto.randomUUID(),mode:'spa',spaId,techId,
+    const body = {version:c.version,terms:'2026-12-v2',requestKey:crypto.randomUUID(),mode:'spa',spaId,techId,
       price:500000,day:days[3],hour:'10:00',area:c.areas[0].name,service:0,duration:60,name:'Khách thử',phone:'0900000000',returnFee:0}
     const {id} = await request('/bookings',token,body,201)
     await ops(id,{status:'confirmed',techId,spaId})
@@ -44,7 +44,7 @@ test('paid spa visit, private reminders, rebooking, fee changes and financial re
   async function pay(id) {
     const key = 'bookings/'+id
     await store.commit([[key,{...await store.get(key),start_at:Date.now()-3601000,end_at:Date.now()-1000}]])
-    await ops(id+'/collect',{amount:500000,tip:10000,holder:'spa'})
+    await ops(id+'/collect',{amount:500000,tip:10000,holder:'platform'})
     const r = await store.get('receipts/'+id)
     return [r.tech_amount,r.spa_amount,r.platform]
   }

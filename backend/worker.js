@@ -1,3 +1,5 @@
+import { appAsset,ownerSettings } from './owner-settings.js'
+import { ownerStart } from './start.js'
 import { partner, proposals } from './partner.js'
 import { favoriteTechs } from './quality.js'
 import { authenticated, webConfig, saveCustomer } from './firebase.js'
@@ -85,6 +87,7 @@ export default {
         const store = env.store || firestore(env)
         env = { ...env, DB: undefined, BUCKET: photos(store), store }
       }
+      if(firebase && method==='GET' && path.startsWith('/install/'))return await appAsset(env.store,path)
       if (firebase && method === 'POST' && path === '/internal/ktv-reminders') {
         await authorizeClock(request)
         return reply(await reminders(env, now))
@@ -133,6 +136,14 @@ export default {
           403,
           'Tài khoản không có quyền thực hiện thao tác này.',
         )
+        if(firebase && ['/ops/payout','/ops/appIcon'].includes(path) && ['GET','POST'].includes(method)){
+          check(owner,403,'Chỉ dành cho chủ nền tảng.')
+          return reply(await ownerSettings(env.store,emailUser,path.slice(5),method==='POST'?await input(request,1800000):null,now))
+        }
+        if(firebase && path==='/ops/start-exception' && method==='POST'){
+          check(owner,403,'Chỉ chủ nền tảng được xác nhận ngoại lệ.')
+          return reply(await ownerStart(env.store,emailUser,await input(request),now))
+        }
         if(role?.role==='partner'){
           if(method==='POST') await env.store.begin()
           check((await settings(env)).spas.some(s=>s.active&&s.id===role.spaId),403,'Tiệm đã ngừng hoạt động.')
@@ -245,13 +256,21 @@ export default {
         }
         if (firebase && method === 'POST' && /^\/ops\/[0-9a-f-]{36}\/move$/.test(path)) {
           const id = path.split('/')[2]
-          await assertOrderScope(id)
           await env.store.begin()
+          await assertOrderScope(id)
+          if(!owner){
+            const active=await roleFor(env.store,emailUser.email)
+            check(active?.role===role.role && active.spaId===role.spaId,403,'Quyền đã thay đổi.')
+          }
           observe(env, path, emailUser.email, now)
           return reply(await move(env, id, null, await input(request), now))
         }
         if (firebase && method === 'POST') {
           await env.store.begin()
+          if(!owner){
+            const active=await roleFor(env.store,emailUser.email)
+            check(active?.role===role.role && active.spaId===role.spaId,403,'Quyền đã thay đổi.')
+          }
           observe(env, path, emailUser.email, now)
         }
         if (firebase && path === '/ops/identity' && method === 'GET')
@@ -445,6 +464,10 @@ export default {
         return reply(await saveCustomer(env.store, user, now))
       if (firebase && method === 'POST' && path === '/quote')
         return reply(await quoteBooking(env, user.id, await input(request), now))
+      if(firebase && method==='GET' && path==='/link-legacy'){
+        const pending=await env.store.query('legacy','last_step','GREATER_THAN',-1,30)
+        return reply({available:pending.some(x=>!x.linked)})
+      }
       if (firebase && method === 'POST' && path === '/link-legacy')
         return reply(await linkLegacy(env, ip, await input(request), now, user.id))
       if (firebase && method === 'POST' && path === '/bookings')

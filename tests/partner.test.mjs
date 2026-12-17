@@ -137,7 +137,7 @@ test('partner configuration, scoped staff, catalog, hours, permissions and revoc
     {
       ...q,
       version: (await read()).version,
-      terms: '2026-12-v1',
+      terms: '2026-12-v2',
       requestKey: crypto.randomUUID(),
       price: 345000,
       techId: 0,
@@ -167,8 +167,9 @@ test('partner configuration, scoped staff, catalog, hours, permissions and revoc
   await db.commit([
     [key, { ...(await db.get(key)), start_at: Date.now() - 3601000, end_at: Date.now() - 1000 }],
   ])
-  await act('collect', { amount: 345000, tip: 1000, holder: 'tech' })
-  await act('collect', { amount: 345000, tip: 1000 }, 409)
+  await act('collect', { amount: 345000, tip: 1000, holder: 'tech' },403)
+  await act('collect', { amount: 345000, tip: 1000 }, 403)
+  await ops(id+'/collect',{holder:'platform',amount:345000,tip:1000})
   await req('/bookings/' + id + '/review', guest, {
     stars: 4,
     techId: 0,
@@ -176,7 +177,7 @@ test('partner configuration, scoped staff, catalog, hours, permissions and revoc
     spaComment: 'for spa',
   })
   const view = await read()
-  assert.equal(view.income[0].holder, 'spa')
+  assert.equal(view.income[0].holder, 'platform')
   assert.equal(view.income[0].reviews[0].spaComment, 'for spa')
   assert.ok(!JSON.stringify(view).includes('private comment'))
   assert.equal((await api(undefined, 200, b)).income.length, 0)
