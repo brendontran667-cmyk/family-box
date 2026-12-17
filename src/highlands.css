@@ -1,0 +1,521 @@
+#top {
+  --dark: #173821;
+  --green: #234828;
+  --page-ink: var(--dark);
+  --page-link: #97411d;
+  --soft: #edf2e8;
+  --line: #e4dacb;
+  --rim: var(--line);
+  --page: #fffaf1;
+  background: var(--page);
+  color: var(--dark);
+}
+#top > header {
+  background: #fffaf1;
+  border-bottom: 1px solid var(--line);
+}
+#top .navbar .brand,
+#top header nav {
+  color: var(--dark);
+}
+#top .navbar nav [aria-current] {
+  border-bottom: 2px solid #b44c21;
+}
+#top .home-cover {
+  width: 100%;
+  max-width: none;
+}
+#top .home-cover:before {
+  inset: 0 0 46px;
+  border-radius: 0;
+  background:
+    linear-gradient(90deg, #fff8eb 4%, #fff8eb 24%, #fff8eb00 56%),
+    var(--hero-image, url(/images/highlands.jpg)) right var(--focus) / max(77%, 870px) auto
+      no-repeat,
+    #fff8eb;
+}
+.home-cover .intro {
+  padding: clamp(42px, 4vw, 80px) 0 clamp(42px, 5vw, 88px);
+}
+.home-cover .home-location {
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+.home-location svg {
+  color: #a0461b;
+}
+.home-cover .intro h1 {
+  font: 500 clamp(52px, 5.9vw, 96px)/1.04 var(--serif);
+  color: var(--dark);
+  letter-spacing: -0.05em;
+}
+.home-cover h1 em {
+  color: inherit;
+  font-weight: 450;
+}
+.home-cover .begin {
+  border-radius: 12px;
+  background: #ae451b;
+  color: white;
+  font: 550 19px var(--serif);
+  padding: 14px 25px;
+  margin-top: 26px;
+}
+.home-cover .begin:hover {
+  background: #823414;
+}
+.booking-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 15px;
+  background: var(--page);
+  border: 1px solid var(--rim);
+  border-radius: 18px;
+  box-shadow: 0 6px 18px #66341112;
+}
+.booking-strip .switch {
+  display: flex;
+  flex-direction: row-reverse;
+  background: #f5ebd9;
+  border-radius: 13px;
+  box-shadow: none;
+  flex: none;
+}
+.booking-strip .switch button {
+  border-radius: 10px;
+  padding: 0 16px;
+}
+#top .switch button[aria-pressed='true'],
+#top .catalog-tabs button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+#top .booking-strip .finder {
+  padding: 0;
+  border: none;
+  background: none;
+  box-shadow: none;
+  flex: 1;
+  min-width: 0;
+}
+#top .finder button:not(.primary) {
+  padding: 5px 10px;
+  gap: 7px;
+  min-width: 0;
+}
+#top .finder button span {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#top .finder button.primary {
+  padding: 8px 16px;
+}
+#top .spa-catalog .cards {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+#top .card-main {
+  background: #fffdf7;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+#top .card-main .picture,
+#top .card-body {
+  width: 100%;
+}
+#top .card-body {
+  flex: 1;
+}
+#top .card-body b,
+.expert b {
+  font: 560 21px/1.3 var(--serif);
+}
+#top .card-body span:last-child {
+  margin-top: auto;
+}
+#top .card-body strong,
+.expert strong {
+  color: var(--page-link);
+}
+#top main h2 {
+  font: 540 clamp(26px, 2.6vw, 42px)/1.22 var(--serif);
+  letter-spacing: -0.03em;
+  color: inherit;
+}
+#top main h2:before {
+  content: '❖';
+  display: block;
+  font: 18px/1.4 Georgia;
+  color: #ac512b;
+}
+#top .spa-catalog .section-title {
+  align-items: center;
+}
+.discovery,
+.perks,
+.partner-spas {
+  padding-block: 30px;
+}
+.discovery > p,
+.perks p {
+  margin: 10px 0 16px;
+}
+.lineup {
+  display: flex;
+  gap: 16px;
+  overflow: auto;
+  scroll-snap-type: x proximity;
+  padding: 4px 2px 12px;
+}
+.expert,
+.lineup blockquote,
+.ticket {
+  border: 1px solid var(--rim);
+  background: #fffdf8;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-align: left;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.lineup > * {
+  flex: 0 0 min(350px, 92%);
+  scroll-snap-align: start;
+  margin: 0;
+}
+.expert :is(.portrait, .portrait-fallback) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 84px;
+  height: 100px;
+  border-radius: 42px 42px 10px 10px;
+  object-fit: cover;
+  background: var(--soft);
+}
+.expert small,
+.ticket small {
+  display: block;
+  margin-block: 4px;
+}
+.expert small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.expert strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+.expert:hover {
+  border-color: var(--green);
+}
+.lineup blockquote {
+  display: block;
+  font: 18px/1.6 var(--serif);
+}
+.lineup blockquote b {
+  color: #a85119;
+}
+.perks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  align-items: start;
+  border-block: 1px solid var(--line);
+}
+#top .perks h2 {
+  font-size: 28px;
+  margin-bottom: 14px;
+}
+.ticket {
+  margin: 12px 0;
+  flex-wrap: wrap;
+  border-style: dashed;
+}
+.ticket button {
+  margin-left: auto;
+}
+.wallet {
+  padding: 32px;
+  color: #fff9eb;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 100% 0, #526342, transparent 75%), #143722;
+  overflow-wrap: anywhere;
+}
+.wallet small {
+  color: #f0d8ad;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+#top .wallet h2:before {
+  color: #ecc18e;
+}
+.wallet button {
+  margin-top: 16px;
+  background: #fff9eb;
+  color: #183722;
+}
+#top dialog,
+#top .modal-inner,
+#top .modal-heading {
+  background: #fffaf2;
+  color: var(--dark);
+}
+#top .modal-heading {
+  border-bottom: 1px solid var(--line);
+}
+#top .modal-heading h2 {
+  font-family: var(--serif);
+}
+#top dialog::backdrop {
+  background: #12251bbb;
+}
+#top dialog .primary {
+  border-radius: 12px;
+}
+#top .mobile-actions > * {
+  font-size: 12px;
+  padding: 4px 1px;
+  text-align: center;
+  min-width: 0;
+}
+#top .mobile-actions a:first-child {
+  color: var(--page-link);
+}
+@media (max-width: 1100px) {
+  .booking-strip {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .booking-strip .switch {
+    align-self: center;
+  }
+  #top .home-cover:before {
+    background-size: auto, cover;
+  }
+}
+@media (max-width: 760px) {
+  #top .home-cover:before {
+    inset: 0 0 auto;
+    height: clamp(265px, 68vw, 375px);
+    background:
+      linear-gradient(90deg, #fff8eb 0%, #fff8ebde 35%, transparent 89%),
+      var(--hero-image, url(/images/highlands.jpg)) 69% center/cover no-repeat;
+  }
+  .home-cover .intro {
+    min-height: clamp(246px, 62vw, 350px);
+    padding: 26px 0 37px;
+  }
+  .home-cover .intro h1 {
+    font-size: clamp(35px, 10.6vw, 58px);
+    max-width: 76%;
+  }
+  .home-cover .home-location {
+    font-size: 11px;
+  }
+  .home-cover .begin {
+    font-size: 16px;
+    min-height: 44px;
+    padding: 10px 16px;
+    margin-top: 18px;
+  }
+  .booking-strip {
+    padding: 10px;
+    gap: 5px;
+    border-radius: 14px;
+  }
+  .booking-strip .switch {
+    width: 100%;
+  }
+  .booking-strip .switch button {
+    flex: 1;
+    min-height: 42px;
+    padding-inline: 4px;
+  }
+  #top .booking-strip .finder {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  #top .finder button:not(.primary) {
+    border: 1px solid var(--rim);
+    border-radius: 9px;
+    min-height: 44px;
+    padding: 6px;
+    gap: 5px;
+  }
+  #top .finder button:not(.primary) span {
+    display: block;
+    text-align: left;
+    font-size: 12px;
+  }
+  #top .finder button span b {
+    font-size: 12px;
+    margin: 0;
+  }
+  #top .finder button svg {
+    width: 15px;
+    flex: none;
+  }
+  #top .finder button svg:nth-of-type(2) {
+    display: none;
+  }
+  #top .finder button.primary {
+    margin: 0;
+    padding: 6px;
+    gap: 2px;
+  }
+  #top .finder .primary span {
+    display: block;
+    font-size: 13px;
+    text-align: center;
+  }
+  #top .finder .primary small {
+    padding: 0;
+    border: none;
+    font-size: 11px;
+  }
+  #top .finder .primary svg {
+    display: none;
+  }
+  #top .spa-catalog .cards,
+  .perks {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  #top .card-main {
+    flex-direction: row;
+    align-items: center;
+    padding: 7px;
+    border-radius: 14px;
+  }
+  #top .card-main .picture {
+    width: 30%;
+    aspect-ratio: 1.1;
+    border-radius: 9px;
+    flex: none;
+    overflow: hidden;
+  }
+  #top .card-body {
+    padding: 5px 38px 5px 12px;
+    width: auto;
+    gap: 3px;
+  }
+  #top .card-body b {
+    font-size: 16px;
+  }
+  #top .card-body span {
+    font-size: 12px;
+    margin: 0;
+    gap: 3px;
+  }
+  #top .card-body span:last-child {
+    border: 0;
+    padding: 0;
+  }
+  #top .card-body span svg,
+  .catalog-category {
+    display: none;
+  }
+  #top .spa-catalog .heart {
+    right: 3px;
+    top: calc(50% - 21px);
+    box-shadow: none;
+  }
+  .discovery,
+  .perks,
+  .partner-spas {
+    padding-block: 18px;
+  }
+  .wallet {
+    padding: 22px;
+  }
+}
+#top main h2:before {
+  text-align: center;
+}
+#top .discovery h2:before,
+#top .perks h2:before,
+#top .partner-spas h2:before {
+  text-align: left;
+}
+#top .featured-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+}
+.featured-head h2 {
+  grid-column: 2;
+  text-align: center;
+}
+.featured-head button {
+  justify-self: end;
+  align-self: end;
+}
+#top .featured-head + .cards {
+  margin-top: 22px;
+}
+@media (max-width: 760px) {
+  #top .featured-head {
+    grid-template-columns: 1fr auto;
+  }
+  #top .featured-head h2 {
+    grid-column: 1;
+    font-size: clamp(18px, 5.3vw, 26px);
+  }
+  #top .featured-head button {
+    font-size: 13px;
+    min-height: 44px;
+    gap: 4px;
+  }
+  #top .featured-head + .cards {
+    margin-top: 10px;
+  }
+}
+#top .booking-panel,
+#top .club,
+#top .review-card,
+#top .return-visit {
+  color: var(--dark);
+}
+#top .booking-config,
+#top .club,
+#top .return-visit {
+  background: #f5efdf;
+}
+#top .review-card,
+#top .booking-current {
+  background: #fffdf8;
+  border-color: var(--rim);
+}
+#top .booking-panel .day-strip button[aria-pressed='true'],
+#top .booking-panel .hour-grid button[aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}
+#top .booking-panel .booking-current-heading small,
+#top .booking-current > span {
+  color: #615447;
+}
+#top .review-form summary {
+  cursor: pointer;
+  color: var(--page-link);
+  padding-block: 10px;
+}
+#top .review-form details label {
+  display: grid;
+  gap: 8px;
+}
+#top .perks .link {
+  white-space: normal;
+  text-align: left;
+}

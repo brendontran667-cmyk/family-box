@@ -234,6 +234,7 @@ function MemberRating({
               await api('/bookings/' + b.id + '/review', session, {
                 techId: m.techId,
                 stars,
+                ...(String(form.get('publicNote')??'').trim()?{publicNote:String(form.get('publicNote')).trim()}:{}),
                 comment,
                 ...(spaComment ? { spaComment } : {}),
                 scores,
@@ -287,6 +288,9 @@ function MemberRating({
             {t('Nhận xét riêng cho điều phối')}
             <textarea name="comment" rows={2} maxLength={500} />
           </label>
+          <details><summary>{t('Chia sẻ công khai (tùy chọn)')}</summary>
+            <label>{t('Nội dung này và số sao sẽ hiện trên trang chủ. Không ghi thông tin cá nhân.')}<textarea name="publicNote" maxLength={240} rows={2}/></label>
+          </details>
           {error && <p role="alert">{error}</p>}
           <button className="primary" disabled={!stars || busy}>
             {t(busy ? 'Đang gửi…' : 'Gửi đánh giá')}

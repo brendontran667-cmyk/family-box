@@ -24,6 +24,7 @@ export function Promotions({ request }) {
         value: Number(value),
         maxUses: Number(maxUses),
         expiresAt: expires ? Date.parse(expires + 'T23:59:00+07:00') : null,
+        published: new FormData(event.currentTarget).has('published'),
         active: true,
       })
       setCode('')
@@ -61,12 +62,13 @@ export function Promotions({ request }) {
           <label>Số lượt tối đa<input type="number" min="0" max="1000000" value={maxUses} onChange={(e) => setMaxUses(e.target.value)} /></label>
           <label>Hạn dùng<input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} /></label>
         </div>
+        <label><input type="checkbox" name="published" /> Công khai mã trên trang chủ</label>
         <button disabled={busy}><Tag size={17} />Tạo mã</button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
       {!rows.length ? <p>Chưa có mã khuyến mãi.</p> : rows.map((row) => (
         <article className="promotion-row" key={row.code}>
-          <div><strong>{row.code}</strong><small>{row.type === 'fixed' ? money(row.value) : row.value + '%'} · {row.uses}{row.maxUses ? ' / ' + row.maxUses : ''} lượt dùng{row.expiresAt ? ' · hết hạn ' + new Date(row.expiresAt).toLocaleDateString('vi-VN') : ''}</small></div>
+          <div><strong>{row.code}</strong>{row.published && ' · Công khai'}<small>{row.type === 'fixed' ? money(row.value) : row.value + '%'} · {row.uses}{row.maxUses ? ' / ' + row.maxUses : ''} lượt dùng{row.expiresAt ? ' · hết hạn ' + new Date(row.expiresAt).toLocaleDateString('vi-VN') : ''}</small></div>
           <button className="red" disabled={busy} onClick={() => void remove(row.code)}><Trash2 size={16} />Xóa</button>
         </article>
       ))}

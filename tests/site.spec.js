@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 test('logo, hero and service images load from the project directory', async ({ page }) => {
   const resources = [
     ['lotus.svg', '.brand img'],
-    ['images/spa.webp', '.hero', '::before'],
+    ['images/highlands.jpg', '.hero', '::before'],
     ['images/services.webp', '.card .picture'],
   ]
   for (const [path, selector, pseudo] of resources) {

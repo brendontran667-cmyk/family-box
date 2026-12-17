@@ -32,6 +32,7 @@ type Pass = {
 }
 type Member = {
   code: string
+  points?:number
   tier: string
   paid: number
   next: number | null
@@ -103,7 +104,7 @@ export function DraftButton({
     </div>
   )
 }
-export function MemberPanel({ session, book }: { session: Session; book: (b: Search) => void }) {
+export function MemberPanel({ session, book, expanded }: { expanded?: boolean; session: Session; book: (b: Search) => void }) {
   const [m, M] = useState<Member>(),
     [msg, N] = useState(''),
     [busy, B] = useState(false),
@@ -148,7 +149,7 @@ export function MemberPanel({ session, book }: { session: Session; book: (b: Sea
       )}
       <details
         className="club"
-        open={!!inputCode || undefined}
+        open={expanded || !!inputCode || undefined}
         onToggle={(e) => {
           if (e.currentTarget.open && !m && !busy) void load()
         }}
@@ -159,7 +160,7 @@ export function MemberPanel({ session, book }: { session: Session; book: (b: Sea
         {m && (
           <>
             <h3>
-              Hạng {m.tier} · {money(m.paid)}
+              {t('Hạng')} {t(m.tier)} · {money(m.paid)} · {m.points??0} {t('điểm')}
             </h3>
             {m.next && (
               <>

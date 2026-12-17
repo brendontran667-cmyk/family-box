@@ -236,9 +236,10 @@ test('owner signs in through the email form and protected API before viewing ser
   ]
   c.staff = [{ ...fields, name: 'Nhân viên thử', areas: [0], spas: [], home: true }]
   const html = adminPage(true, await bundleAdmin(), c.brand, 'services', web)
+  const pageBody = await html.text()
   const host = 'https://admin.example.test'
   await page.route(host + '/admin**', async (r) =>
-    r.fulfill({ body: await html.clone().text(), headers: Object.fromEntries(html.headers) }),
+    r.fulfill({ body: pageBody, headers: Object.fromEntries(html.headers) }),
   )
   await page.route(host + '/ops/**', async (r) => {
     const req = r.request()
@@ -315,6 +316,7 @@ test('KTV mobile login, accept a shift and open directions, calendar, income, no
   login.verify()
   const host = 'https://staff.example.test'
   const html = adminPage(true, await bundleAdmin(true), 'TN Spa', null, web, true)
+  const pageBody = await html.text()
   const day = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10)
   const order = {
     id: crypto.randomUUID(),
@@ -330,7 +332,7 @@ test('KTV mobile login, accept a shift and open directions, calendar, income, no
     revision: 1,
   }
   await page.route(host + '/ktv/', async (r) =>
-    r.fulfill({ body: await html.clone().text(), headers: Object.fromEntries(html.headers) }),
+    r.fulfill({ body: pageBody, headers: Object.fromEntries(html.headers) }),
   )
   await page.route(host + '/team', async (r) => {
     if (r.request().method() === 'POST') {
@@ -441,7 +443,8 @@ test('partner signs in, edits own shop, services and team, exports income on a n
  const {readFile}=await import('node:fs/promises')
  const css=await readFile('backend/partner.css','utf8')+await readFile('src/email.css','utf8')
  const html=adminPage(true,await bundleAdmin('partner'),'TN Spa',null,web,'partner')
- await page.route(host+'/partner',async r=>r.fulfill({body:(await html.clone().text()).replace('</style>',css+'</style>'),headers:Object.fromEntries(html.headers)}))
+  const pageBody = await html.text()
+ await page.route(host+'/partner',async r=>r.fulfill({body:(pageBody).replace('</style>',css+'</style>'),headers:Object.fromEntries(html.headers)}))
  const week={open:'09:00',close:'19:00',off:[],week:[1,2,3,4,5],services:[0]}
  const data={shop:{...week,id:0,name:'Sen Xanh',rooms:2,address:'Địa chỉ thử',prices:[]},version:1,email,area:'Buôn Ma Thuột',proposals:[],orders:[],staff:[],
  services:[{id:0,name:'Massage chân',minutes:[60],spa:[420000]}],customers:1,returning:0,

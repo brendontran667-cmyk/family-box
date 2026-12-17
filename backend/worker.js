@@ -20,6 +20,7 @@ import {
   report,
 } from './orders.js'
 import { settings, saveSettings, publicConfig, deleteRecord } from './business.js'
+import { showcase } from './showcase.js'
 import { availability } from './matching.js'
 import { adminPage } from './admin.js'
 import { readImage } from './media.js'
@@ -346,6 +347,7 @@ export default {
         return reply({ ok: true, images: Boolean(env.BUCKET) })
       }
       if (path === '/catalog' && method === 'GET') {
+        if (firebase && new URL(request.url).searchParams.get('showcase') === '1') return reply(await showcase(env.store,now))
         const data = publicConfig(await settings(env))
         if (firebase) data.firebase = webConfig(env)
         data.bookingExtras = firebase

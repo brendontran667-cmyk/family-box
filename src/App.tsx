@@ -3,7 +3,8 @@ import { ReturnVisit, returnSearch } from './ReturnVisit'
 import { Ratings, SavedTechs, needsRating, useFavoriteTechs } from './Reviews'
 import { chooseLanguage, languages, language } from './i18n'
 import { t, dayLabel } from './i18n'
-import { PartnerSpas } from './PartnerSpas'
+import { Highlands } from './Highlands'
+import { House,UserRound } from 'lucide-react'
 import { ServiceDetails } from './ServiceDetails'
 import { ServiceCatalog } from './ServiceCatalog'
 import { Support } from './Support'
@@ -64,13 +65,16 @@ const headings = {
 }
 type View = keyof typeof headings
 function initial(): Search {
-  const mode = services.some((s) => serviceAvailable(s, 'home')) ? 'home' : 'spa'
+  const localSpa = catalog.spas.find(s=>s.accepting!==false&&s.staffed&&s.services.some(id=>serviceAvailable(services[id],'spa')))
+  const mode = !localSpa && services.some((s) => serviceAvailable(s, 'home')) ? 'home' : 'spa'
   const featured = services.findIndex((s) => serviceAvailable(s, mode) && s.featured && s.category === 'Massage body')
   const firstFeatured = services.findIndex((s) => serviceAvailable(s, mode) && s.featured)
-  const service = featured >= 0 ? featured : firstFeatured >= 0 ? firstFeatured : services.findIndex((s) => serviceAvailable(s, mode))
+  const preferred = featured >= 0 ? featured : firstFeatured >= 0 ? firstFeatured : services.findIndex((s) => serviceAvailable(s, mode))
+  const service = localSpa && !localSpa.services.includes(preferred)
+    ? localSpa.services.find(id=>serviceAvailable(services[id],'spa'))! : preferred
   return {
     mode,
-    area: areas[0],
+    area: catalog.areas.find(a=>a.id===localSpa?.area)?.name ?? areas[0],
     service,
     partySize: services[service]?.unit === 'cặp' ? 2 : 1,
     duration: services[service]?.minutes[0] ?? 0,
@@ -129,6 +133,7 @@ export default function App() {
     document.title = catalog.brand + t(' — Đặt massage tại nhà và tại spa')
   }, [locale])
   const { theme } = catalog
+  const classic = (theme.headline==='Hãy để chúng tôi'&&theme.emphasis==='chăm sóc bạn!') || (theme.headline==='Massage thư giãn'&&theme.emphasis==='theo cách của bạn')
   const canSearch = services.some((item) => item.active) && areas.length > 0
   const [now, setNow] = useState(Date.now)
   const dates = dateOptions(now)
@@ -149,6 +154,8 @@ export default function App() {
   const [savingFavorite, setSavingFavorite] = useState(false)
   const favoriteVersion = useRef(0)
   const [session, setSession] = useState<Session | null>(currentSession)
+  const [showCard,expandCard]=useState(false)
+  const openCard=()=>{expandCard(true);focusOrder('');setView('history')}
   const [bookings, setBookings] = useState<Booking[]>([])
   const [syncId,syncNow]=useState(0)
   const [network,setNetwork]=useState(navigator.onLine?'':'offline')
@@ -165,6 +172,7 @@ export default function App() {
       try {
         const rows=await api<Booking[]>('/bookings',session)
         if(!active)return
+        setBookings(rows)
         checkedAt.current=Date.now()
         const b=rows.filter(needsRating).sort((a,b)=>b.paidAt!-a.paidAt!)[0]
         if(!b || prompted.current.has(b.id))return
@@ -471,6 +479,7 @@ export default function App() {
     if (view === 'rate') setPrompt(undefined)
     if (view === 'results') setQuery(q=>({...q,preferredId:undefined,preferredName:undefined}))
     if (!busy) {
+      expandCard(false)
       setView(null)
       setError('')
     }
@@ -548,21 +557,25 @@ export default function App() {
           <div className="wrap">
             <div className="intro">
               <div className="home-location">
-                <MapPin aria-hidden="true" /> {catalog.city}
+                <MapPin aria-hidden="true" /> {catalog.city.split(',')[0]}
               </div>
               <h1>
-                {t(theme.headline)}
-                {theme.emphasis && <><br /><em>{t(theme.emphasis)}</em></>}
+                {t(classic?'Chạm vào':theme.headline)}
+                {theme.emphasis && <><br /><em>{t(classic?'bình yên':theme.emphasis)}</em></>}
               </h1>
-              <p>{[t(theme.intro), t(theme.note==='Thu tiền trực tiếp, tip tùy chọn.'?'Chỉ trả cho chủ nền tảng sau buổi, kể cả tip.':theme.note)].filter(Boolean).join(' · ')}</p>
-              {canSearch && <Switch {...settings} />}
+              {!classic&&<p>{[t(theme.intro),t(theme.note)].filter(Boolean).join(' · ')}</p>}
+              {canSearch&&catalog.accepting&&<button className="primary begin" onClick={()=>choose('service')}>{t('Đặt lịch ngay')} <ArrowRight size={20}/></button>}
             </div>
-            {canSearch && modeHasServices ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults({ ...query, hour: '' })} /> : <p className="notice">{canSearch ? t('Chưa có dịch vụ tại hình thức này.') : t("Spa chưa mở lịch đặt.")}</p>}
+            <div className="booking-strip">
+              {canSearch && <Switch {...settings} />}
+              {canSearch && modeHasServices ? <Finder query={query} today={dates[0]} choose={choose} search={() => showResults({ ...query, hour: '' })} /> : <p className="notice">{canSearch ? t('Chưa có dịch vụ tại hình thức này.') : t("Spa chưa mở lịch đặt.")}</p>}
+            </div>
           </div>
         </section>
         <ServiceCatalog mode={query.mode} favorite={favorite} toggle={toggle} saving={savingFavorite}
           select={(id) => showDetails(changed(query, { service: id }))} />
-        <PartnerSpas book={(spaId, area, ids, duration) => {
+        <Highlands query={query} session={session} book={showResults} today={dates[0]} ready={canSearch&&modeHasServices}
+          rows={bookings} saved={()=>setView('favorites')} open={openCard} venue={(spaId, area, ids, duration) => {
           const next = changed(query, { mode: 'spa', area, service: ids.includes(query.service) ? query.service : ids[0], hour: '' })
           showResults({ ...next, spaId, duration: duration ?? next.duration })
         }} />
@@ -605,8 +618,10 @@ export default function App() {
       )}
       {!view && (
         <nav className="mobile-actions" aria-label={t("Thao tác nhanh")}>
+          <a href="#top"><House/>{t('Trang chủ')}</a>
           <a href="#dich-vu"><Flower2 />{t("Dịch vụ")}</a>
           <button onClick={() => setView('history')}><CalendarDays />{t("Lịch của tôi")}</button>
+          <button onClick={openCard}><UserRound/>{t('Tài khoản')}</button>
           {catalog.firebase && <button onClick={() => setView('chat')}><MessageCircle />{t("Nhắn tin")}</button>}
         </nav>
       )}
@@ -765,7 +780,7 @@ export default function App() {
                   {t("Cài ứng dụng & thông báo")}
                 </button>
               )}
-              {catalog.firebase&&session.email&&!target&&<MemberPanel session={session} key={'club'+session.id} book={b=>showResults(b,true)}/>}
+              {catalog.firebase&&session.email&&!target&&<MemberPanel expanded={showCard} session={session} key={'club'+session.id} book={b=>showResults(b,true)}/>}
               {session.email && <Legacy session={session} key={session.id} done={()=>setRefresh(n=>n+1)}/>}
               {!loading&&<LinkedOrder id={target} rows={bookings} clear={()=>focusOrder('')}/>}
               {!target&&<SavedTechs favorites={favoriteTechs} book={showResults}/>}

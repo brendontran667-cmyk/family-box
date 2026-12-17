@@ -58,6 +58,7 @@ export async function submitReview(env, id, user, body, now) {
     scores,
     again: body.again ?? null,
     spaComment: b.mode==='spa' ? field(body.spaComment,0,500,'nhận xét cho tiệm') : '',
+    ...(body.publicNote ? { publicNote: field(body.publicNote, 1, 240, 'chia sẻ công khai') } : {}),
     comment: field(body.comment, 0, 500, 'nội dung'),
     reviewed_at: now,
   }

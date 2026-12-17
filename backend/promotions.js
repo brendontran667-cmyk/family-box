@@ -10,7 +10,8 @@ export async function managePromotions(store, input, now) {
     const rows = await store.query('promotions')
     return rows
       .sort((a, b) => a.code.localeCompare(b.code))
-      .map(({ code, type, value, maxUses, uses, expiresAt, active }) => ({
+      .map(({ code, type, value, maxUses, uses, expiresAt, active, published }) => ({
+        published: published === true,
         code,
         type,
         value,
@@ -46,6 +47,7 @@ export async function managePromotions(store, input, now) {
     maxUses: input.maxUses,
     uses: old?.data.uses ?? 0,
     expiresAt: Number.isSafeInteger(input.expiresAt) ? input.expiresAt : null,
+    published: input.published === true,
     active: input.active,
     updated_at: now,
   }

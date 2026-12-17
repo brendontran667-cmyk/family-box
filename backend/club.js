@@ -85,6 +85,7 @@ export async function club(env, user, b, now) {
   const passes = await s.query('passes', 'customer', 'EQUAL', id)
   const referrals = await s.query('referrals', 'ref', 'EQUAL', id)
   return {
+    points: (await s.get('customers/'+id))?.points ?? 0,
     ...membership(paid.reduce((n, x) => n + x.price, 0)),
     code: m?.code ?? '',
     canRefer: !paid.length && !m?.ref,

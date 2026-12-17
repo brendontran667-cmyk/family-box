@@ -1,7 +1,7 @@
 import { t } from './i18n'
 import { useEffect, useState } from 'react'
 import { ArrowRight, Clock3, Heart, Search, X } from 'lucide-react'
-import { services, money, modes, serviceAvailable, type Mode } from './booking'
+import { catalog, services, money, modes, serviceAvailable, type Mode } from './booking'
 import { searchable } from './BookingServices'
 import { ServiceImage } from './Media'
 
@@ -28,6 +28,7 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
   const [filter, setFilter] = useState(tabs[0])
   const [term, setTerm] = useState('')
   const [expanded, setExpanded] = useState(false)
+  const compact=filter==='Nổi bật'&&!expanded
   const search = searchable(term)
   useEffect(() => {
     if (!tabs.includes(filter)) setFilter(tabs[0])
@@ -37,7 +38,8 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
     : items.filter(({ service }) =>
         (filter === 'Tất cả' || (service.category || 'Khác') === filter) &&
         searchable([service.name, service.category, t(service.name), t(service.category)].join(' ')).includes(search))
-  const shown = expanded ? matching : matching.slice(0, 8)
+  const limit=filter==='Nổi bật'?3:8
+  const shown = expanded ? matching : matching.slice(0, limit)
   function changeFilter(value: string) {
     setFilter(value)
     if (value === 'Nổi bật') setTerm('')
@@ -45,21 +47,21 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
   }
   return (
     <section className="wrap services spa-catalog" id="dich-vu">
-      <div className="section-title">
-        <h2>{t("Khám phá dịch vụ")}</h2>
-        <div className="home-search">
+      <div className={'section-title'+(compact?' featured-head':'')}>
+        <h2>{t(filter==='Nổi bật'?catalog.theme.servicesTitle:'Khám phá dịch vụ')}</h2>
+         {compact?<button className="link" onClick={()=>changeFilter('Tất cả')}>{t('Xem tất cả')} <ArrowRight size={17}/></button>:<div className="home-search">
           <Search aria-hidden="true" />
           <input type="search" placeholder={t("Tìm dịch vụ, liệu trình…")} aria-label={t("Tìm trong tất cả dịch vụ")}
             value={term} onChange={event => { setTerm(event.target.value); changeFilter('Tất cả') }} />
           {term && <button aria-label={t("Xóa tìm kiếm")} onClick={() => setTerm('')}><X /></button>}
-        </div>
+        </div>}
       </div>
-      <div className="catalog-tabs" role="group" aria-label={t("Nhóm dịch vụ")}>
+      {!compact&&<><div className="catalog-tabs" role="group" aria-label={t("Nhóm dịch vụ")}>
         {tabs.map(tab => <button key={tab} aria-pressed={filter === tab} onClick={() => changeFilter(tab)}>{t(tab)}</button>)}
       </div>
       <div className="catalog-status" role="status">
         {search && matching.length + t(' kết quả · ')}{t("Giá")} {t(modes[mode]).toLowerCase()}
-      </div>
+      </div></>}
       <div className="cards">
         {shown.map(({ service, id }) => (
           <article className="card" key={id}>
@@ -83,10 +85,10 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
         <p>{t("Chưa tìm thấy dịch vụ phù hợp.")}</p>
         <button className="outline" onClick={() => { setTerm(''); changeFilter('Tất cả') }}>{t("Xem tất cả dịch vụ")}</button>
       </div>}
-      {matching.length > 8 && <button className="catalog-more" onClick={() => {
+      {matching.length > limit && <button className="catalog-more" onClick={() => {
         if (expanded) document.getElementById('dich-vu')?.scrollIntoView()
         setExpanded(!expanded)
-      }}>{expanded ? t('Thu gọn') : t('Xem thêm ') + (matching.length - 8) + t(' dịch vụ')}</button>}
+      }}>{expanded ? t('Thu gọn') : t('Xem thêm ') + (matching.length - limit) + t(' dịch vụ')}</button>}
     </section>
   )
 }

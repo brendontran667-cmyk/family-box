@@ -12,12 +12,23 @@ function VenuePhoto({ name, src }: { name: string; src?: string }) {
     <div className="venue-placeholder"><Store size={34}/><small>{t("Chưa có ảnh tiệm")}</small></div>
 }
 
-export function PartnerSpas({ book }: { book: (spaId: number, area: string, ids: number[], duration?: number) => void }) {
+export function PartnerSpas({ book, ratings }: { ratings?:Record<number,{total:number,count:number}>, book: (spaId: number, area: string, ids: number[], duration?: number) => void }) {
   const [detailId, show] = useState<number | null>(null)
+  const [here,locate]=useState<GeolocationCoordinates>()
+  const [failed,fail]=useState(false)
+  const distance=(s:typeof catalog.spas[number])=>{
+    if(!here||s.lat==null||s.lng==null)return Infinity
+    const rad=Math.PI/180
+    const h=Math.sin((s.lat-here.latitude)*rad/2)**2+Math.cos(s.lat*rad)*Math.cos(here.latitude*rad)*Math.sin((s.lng-here.longitude)*rad/2)**2
+    return 12742*Math.asin(Math.min(1,Math.sqrt(h)))
+  }
   if (!catalog.spas.length) return null
   return <section id="spa-lien-ket" className="wrap partner-spas">
-    <h2>{t("Spa liên kết")}</h2>
-    <div className="venue-list">{catalog.spas.map(spa => {
+    <h2>{t('Spa gần bạn')}</h2>
+    {navigator.geolocation&&catalog.spas.some(s=>s.lat!=null&&s.lng!=null)&&!here&&<button className="link" onClick={()=>navigator.geolocation.getCurrentPosition(p=>{fail(false);locate(p.coords)},()=>fail(true),{timeout:10000})}>{t('Xem khoảng cách')}</button>}
+    {failed&&<p role="status">{t('Không lấy được vị trí.')}</p>}
+    <div className="venue-list">{[...catalog.spas].sort((a,b)=>distance(a)-distance(b)).map(spa => {
+      const rating=ratings?.[spa.id]
       const area = catalog.areas.find(item => item.id === spa.area)
       const ids = spa.services.filter(id => services[id]?.active && services[id]?.spaAvailable !== false)
       const groups = [...new Set(ids.map(id => services[id].category).filter(Boolean))]
@@ -26,6 +37,8 @@ export function PartnerSpas({ book }: { book: (spaId: number, area: string, ids:
       return <article className="venue-card" key={spa.id}>
         <VenuePhoto name={spa.name} src={imageUrl(spa.image)}/>
         <div><h3>{spa.logo&&<img src={imageUrl(spa.logo)} width="36" height="36" alt=""/>} {spa.name}</h3>
+          {Number.isFinite(distance(spa))&&<b>≈ {distance(spa).toFixed(1)} km </b>}
+          {rating&&<b>★ {(rating.total/rating.count).toFixed(1)}/5 ({rating.count}) · {t('Kỹ thuật viên')}</b>}
           {spa.accepting===false && <p>{t("Tạm ngừng nhận lịch")}</p>}
           {spa.staffed === false && <p>{t("Chưa có KTV được phân công tại tiệm.")}</p>}
           <p><MapPin aria-hidden="true"/>{[spa.address, area?.name].filter(Boolean).join(', ')}</p>
