@@ -1,3 +1,4 @@
+import { reviewRows, summarize, ranking } from './review-stats.js'
 import { TripMap } from '../src/TripMap'
 import { Support } from '../src/Support.tsx'
 import { useState, useEffect, useRef } from 'react'
@@ -667,15 +668,56 @@ function download(rows, month, brand) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
+function QualityReport({rows}) {
+  const [lowOnly, setLowOnly] = useState(false)
+  const data = summarize(rows)
+  const labels = {skill:'Tay nghề',attitude:'Thái độ',punctuality:'Đúng giờ',hygiene:'Vệ sinh'}
+  const list = rows.filter(r=>!lowOnly || r.stars<=3)
+    .sort((a,b)=>(b.reviewed_at||0)-(a.reviewed_at||0))
+  return <>
+    <Metrics items={[
+      ['Đánh giá', data.count],
+      ['Trung bình', data.rating ? data.rating.toFixed(1)+' / 5':'—'],
+      ['Hài lòng',data.satisfied],
+      ['Muốn đặt lại',data.again],
+      ['Từ 3 sao trở xuống',data.low],
+    ]}/>
+    <h2>Xếp hạng KTV theo tháng thu tiền</h2>
+    <p>Hài lòng tính theo lượt 4–5 sao. Tỷ lệ đặt lại dựa trên {data.answers} câu trả lời. Xếp theo điểm trung bình, sau đó theo số lượt.</p>
+    {!!rows.length && <div className="scroll"><table>
+      <thead><tr><th>Kỹ thuật viên</th><th>Điểm / 5</th><th>Lượt</th><th>Hài lòng</th><th>Muốn đặt lại</th>
+        {Object.values(labels).map(label=><th key={label}>{label}</th>)}</tr></thead>
+      <tbody>{ranking(rows).map((r,i)=><tr key={r.id}>
+        <td>{i+1}. {r.name || 'Chưa rõ KTV'}</td><td>{r.rating.toFixed(1)}</td><td>{r.count}</td>
+        <td>{r.satisfied}</td><td>{r.again} ({r.answers})</td>
+        {Object.keys(labels).map(k=><td key={k}>{r.scores[k]?.toFixed(1) ?? '—'}</td>)}
+      </tr>)}</tbody>
+    </table></div>}
+    <button className="alt" aria-pressed={lowOnly} onClick={()=>setLowOnly(!lowOnly)}>
+      {lowOnly?'Xem tất cả đánh giá':'Cần xem xét · '+data.low+' đánh giá từ 1–3 sao'}
+    </button>
+    {!list.length && <p>Chưa có đánh giá phù hợp.</p>}
+    {list.map(r=><article key={r.booking+':'+r.tech_id}>
+      {r.stars<=3 && <strong role="status">⚠ Cần xem xét · </strong>}
+      <b>{'★'.repeat(r.stars)} · {r.tech}</b>
+      <p>{Object.entries(labels).filter(([k])=>r.scores?.[k]).map(([k,label])=>label+' '+r.scores[k]+'/5').join(' · ')}</p>
+      {typeof r.again==='boolean' && <small>Muốn đặt lại · {r.again?'Có':'Không'}</small>}
+      <p>{r.comment || 'Không có nhận xét'}</p>
+      <small>{r.service} · {r.day} · #{short(r.booking)}</small>
+    </article>)}
+  </>
+}
+
 function Report({ records, month, setMonth, reviews, action, busy, brand }) {
   const [tech, T] = useState(''),
     [spa, S] = useState('')
-  const rows = records.filter(
+  const source = reviews ? reviewRows(records) : records
+  const rows = source.filter(
     (r) => (!tech || r.tech === tech) && (!spa || r.venue === spa) && (!reviews || r.stars),
   )
   const sum = (key) => rows.reduce((n, r) => n + r[key], 0)
   const unique = (k) =>
-    [...new Set(records.map((r) => r[k]).filter(Boolean))].map((s) => <option key={s}>{s}</option>)
+    [...new Set(source.map((r) => r[k]).filter(Boolean))].map((s) => <option key={s}>{s}</option>)
   return (
     <>
       <div className="row filters">
@@ -710,25 +752,7 @@ function Report({ records, month, setMonth, reviews, action, busy, brand }) {
         )}
       </div>
       {reviews ? (
-        <>
-          <Metrics
-            items={[
-              ['Đánh giá', rows.length],
-              ['Trung bình', rows.length ? (sum('stars') / rows.length).toFixed(1) + ' / 5' : '—'],
-            ]}
-          />
-          {rows.map((r) => (
-            <article key={r.booking}>
-              <b>
-                {'★'.repeat(r.stars)} · {r.tech}
-              </b>
-              <p>{r.comment || 'Không có nhận xét'}</p>
-              <small>
-                {r.service} · {r.day} · #{short(r.booking)}
-              </small>
-            </article>
-          ))}
-        </>
+        <QualityReport rows={rows}/>
       ) : (
         <>
           <p className="note">
@@ -1031,7 +1055,8 @@ function Panel() {
     }
   }, [view, editing, busy])
   const setting = view === 'settings'
-  const navNames = access?.role === 'owner' ? names : access ? { orders: names.orders } : {}
+  const alerts = reviewRows(records).filter(r=>r.stars<=3).length
+  const navNames = access?.role === 'owner' ? (alerts ? {...names, reviews: names.reviews+' · ⚠ '+alerts} : names) : access ? { orders: names.orders } : {}
   const items = Array.isArray(c?.[view]) ? c[view] : null
   const areaNames = new Map(c?.areas.map((a) => [a.id, a.name]))
   const start = (v) => {

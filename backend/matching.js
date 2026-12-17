@@ -172,14 +172,16 @@ export async function availability(env, c, b, now) {
   return { version: c.version, slots: result }
 }
 
-async function ratingsFor(store) {
+export async function ratingsFor(store) {
   const map = new Map()
   for (const r of await store.query('receipts', 'stars', 'GREATER_THAN', 0)) {
-    if (r.tech_id == null) continue
-    const x = map.get(r.tech_id) ?? { tech_id: r.tech_id, count: 0, stars: 0 }
-    x.count++
-    x.stars += r.stars
-    map.set(r.tech_id, x)
+    for (const item of r.reviews ?? [r]) {
+      if (item.tech_id == null) continue
+      const x = map.get(item.tech_id) ?? { tech_id: item.tech_id, count: 0, stars: 0 }
+      x.count++
+      x.stars += item.stars
+      map.set(item.tech_id, x)
+    }
   }
   return [...map.values()].map((r) => ({ ...r, stars: Math.round((r.stars * 10) / r.count) / 10 }))
 }

@@ -1,3 +1,4 @@
+import { submitReview } from './quality.js'
 import { timestamp, services } from '../src/booking.ts'
 import { check, limit } from './auth.js'
 import { settings, field } from './business.js'
@@ -122,6 +123,7 @@ function forGuest(row, now = Date.now()) {
   })
   return {
     ...safe,
+    reviewedTechs: row.reviewedTechs,
     created_at: row.created_at,
     progress: row.progress,
     change: row.change?.expiresAt > now
@@ -234,19 +236,23 @@ export async function create(env, customer, b, now) {
     'Giờ này không còn trống. Hãy chọn lại.',
   )
   const assignments = allocateGroup(
-    options.filter((o) => b.techId == null || o.techId === b.techId),
+    b.techId == null ? options : [
+      ...options.filter(o=>o.techId===b.techId),
+      ...options.filter(o=>o.techId!==b.techId),
+    ],
     partySize,
     mode,
     c,
   )
   const chosen = assignments[0]
   check(
-    chosen && assignments.length === partySize && (b.spaId == null || chosen.spaId === b.spaId),
+    chosen && (b.techId == null || chosen.techId === b.techId) && assignments.length === partySize && (b.spaId == null || chosen.spaId === b.spaId),
     409,
     'Kỹ thuật viên hoặc spa không còn trống.',
   )
   const spa = c.spas[chosen.spaId]
   const detail = JSON.stringify({
+    reviewLocale: ['en','ko','zh-CN'].includes(b.reviewLocale) ? b.reviewLocale : 'vi',
     label: item.name,
     photo: item.photo,
     city: c.city,
@@ -742,34 +748,7 @@ export async function review(env, id, user, body, now) {
     400,
     'Chọn từ 1 đến 5 sao.',
   )
-  if (env.store) {
-    const r = await env.store.get('receipts/' + id)
-    const b = await env.store.get('bookings/' + id)
-    check(
-      r &&
-        !r.stars &&
-        b?.customer === user &&
-        b.status === 'confirmed' &&
-        b.end_at <= now &&
-        b.end_at > now - 30 * 86400000,
-      409,
-      'Chưa hoàn thành, đã đánh giá hoặc đã quá hạn.',
-    )
-    await env.store.save(
-      [
-        'receipts/' + id,
-        {
-          ...r,
-          stars: body.stars,
-          comment: field(body.comment, 0, 500, 'nội dung'),
-          reviewed_at: now,
-        },
-        true,
-      ],
-      ['bookings/' + id, { ...b, stars: body.stars }, true],
-    )
-    return { booking: id }
-  }
+  if (env.store) return submitReview(env,id,user,body,now)
   const result = await env.DB.prepare(
     `INSERT INTO reviews (booking,stars,comment,created_at)
  SELECT id,?,?,? FROM bookings JOIN receipts ON id=receipts.booking

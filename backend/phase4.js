@@ -1,4 +1,4 @@
-import { broadcast } from './push.js'
+import { broadcast, deliver } from './push.js'
 import { check, limit } from './auth.js'
 import { settings } from './business.js'
 import { availableTimes } from './matching.js'
@@ -169,6 +169,13 @@ export async function notify(env, row, event, eventId) {
 
 // Include an append-only admin record in the same atomic write as the mutation.
 // Only notify after the commit succeeds. Delivery failure must not undo a booking.
+export function reviewReminder(row) {
+  return ({
+    en: 'Payment recorded. How was your treatment? Rate your therapist in My bookings.',
+    ko: '결제가 확인되었습니다. 내 예약에서 테라피스트를 평가해 주세요.',
+    'zh-CN': '已收款，请在我的预约中评价技师。'
+  })[row.detail?.reviewLocale] || 'Đã ghi thu. Hãy đánh giá kỹ thuật viên trong Lịch hẹn của tôi.'
+}
 export function observe(env, path, actor, now) {
   const store = env.store,
     save = store.save
@@ -218,6 +225,6 @@ export function observe(env, path, actor, now) {
           .catch(() => {})
       }
     }
-    await Promise.allSettled([broadcast(env, row, event, actor), mail()])
+    await Promise.allSettled([path.endsWith('/collect') ? deliver(env,'u-'+row.customer,reviewReminder(row)) : broadcast(env,row,event,actor), mail()])
   }
 }

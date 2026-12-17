@@ -46,6 +46,7 @@
       { "source": "/waitlist", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/waitlist/**", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/quote", "function": { "functionId": "api", "region": "asia-southeast1" } },
+      { "source": "/favorite-techs", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "/favorites", "function": { "functionId": "api", "region": "asia-southeast1" } },
       { "source": "**", "destination": "/index.html" }
     ]

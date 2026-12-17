@@ -12,14 +12,14 @@ const adminApp = getApps()[0] || initializeApp()
 const messaging = getMessaging(adminApp)
 const database = getFirestore(adminApp)
 database.settings({ ignoreUndefinedProperties: true })
-const store = adminFirestore(database)
 
 const AUTH_KEY = defineSecret('AUTH_KEY')
 const secrets = [AUTH_KEY]
 const runtimeEnv = () => ({
   FIREBASE_WEB,
   AUTH_KEY: AUTH_KEY.value(),
-  store,
+  // Each request owns its write guard and post-commit notification hooks.
+  store: adminFirestore(database),
   OWNER_EMAIL: 'brendontran667@gmail.com',
   messaging,
 })

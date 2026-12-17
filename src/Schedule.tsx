@@ -1,3 +1,6 @@
+import { TechnicianPhoto } from './TechnicianPhoto'
+import { Ratings, type useFavoriteTechs } from './Reviews'
+import { language } from './i18n'
 import { t, dayLabel, cancellationTerms } from './i18n'
 import { BookingServices } from './BookingServices'
 import './booking-panel.css'
@@ -62,31 +65,6 @@ type BookingQuote = {
 }
 const Location = lazy(() => import('./Location'))
 
-function TechnicianPhoto({ name, image }: { name: string; image?: string }) {
-  const [failed, setFailed] = useState(false)
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .slice(-2)
-    .map((part) => Array.from(part)[0])
-    .join('')
-    .toLocaleUpperCase('vi-VN')
-  const src = imageUrl(image)
-  return src && !failed ? (
-    <img
-      className="portrait"
-      src={src}
-      alt={t('Ảnh kỹ thuật viên ') + name}
-      loading="eager"
-      onError={() => setFailed(true)}
-    />
-  ) : (
-    <span className="portrait-fallback" aria-label={t('Chưa có ảnh hồ sơ của ') + name}>
-      {initials}
-    </span>
-  )
-}
-
 export function Results({
   query,
   update,
@@ -140,10 +118,15 @@ export function Results({
   }, [key, managed, needSpa])
   const current = data?.key === key ? data : null
   const groupSize = query.partySize ?? 1
+  const preferred = query.preferredId
   const times = managed
-    ? (current?.slots.filter((s) => groupSlotFits(s, groupSize, query.mode)).map((s) => s.hour) ?? [])
+    ? (current?.slots.filter((s) => groupSlotFits(s, groupSize, query.mode) && (preferred==null || s.options.some(o=>o.techId===preferred))).map((s) => s.hour) ?? [])
     : slots(query, now)
   const choose = (hour: string, option?: Option) => {
+    if(preferred!=null){
+      option=current?.slots.find(s=>s.hour===hour)?.options.find(o=>o.techId===preferred)
+      if(!option) return
+    }
     const spaId =
       option?.spaId ??
       query.spaId ??
@@ -263,7 +246,10 @@ export function Results({
         <strong>{needSpa ? t('Chọn tiệm để xem giá') : money(total)}</strong>
       </div>
       </section>
-      <section className="booking-times" aria-label={t("Lịch trống")}>
+      {preferred!=null && <div className="notice"><b>{t('Kỹ thuật viên')} · {query.preferredName}</b>
+        <button className="link" onClick={()=>{setByPerson(false);update({preferredId:undefined,preferredName:undefined})}}>{t('Xem tất cả KTV')}</button>
+      </div>}
+      <section className="booking-times"  aria-label={t("Lịch trống")}>
       <div className="booking-day"><CalendarDays size={20}/><h3>{dayLabel(query.day || dates[0], dates[0])}</h3></div>
       {!catalog.accepting ? (
         <p className="notice">{t("Đang tạm ngừng nhận lịch.")}</p>
@@ -281,18 +267,18 @@ export function Results({
         </p>
       ) : times.length > 0 ? (
         <>
-          {groupSize === 1 && people.size > 0 && <div className="booking-tabs" role="group" aria-label={t("Cách chọn giờ")}>
+          {preferred==null && groupSize === 1 && people.size > 0 && <div className="booking-tabs" role="group" aria-label={t("Cách chọn giờ")}>
             <button aria-pressed={!byPerson} onClick={() => setByPerson(false)}>{t("Theo giờ")}</button>
             <button aria-pressed={byPerson} onClick={() => setByPerson(true)}>{t("Theo kỹ thuật viên")}</button>
           </div>}
           {groupSize > 1 && <p>{t("Mỗi khách có một kỹ thuật viên riêng. Chọn một giờ chung cho cả nhóm.")}</p>}
-          {(groupSize > 1 || !byPerson || !people.size) && <>
+          {(preferred!=null || groupSize > 1 || !byPerson || !people.size) && <>
             <h4>{t("Giờ còn trống")}</h4>
             <div className="pills">{times.map(hour => <button key={hour}
               aria-label={t('Chọn lúc ') + hour} onClick={() => choose(hour)}>{hour}</button>)}</div>
             <small>{t("Spa xác nhận sau khi bạn gửi yêu cầu đặt lịch.")}</small>
           </>}
-          {groupSize === 1 && byPerson && Array.from(people.values()).map((o) => (
+          {preferred==null && groupSize === 1 && byPerson && Array.from(people.values()).map((o) => (
             <article key={o.techId} className="appointment">
               <div className="tech">
                 <TechnicianPhoto name={o.name || t('Kỹ thuật viên')} image={o.image} />
@@ -528,6 +514,7 @@ export function Checkout({
         send({
           ...booking,
           requestKey,
+          reviewLocale:language,
           terms: data.get('terms'),
           version: catalog.version,
           name: data.get('name'),
@@ -716,6 +703,7 @@ const states = {
   cancelled: 'Đã hủy',
 }
 export function History({
+  favorites,
   contact,
   session,
   refresh,
@@ -728,6 +716,7 @@ export function History({
 }: {
   session: Session
   refresh: () => void
+  favorites: ReturnType<typeof useFavoriteTechs>
   bookings: Booking[]
   contact?: (value: Booking) => void
   now: number
@@ -815,7 +804,7 @@ export function History({
             {session.email && !past && active && !b.change && (
               <ChangeTime {...{ b, session, refresh }} />
             )}
-            {b.paidAt && <Rating b={b} session={session} refresh={refresh} />}
+            {b.paidAt && <Ratings favorites={favorites} book={rebook} b={b} session={session} refresh={refresh} />}
 
             <div className="footer-actions">
               {contact && <button className="link" onClick={() => contact(b)}>{t("Nhắn spa về lịch này")}</button>}
@@ -873,51 +862,5 @@ export function Guide() {
         {t("Mở “Lịch hẹn của tôi” để xem, hủy hoặc đặt lại. Chỉ đến spa sau khi lịch đã được xác nhận và có địa chỉ.")}
       </div>
     </>
-  )
-}
-function Rating({ b, session, refresh }: { b: Booking; session: Session; refresh: () => void }) {
-  const [stars, rate] = useState(0),
-    [error, fail] = useState(''),
-    [busy, setBusy] = useState(false)
-  if (b.stars) return <p>{t("Đánh giá của bạn ·")} {b.stars}/5 ★</p>
-  return (
-    <form
-      className="entry rating"
-      onSubmit={async (e) => {
-        e.preventDefault()
-        setBusy(true)
-        const comment = new FormData(e.currentTarget).get('comment')
-        try {
-          await api('/bookings/' + b.id + '/review', session, { stars, comment })
-          refresh()
-        } catch (e) {
-          fail((e as Error).message)
-          setBusy(false)
-        }
-      }}
-    >
-      <h3>{t("Đánh giá buổi massage")}</h3>
-      <div>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            type="button"
-            aria-label={n + ' sao'}
-            key={n}
-            aria-pressed={n <= stars}
-            onClick={() => rate(n)}
-          >
-            ★
-          </button>
-        ))}
-      </div>
-      <label>
-        {t("Nhận xét riêng cho điều phối")}
-        <input name="comment" maxLength={500} />
-      </label>
-      {error && <p role="alert">{t(error)}</p>}
-      <button className="outline" disabled={!stars || busy}>
-        {t("Gửi đánh giá")}
-      </button>
-    </form>
   )
 }

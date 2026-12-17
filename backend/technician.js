@@ -1,3 +1,4 @@
+import { reviewReminder } from './phase4.js'
 import { check, limit } from './auth.js'
 import { settings, saveSettings, toMinutes } from './business.js'
 import { working } from './matching.js'
@@ -210,7 +211,7 @@ export async function technician(env, user, path, body, now) {
       action === 'refused'
         ? 'Spa đang phân công lại kỹ thuật viên.'
         : action === 'finished' && body.payment === 'tech'
-          ? 'Đã hoàn thành và ghi thu.'
+          ? reviewReminder(row)
           : stages[action]
     await Promise.allSettled([
       deliver(env, 'owner', stages[action]),

@@ -1,0 +1,111 @@
+.reviews {
+  margin: 18px 0;
+}
+.review-card {
+  margin: 12px 0;
+  padding: clamp(12px, 3vw, 20px);
+  border: 1px solid #83614630;
+  border-radius: 18px;
+  background: #fffdfa;
+}
+.review-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 10px;
+}
+.review-person > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.review-person small {
+  display: block;
+  margin: 4px 0;
+}
+.review-person :is(.portrait, .portrait-fallback) {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #f3e8db;
+}
+.review-person button[aria-pressed='true'],
+.review-form > b {
+  color: var(--green);
+}
+.review-form {
+  display: grid;
+  gap: 12px;
+  margin: 10px 0 16px;
+}
+.review-form > :is(strong, b) {
+  text-align: center;
+}
+.review-stars,
+.review-again {
+  display: flex;
+  justify-content: center;
+}
+.review-stars button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  color: #958675;
+}
+.review-stars .lit {
+  color: #c57b18;
+}
+.review-stars svg {
+  width: 28px;
+  height: 28px;
+}
+.review-criteria {
+  border-block: 1px solid #83614630;
+  padding-block: 12px;
+}
+.review-criteria > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.review-criteria button {
+  width: clamp(32px, 8vw, 42px);
+}
+.review-criteria svg {
+  width: 21px;
+  height: 21px;
+}
+.review-form textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  color: inherit;
+  font: inherit;
+  border: 1px solid #83614650;
+  border-radius: 12px;
+  padding: 10px;
+  margin-top: 6px;
+}
+.review-again {
+  gap: 8px;
+  margin-top: 8px;
+}
+.review-again button {
+  flex: 1;
+  border: 1px solid #83614650;
+  min-height: 44px;
+  border-radius: 12px;
+}
+.review-again [aria-pressed='true'] {
+  background: var(--green);
+  color: white;
+}

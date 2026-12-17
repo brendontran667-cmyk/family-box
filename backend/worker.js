@@ -1,3 +1,4 @@
+import { favoriteTechs } from './quality.js'
 import { authenticated, webConfig, saveCustomer } from './firebase.js'
 import { firestore, photos } from './firestore.js'
 import { linkLegacy } from './auth.js'
@@ -379,6 +380,8 @@ export default {
         if (/^\/bookings\/[0-9a-f-]{36}\/move$/.test(path))
           return reply(await move(env, path.split('/')[2], user.id, await input(request), now))
       }
+      if (firebase && path === '/favorite-techs' && ['GET','POST'].includes(method))
+        return reply(await favoriteTechs(env.store,user.id,method === 'GET' ? null : await input(request)))
       if (firebase && path === '/favorites' && (method === 'GET' || method === 'POST')) {
         const key = 'favorites/' + user.id
         const old = await env.store.snapshot(key)

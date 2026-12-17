@@ -1,3 +1,4 @@
+import { Ratings, SavedTechs, needsRating, useFavoriteTechs } from './Reviews'
 import { chooseLanguage, languages, language } from './i18n'
 import { t, dayLabel } from './i18n'
 import { PartnerSpas } from './PartnerSpas'
@@ -41,6 +42,7 @@ import { api, currentSession, persist, LoginRequired, type Session } from './api
 import { Policies } from './Policies'
 import { Phone, stopPhone } from './Phone'
 const headings = {
+  rate: 'Đánh giá buổi massage',
   details: 'Chi tiết dịch vụ',
   chat: 'Nhắn tin với spa',
   phone: 'Cài ứng dụng & thông báo',
@@ -78,7 +80,11 @@ function changed(query: Search, patch: Partial<Search>) {
   else if (services[query.service]?.unit === 'cặp') next.partySize = 1
   if (!areas.includes(next.area)) next.area = areas[0]
   if (next.mode !== query.mode || next.area !== query.area || next.service !== query.service)
-    delete next.spaId
+    {
+      delete next.spaId
+      delete next.preferredId
+      delete next.preferredName
+    }
   delete next.techId
   delete next.techName
   if (!services[next.service].minutes.includes(next.duration))
@@ -133,6 +139,38 @@ export default function App() {
   const favoriteVersion = useRef(0)
   const [session, setSession] = useState<Session | null>(currentSession)
   const [bookings, setBookings] = useState<Booking[]>([])
+  const favoriteTechs = useFavoriteTechs(session)
+  const [prompt,setPrompt]=useState<Booking>()
+  const prompted=useRef(new Set<string>())
+  const checkedAt=useRef(0)
+  useEffect(()=>{
+    if(!session?.email || view) return
+    let active=true, fetching=false
+    const check=async()=>{
+      if(fetching || document.visibilityState!=='visible' || Date.now()-checkedAt.current<60000)return
+      fetching=true
+      try {
+        const rows=await api<Booking[]>('/bookings',session)
+        if(!active)return
+        checkedAt.current=Date.now()
+        const b=rows.filter(needsRating).sort((a,b)=>b.paidAt!-a.paidAt!)[0]
+        if(!b || prompted.current.has(b.id))return
+        const key='tn-spa:review:'+b.id
+        try {
+          if(localStorage.getItem(key))return
+          localStorage.setItem(key,'shown')
+        }catch { /* The in-memory set still prevents repeated prompts. */ }
+        prompted.current.add(b.id)
+        setPrompt(b)
+        setView(current=>current ?? 'rate')
+      }catch { /* Booking history remains available on demand. */ }
+      finally {fetching=false}
+    }
+    void check()
+    window.addEventListener('focus',check)
+    const timer=setInterval(check,180000)
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener('focus',check)}
+  },[session,view])
   const [chatDraft, setChatDraft] = useState('')
   function chatAbout(b: Booking) {
     setChatDraft(t('Tôi muốn hỏi về lịch #') + b.id.slice(0, 8).toUpperCase() + t(' ngày ') + b.day + t(' lúc ') + b.hour + '. ')
@@ -221,6 +259,7 @@ export default function App() {
     if (query.day && query.day < dates[0]) setQuery((q) => ({ ...q, day: '', hour: '' }))
   }, [dates[0], query.day])
   function signIn(next: Session | null) {
+    checkedAt.current=0
     persist(next)
     setSession(next)
     setBookings([])
@@ -352,6 +391,8 @@ export default function App() {
   }
   const settings = { query, update: (patch: Partial<Search>) => setQuery((q) => changed(q, patch)) }
   const close = () => {
+    if (view === 'rate') setPrompt(undefined)
+    if (view === 'results') setQuery(q=>({...q,preferredId:undefined,preferredName:undefined}))
     if (!busy) {
       setView(null)
       setError('')
@@ -529,6 +570,11 @@ export default function App() {
         >
           {toast}
           {view === 'details' && <ServiceDetails value={draft} book={() => showResults(draft)} />}
+          {view === 'rate' && prompt && session && <>
+            <p>{prompt.day.split('-').reverse().join('/')} · {prompt.hour}</p>
+            <Ratings b={prompt} session={session} favorites={favoriteTechs} book={showResults}/>
+            <button className="outline" onClick={close}>{t('Đóng')}</button>
+          </>}
           {view === 'chat' &&
             (session?.email ? (
               <Support
@@ -638,6 +684,7 @@ export default function App() {
                   {t("Cài ứng dụng & thông báo")}
                 </button>
               )}
+              <SavedTechs favorites={favoriteTechs} book={showResults}/>
               {catalog.bookingExtras && session.email && <Waitlist session={session} />}
               {loading ? (
                 <p role="status">{t("Đang tải lịch…")}</p>
@@ -646,7 +693,7 @@ export default function App() {
                   {error}
                 </p>
               ) : (
-                <History
+                <History favorites={favoriteTechs}
                   contact={session.email ? chatAbout : undefined}
                   bookings={bookings}
                   now={now}
@@ -667,6 +714,7 @@ export default function App() {
           {view === 'policies' && <Policies />}
           {(view === 'all' || view === 'favorites') && (
             <>
+              {view === 'favorites' && <SavedTechs favorites={favoriteTechs} book={showResults}/>}
               {view === 'favorites' && !favorite.some((id) => services[id]?.active) ? (
                 <div className="empty">
                   <Heart />

@@ -146,6 +146,8 @@ export type Search = {
   spaId?: number
   techId?: number
   techName?: string
+  preferredId?: number
+  preferredName?: string
   partySize?: number
   area: Area
   service: number
@@ -168,6 +170,7 @@ export type Booking = Search & {
   city?: string
   paidAt?: number
   stars?: number
+  reviewedTechs?: { techId:number|null; stars:number }[]
   basePrice?: number
   promoCode?: string
   promoDiscount?: number
