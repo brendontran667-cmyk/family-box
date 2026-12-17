@@ -126,7 +126,6 @@ export default function App() {
   }, [locale])
   const { theme } = catalog
   const canSearch = services.some((item) => item.active) && areas.length > 0
-  const modeHasServices = services.some((item) => serviceAvailable(item, query.mode))
   const [now, setNow] = useState(Date.now)
   const dates = dateOptions(now)
   const [view, setView] = useState<View | null>(() =>
@@ -137,6 +136,7 @@ export default function App() {
         : null,
   )
   const [query, setQuery] = useState(initial)
+  const modeHasServices = services.some((item) => serviceAvailable(item, query.mode))
   const [draft, setDraft] = useState(initial)
   const [favorite, setFavorite] = useState<number[]>([])
   const [savingFavorite, setSavingFavorite] = useState(false)
