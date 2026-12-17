@@ -1,3 +1,4 @@
+import { initialAdminView } from './admin-view.js'
 import { reviewRows, summarize, ranking } from './review-stats.js'
 import { TripMap } from '../src/TripMap'
 import { Support } from '../src/Support.tsx'
@@ -939,10 +940,7 @@ function DeleteDialog({ c, type, item, busy, close, remove }) {
   )
 }
 function Panel() {
-  const [view, go] = useState(() => {
-      const name = new URLSearchParams(location.search).get('view')
-      return Object.hasOwn(names, name) ? name : 'orders'
-    }),
+  const [view, go] = useState(() => initialAdminView(location.search, names)),
     [c, config] = useState(null),
     [rows, orders] = useState([]),
     [records, report] = useState([])
@@ -961,8 +959,8 @@ function Panel() {
   }, [c?.brand])
   useEffect(() => {
     const update = (e) => {
-      if (e.data === 'open-appointments' && !editing && !busy) {
-        navigate('orders')
+      if (['open-appointments','open-reviews'].includes(e.data) && !editing && !busy) {
+        navigate(e.data === 'open-reviews' ? 'reviews' : 'orders')
         reload((n) => n + 1)
       }
     }

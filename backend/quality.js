@@ -73,6 +73,7 @@ export async function submitReview(env, id, user, body, now) {
       env,
       'owner',
       'Có đánh giá ' + entry.stars + '/5 sao. Mở mục Đánh giá để xem chi tiết.',
+      'reviews',
     ).catch(() => console.error('Không gửi được cảnh báo đánh giá'))
   }
   return { booking: id }

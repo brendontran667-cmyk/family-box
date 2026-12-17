@@ -74,7 +74,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   font-size: 14px;
 }
 .review-criteria button {
@@ -108,4 +108,29 @@
 .review-again [aria-pressed='true'] {
   background: var(--green);
   color: white;
+}
+.review-criteria > div > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.review-criteria .review-stars {
+  flex: none;
+}
+@media (max-width: 440px) {
+  .reviews {
+    margin-block: 6px;
+  }
+  .review-card {
+    margin-block: 8px;
+  }
+  .review-person {
+    padding-block: 4px;
+  }
+  .review-form {
+    gap: 8px;
+  }
+  .review-criteria {
+    padding-block: 8px;
+  }
 }

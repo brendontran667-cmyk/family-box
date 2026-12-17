@@ -48,7 +48,7 @@ self.addEventListener('notificationclick', (event) => {
       const existing = new URL(client.url)
       if (existing.origin === target.origin && existing.pathname === target.pathname) {
         await client.focus()
-        client.postMessage('open-appointments')
+        client.postMessage(target.pathname === '/admin' && target.searchParams.get('view') === 'reviews' ? 'open-reviews' : 'open-appointments')
         return
       }
     }

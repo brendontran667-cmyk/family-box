@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createECDH, randomBytes, createDecipheriv, hkdfSync } from 'node:crypto'
-import { broadcast, pushSettings, validEndpoint } from '../backend/push.js'
+import { broadcast, pushSettings, deliver } from '../backend/push.js'
 import { assets } from '../pwa/assets.mjs'
-import { jwtVerify, importJWK } from 'jose'
+import { readFileSync } from 'node:fs'
+import { runInNewContext } from 'node:vm'
 
 test('both install targets have the correct relative start URL and PNG sizes', () => {
   for (const admin of [true, false]) {
@@ -20,101 +20,98 @@ test('both install targets have the correct relative start URL and PNG sizes', (
   }
 })
 
-test('allow only browser push destinations', () => {
-  for (const url of [
-    'https://web.push.apple.com/test',
-    'https://updates.push.services.mozilla.com/wpush/v2/example',
-    'https://fcm.googleapis.com/fcm/send/example',
-  ])
-    assert.ok(validEndpoint(url))
-  for (const url of [
-    'http://web.push.apple.com/test',
-    'https://web.push.apple.com.evil.test/test',
-    'https://fcm.googleapis.com:9999/wp/test',
-    'https://127.0.0.1/',
-    'https://evil@test.com/',
-    'https://fcm.googleapis.com/v1/projects/',
-  ])
-    assert.equal(validEndpoint(url), false)
+test('FCM validates tokens, isolates recipients and revokes disabled or expired devices', async () => {
+  const docs = new Map(),
+    sent = []
+  const env = {
+    AUTH_KEY: 'x'.repeat(64),
+    FIREBASE_WEB: '{}',
+    store: {
+      rate: async () => {},
+      snapshot: async (key) => (docs.has(key) ? { data: docs.get(key), time: 't' } : null),
+      commit: async (writes) => writes.forEach(([key, data]) => docs.set(key, data)),
+    },
+    messaging: {
+      send: async (payload) => {
+        sent.push(payload)
+        if (payload.token.startsWith('old'))
+          throw Object.assign(new Error(), { code: 'messaging/registration-token-not-registered' })
+      },
+    },
+  }
+  const act = (id, admin, action, token) =>
+    pushSettings(env, { id }, admin, { action, token }, Date.now())
+  for (const token of ['short', 'a'.repeat(4097), null, { endpoint: 'https://example.org' }])
+    await assert.rejects(act('guest', false, 'enable', token), { status: 400 })
+  const guest = 'g'.repeat(120),
+    owner = 'o'.repeat(120),
+    expired = 'old'.repeat(50)
+  await act('guest', false, 'enable', guest)
+  await act('guest', false, 'enable', guest)
+  await act('owner', true, 'enable', owner)
+  await act('owner', true, 'enable', expired)
+  assert.equal((await act('other', false, 'status', guest)).active, false)
+  await broadcast(
+    env,
+    { customer: 'guest', status: 'pending', address: 'SECRET' },
+    'Đã nhận yêu cầu',
+    null,
+  )
+  assert.equal(sent.length, 3)
+  assert.ok(!JSON.stringify(sent).includes('SECRET'))
+  assert.equal(
+    sent.find((x) => x.token === guest).data.link,
+    'https://tn-spa-bmt-667.web.app/?history=1',
+  )
+  assert.equal(
+    sent.find((x) => x.token === owner).data.link,
+    'https://tn-spa-bmt-667.web.app/admin?view=orders',
+  )
+  assert.equal((await act('owner', true, 'status', expired)).active, false)
+  await act('guest', false, 'disable', guest)
+  await assert.rejects(act('guest', false, 'test', guest), { status: 409 })
+  await deliver(env, 'owner', 'Đánh giá thử', 'reviews')
+  assert.equal(
+    sent.at(-1).webpush.fcmOptions.link,
+    'https://tn-spa-bmt-667.web.app/admin?view=reviews',
+  )
 })
 
-test('encrypted Web Push is signed, separated by recipient, revocable and prunes expired devices', async (t) => {
-  const server = createECDH('prime256v1'),
-    client = createECDH('prime256v1')
-  server.generateKeys()
-  client.generateKeys()
-  const pub = server.getPublicKey(),
-    auth = randomBytes(16)
-  const vapid = {
-    privateKey: server.getPrivateKey().toString('base64url'),
-    publicKey: pub.toString('base64url'),
-  }
-  const data = new Map(),
-    deliveries = []
-  const store = {
-    rate: async () => {},
-    snapshot: async (key) => (data.has(key) ? { data: data.get(key), time: 'test' } : null),
-    commit: async (writes) => writes.forEach(([key, value]) => data.set(key, value)),
-  }
-  const env = { PUSH_VAPID: JSON.stringify(vapid), AUTH_KEY: 'a'.repeat(64), store }
-  const device = (id) => ({
-    endpoint: 'https://web.push.apple.com/' + id,
-    keys: { p256dh: client.getPublicKey().toString('base64url'), auth: auth.toString('base64url') },
-  })
-  const act = (id, action) =>
-    pushSettings(env, { id }, id === 'operator', { action, subscription: device(id) }, Date.now())
-  let expired = false
-  t.mock.method(globalThis, 'fetch', async (url, init) => {
-    deliveries.push({ url, init })
-    return new Response(null, { status: expired ? 410 : 201 })
-  })
-  await act('operator', 'enable')
-  await act('person', 'enable')
-  await act('other', 'enable')
-  await act('person', 'enable')
-  const row = { customer: 'person', status: 'pending', address: 'SECRET', phone: 'SECRET' }
-  await broadcast(env, row, 'Đã nhận yêu cầu', null)
-  assert.equal(deliveries.length, 2)
-  assert.deepEqual(deliveries.map((d) => d.url).sort(), [
-    device('operator').endpoint,
-    device('person').endpoint,
-  ])
-  const { init } = deliveries.find((d) => d.url.endsWith('/person'))
-  assert.equal(init.redirect, 'manual')
-  const key = await importJWK(
-    {
-      kty: 'EC',
-      crv: 'P-256',
-      x: pub.subarray(1, 33).toString('base64url'),
-      y: pub.subarray(33).toString('base64url'),
+test('review alerts route to the review panel and reject external notification targets', async () => {
+  const origin = 'https://tn-spa-bmt-667.web.app'
+  const handlers = {},
+    shown = [],
+    opened = [],
+    messages = []
+  const self = {
+    location: { origin },
+    navigator: {},
+    addEventListener: (event, fn) => (handlers[event] = fn),
+    registration: { showNotification: async (title, options) => shown.push(options) },
+    clients: {
+      matchAll: async () => [
+        { url: origin + '/admin', focus: async () => {}, postMessage: (m) => messages.push(m) },
+      ],
+      openWindow: (url) => opened.push(url),
     },
-    'ES256',
+  }
+  runInNewContext(
+    readFileSync(new URL('../public/firebase-messaging-sw.js', import.meta.url), 'utf8'),
+    { self, URL },
   )
-  await jwtVerify(init.headers.authorization.match(/t=([^,]+)/)[1], key, {
-    audience: 'https://web.push.apple.com',
-  })
-  const body = Buffer.from(init.body),
-    ephemeral = body.subarray(21, 86)
-  const info = Buffer.concat([Buffer.from('WebPush: info\0'), client.getPublicKey(), ephemeral])
-  const ikm = hkdfSync('sha256', client.computeSecret(ephemeral), auth, info, 32)
-  const derive = (label, n) =>
-    hkdfSync(
-      'sha256',
-      ikm,
-      body.subarray(0, 16),
-      Buffer.from('Content-Encoding: ' + label + '\0'),
-      n,
-    )
-  const cipher = createDecipheriv('aes-128-gcm', derive('aes128gcm', 16), derive('nonce', 12))
-  cipher.setAuthTag(body.subarray(-16))
-  const clear = Buffer.concat([cipher.update(body.subarray(86, -16)), cipher.final()])
-  const message = JSON.parse(clear.subarray(0, clear.lastIndexOf(2)).toString())
-  assert.match(message.body, /Đã nhận yêu cầu/)
-  assert.ok(!message.body.includes('SECRET'))
-  await act('person', 'disable')
-  assert.equal((await act('person', 'status')).active, false)
-  await assert.rejects(act('person', 'test'))
-  expired = true
-  await broadcast(env, row, 'Đã nhận yêu cầu', null)
-  assert.equal((await act('operator', 'status')).active, false)
+  for (const link of [origin + '/admin?view=reviews', 'https://example.org/admin']) {
+    let task
+    const waitUntil = (p) => {
+      task = p
+    }
+    handlers.push({ data: { json: () => ({ data: { link } }) }, waitUntil })
+    await task
+    handlers.notificationclick({
+      notification: { ...shown.at(-1), close() {} },
+      waitUntil,
+    })
+    await task
+  }
+  assert.deepEqual(messages, ['open-reviews'])
+  assert.deepEqual(opened, [origin + '/'])
 })

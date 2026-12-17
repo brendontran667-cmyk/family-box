@@ -2,13 +2,13 @@ import { check, limit } from './auth.js'
 
 const publicPage = 'https://tn-spa-bmt-667.web.app'
 const tokenValid = (token) => typeof token === 'string' && token.length >= 100 && token.length <= 4096
-const notificationLink = (recipient) => publicPage + (recipient === 'owner'
-  ? '/admin?view=orders'
+const notificationLink = (recipient, view) => publicPage + (recipient === 'owner'
+  ? (view === 'reviews' ? '/admin?view=reviews' : '/admin?view=orders')
   : recipient.startsWith('tech-') ? '/ktv/' : '/?history=1')
 
-async function send(env, token, body, recipient) {
+async function send(env, token, body, recipient, view) {
   try {
-    const link = notificationLink(recipient)
+    const link = notificationLink(recipient, view)
     await env.messaging.send({
       token,
       notification: { title: 'TN Spa & Beauty', body },
@@ -59,12 +59,12 @@ export async function alertTechnician(env, row, message) {
   const t = c?.staff.find((x) => x.id === id && x.active && x.loginEmail)
   if (t) return deliver(env, await technicianChannel(env, t), message)
 }
-export async function deliver(env, id, message) {
+export async function deliver(env, id, message, view) {
   const key = 'pushDevices/' + id
   const snap = await env.store.snapshot(key)
   if (!snap) return
   const devices = Array.isArray(snap.data.devices) ? snap.data.devices.filter((x) => typeof x === 'string') : []
-  const results = await Promise.all(devices.map((token) => send(env, token, message, id).catch((error) => {
+  const results = await Promise.all(devices.map((token) => send(env, token, message, id, view).catch((error) => {
     if (error.code?.includes('registration-token-not-registered') || error.code?.includes('invalid-registration-token')) return false
     throw error
   })))

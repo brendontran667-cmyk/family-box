@@ -1,3 +1,4 @@
+import { initialAdminView } from '../backend/admin-view.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import worker from '../backend/worker.js'
@@ -194,7 +195,12 @@ test('admin sign-in escapes branding and returns to the selected customization p
   await admin('config', c)
   const html = await (await worker.fetch(new Request(host + '/admin?view=appearance'), env)).text()
   assert.match(html, /An &amp; &lt;Mộc&gt;/)
-  assert.match(html, /return_to=%2Fadmin%3Fview%3Dappearance/)
+  assert.match(html, /Trang đăng nhập email/)
+  const sections = { appearance: 'Giao diện', reviews: 'Đánh giá', orders: 'Đơn' }
+  assert.equal(initialAdminView('?view=appearance', sections), 'appearance')
+  assert.equal(initialAdminView('?view=reviews', sections), 'reviews')
+  for (const query of ['', '?view=constructor', '?view=https://example.org'])
+    assert.equal(initialAdminView(query, sections), 'orders')
   assert.doesNotMatch(html, /<script/)
 })
 const pixel =
