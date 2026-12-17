@@ -303,3 +303,17 @@ test('level recommendation requires owner approval and keeps the rate', async (t
   assert.equal((await req('/ops/club')).cfg.levels[0], 2)
   assert.equal((await req('/ops/config')).staff[0].share, 70)
 })
+
+test('appearance-only Firebase save preserves business data and blocks stale or unauthorized changes',async t=>{
+ const {req,c,guest}=await setup(t)
+ const patch={appearanceOnly:true,version:c.version,brand:'TN Spa',theme:{...c.theme,headline:'Hãy để chúng tôi',emphasis:'chăm sóc bạn!',intro:'Nội dung mới',note:'Tin mới',primary:'#992233',background:'#101820',focus:0,benefits:false},services:[],staff:[],spas:[],share:99}
+ await req('/ops/config',patch,403,guest)
+ await req('/ops/config',{...patch,theme:{...patch.theme,primary:'invalid'}},400)
+ const result=await req('/ops/config',patch)
+ for(const key of ['services','staff','spas','share','areas'])assert.deepEqual(result[key],c[key])
+ const live=await req('/catalog',undefined,200,guest)
+ assert.deepEqual(live.theme,patch.theme)
+ assert.equal(live.brand,patch.brand)
+ assert.equal(live.version,c.version+1)
+ await req('/ops/config',patch,409)
+})

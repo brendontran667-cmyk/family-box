@@ -1,11 +1,11 @@
 export const defaultTheme = {
-  primary: '#1b5b49',
-  background: '#fffefa',
+  primary: '#994832',
+  background: '#fffaf1',
   logo: '',
   hero: '',
   focus: 50,
-  headline: 'Massage thư giãn',
-  emphasis: 'theo cách của bạn',
+  headline: 'Chạm vào',
+  emphasis: 'bình yên',
   intro: 'Đặt tại nhà hoặc đến spa',
   note: 'Chỉ trả cho chủ nền tảng sau buổi, kể cả tip.',
   servicesTitle: 'Dịch vụ nổi bật',
@@ -55,7 +55,7 @@ function readable(color: string, background: string) {
 export function themeVars(theme: Theme) {
   const main = hexColor.test(theme.primary) ? theme.primary : defaultTheme.primary
   const bg = hexColor.test(theme.background) ? theme.background : defaultTheme.background
-  const ink = mix(main, '#101715', 0.5)
+  const ink = mix('#173821', main, 0.12)
   return {
     '--page': bg,
     '--page-ink': readable(ink, bg),
@@ -64,7 +64,8 @@ export function themeVars(theme: Theme) {
     '--primary': main,
     '--on-primary': luminance(main) > 0.179 ? '#000000' : '#ffffff',
     '--green': readable(main, '#ffffff'),
-    '--dark': main === defaultTheme.primary ? '#143c33' : readable(ink, '#ffffff'),
+    '--accent': readable(main, '#fffaf2'),
+    '--dark': readable(ink, '#ffffff'),
     '--soft': mix(main, '#ffffff', 0.92),
     '--serif':
       theme.font === 'sans'
@@ -77,8 +78,4 @@ export function themeVars(theme: Theme) {
 // Prefer the bundled original over the previous low-resolution logo upload.
 export function customLogo(key?: string) {
   return key === '0dd44b47-d021-455f-8553-4379c0b374b0.png' ? undefined : key
-}
-export function classicHeadline(theme: Theme) {
-  return (theme.headline === 'Hãy để chúng tôi' && theme.emphasis === 'chăm sóc bạn!') ||
-    (theme.headline === 'Massage thư giãn' && theme.emphasis === 'theo cách của bạn')
 }

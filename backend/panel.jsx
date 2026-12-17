@@ -1040,6 +1040,9 @@ function Panel() {
       if (path === 'config' || path === 'config/delete') {
         config(result)
         edit(null)
+        if(view==='appearance'){
+          try { localStorage.setItem('tn:appearance',String(result.version)) } catch { /* Refresh on focus remains available. */ }
+        }
       }
       tell(
         path === 'config/delete'

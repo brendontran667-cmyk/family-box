@@ -1,17 +1,11 @@
 #top {
-  --dark: #173821;
-  --green: #234828;
-  --page-ink: var(--dark);
-  --page-link: #97411d;
-  --soft: #edf2e8;
   --line: #e4dacb;
   --rim: var(--line);
-  --page: #fffaf1;
   background: var(--page);
-  color: var(--dark);
+  color: var(--page-ink);
 }
 #top > header {
-  background: #fffaf1;
+  background: var(--page);
   border-bottom: 1px solid var(--line);
 }
 #top .navbar .brand,
@@ -19,7 +13,7 @@
   color: var(--dark);
 }
 #top .navbar nav [aria-current] {
-  border-bottom: 2px solid #b44c21;
+  border-bottom: 2px solid var(--page-link);
 }
 #top .home-cover {
   width: 100%;
@@ -30,8 +24,7 @@
   border-radius: 0;
   background:
     linear-gradient(90deg, #fff8eb 4%, #fff8eb 24%, #fff8eb00 56%),
-    var(--hero-image, url(/images/highlands.jpg)) right var(--focus) / max(77%, 870px) auto
-      no-repeat,
+    var(--hero-image, url(/images/highlands.jpg)) right center / max(77%, 870px) auto no-repeat,
     #fff8eb;
 }
 .home-cover .intro {
@@ -56,21 +49,22 @@
 }
 .home-cover .begin {
   border-radius: 12px;
-  background: #ae451b;
-  color: white;
+  background: var(--primary);
+  color: var(--on-primary);
   font: 550 19px var(--serif);
   padding: 14px 25px;
   margin-top: 26px;
 }
 .home-cover .begin:hover {
-  background: #823414;
+  filter: brightness(0.9);
 }
 .booking-strip {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 15px;
-  background: var(--page);
+  background: #fffaf1;
+  color: var(--dark);
   border: 1px solid var(--rim);
   border-radius: 18px;
   box-shadow: 0 6px 18px #66341112;
@@ -89,8 +83,8 @@
 }
 #top .switch button[aria-pressed='true'],
 #top .catalog-tabs button[aria-pressed='true'] {
-  background: var(--green);
-  color: white;
+  background: var(--primary);
+  color: var(--on-primary);
 }
 #top .booking-strip .finder {
   padding: 0;
@@ -138,7 +132,7 @@
 }
 #top .card-body strong,
 .expert strong {
-  color: var(--page-link);
+  color: var(--accent);
 }
 #top main h2 {
   font: 540 clamp(26px, 2.6vw, 42px)/1.22 var(--serif);
@@ -499,8 +493,8 @@
 }
 #top .booking-panel .day-strip button[aria-pressed='true'],
 #top .booking-panel .hour-grid button[aria-pressed='true'] {
-  background: var(--green);
-  color: white;
+  background: var(--primary);
+  color: var(--on-primary);
 }
 #top .booking-panel .booking-current-heading small,
 #top .booking-current > span {
@@ -520,5 +514,101 @@
   text-align: left;
 }
 
-#top .brand img[src$="tn-logo.png"] {width:36px;height:49px;object-fit:contain}
-@media(max-width:760px){#top .brand img[src$="tn-logo.png"]{width:30px;height:41px}}
+#top .brand img[src$='tn-logo.png'] {
+  width: 36px;
+  height: 49px;
+  object-fit: contain;
+}
+@media (max-width: 760px) {
+  #top .brand img[src$='tn-logo.png'] {
+    width: 30px;
+    height: 41px;
+  }
+}
+
+html.custom-cover #top .home-cover:before {
+  background-position:
+    center,
+    var(--focus) center;
+  background-size: cover, cover;
+}
+#top .home-cover .intro h1 {
+  color: var(--dark);
+}
+#top .home-cover .intro p {
+  font-size: clamp(14px, 1.15vw, 17px);
+  line-height: 1.5;
+  margin: 14px 0 0;
+}
+#top .home-cover .intro h1 em {
+  color: var(--green);
+}
+#top .home-cover .intro {
+  padding-block: clamp(32px, 3vw, 64px);
+}
+#top .ticket,
+#top .expert,
+#top .lineup blockquote,
+#top .benefits {
+  color: var(--dark);
+}
+#top .expert strong,
+#top .ticket .link,
+#top dialog .link,
+#top .venue-card .link {
+  color: var(--accent);
+}
+#top .home-location svg,
+#top main h2:before {
+  color: var(--green);
+}
+#top main .wallet h2:before {
+  color: #ecc18e;
+}
+#top .featured-head button,
+#top .discovery > p,
+#top .catalog-status,
+#top .perks > div:not(.wallet) > .link,
+#top .partner-spas > button.link {
+  color: var(--page-ink);
+}
+#top .mobile-actions {
+  background: var(--page);
+}
+#top .catalog-tabs button[aria-pressed='true'],
+#top .switch button[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+#top .featured-head {
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(max-content, 1fr);
+}
+#top .featured-head h2 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  #top .featured-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #top .home-cover .intro {
+    padding: 22px 0 34px;
+  }
+  #top .home-cover .intro p {
+    max-width: 77%;
+    font-size: 13px;
+  }
+  #top .home-cover:before {
+    height: auto;
+    bottom: 0;
+    mask-image: linear-gradient(black 0%, black calc(100% - 140px), transparent);
+  }
+  #top .home-cover .intro h1 {
+    font-size: clamp(30px, 8.6vw, 53px);
+  }
+  #top .home-cover .intro p,
+  #top .home-cover .intro h1 {
+    text-shadow:
+      0 0 10px #fff8eb,
+      0 0 3px #fff8eb;
+  }
+}

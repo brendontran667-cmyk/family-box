@@ -187,7 +187,7 @@ function refs(x, ids) {
     'Kiểm tra dịch vụ hoặc khu vực phụ trách.',
   )
 }
-function validate(c, old) {
+function validateAppearance(c, old) {
   valid(c && typeof c === 'object')
   const theme = { ...defaultTheme, ...(c.theme ?? old.theme) }
   for (const [key, max] of Object.entries(textLimits))
@@ -209,7 +209,11 @@ function validate(c, old) {
     'Kiểm tra thiết lập giao diện.',
   )
   c.theme = Object.fromEntries(Object.keys(defaultTheme).map((k) => [k, theme[k]]))
-  for (const key of ['brand', 'city']) c[key] = field(c[key], 1, 60, key)
+  c.brand = field(c.brand,1,60,'tên thương hiệu')
+}
+function validate(c, old) {
+  validateAppearance(c,old)
+  c.city=field(c.city,1,60,'city')
   c.phone = field(c.phone, 0, 24, 'điện thoại')
   windowOK(c)
   valid(
@@ -349,11 +353,21 @@ function validate(c, old) {
 export async function saveSettings(env, c) {
   const old = await settings(env)
   check(c.version === old.version, 409, 'Cấu hình đã thay đổi. Hãy tải lại trang.')
+  if(c.appearanceOnly===true){
+    // Limit appearance edits to branding, independent of unrelated legacy business records.
+    c={...structuredClone(old),brand:c.brand,theme:c.theme}
+    validateAppearance(c,old)
+    for(const key of ['logo','hero']){
+      const value=c.theme[key]
+      valid(typeof value==='string'&&(!value||value===old.theme?.[key]||value.startsWith('data:image/')),'Ảnh giao diện không hợp lệ.')
+    }
+  }else{
   c.locationVersion = defaults.locationVersion
   c.nextIds = old.nextIds
   if (c.returnFee === undefined) c.returnFee = old.returnFee ?? 5
   valid(num(c.returnFee, 0, 50), 'Phí đặt lại phải từ 0 đến 50%.')
   validate(c, old)
+  }
   if (env.store) return withImages(env, c, old)
   return withImages(env, c, old, async (json) => {
     const row = await env.DB.prepare(

@@ -48,7 +48,7 @@ export function ServiceCatalog({ mode, favorite, toggle, saving, select }: Props
   return (
     <section className="wrap services spa-catalog" id="dich-vu">
       <div className={'section-title'+(compact?' featured-head':'')}>
-        <h2>{t(filter==='Nổi bật'?catalog.theme.servicesTitle:'Khám phá dịch vụ')}</h2>
+        <h2>{t(catalog.theme.servicesTitle)}</h2>
          {compact?<button className="link" onClick={()=>changeFilter('Tất cả')}>{t('Xem tất cả')} <ArrowRight size={17}/></button>:<div className="home-search">
           <Search aria-hidden="true" />
           <input type="search" placeholder={t("Tìm dịch vụ, liệu trình…")} aria-label={t("Tìm trong tất cả dịch vụ")}

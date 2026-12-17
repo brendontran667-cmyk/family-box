@@ -9,8 +9,7 @@ import '@fontsource-variable/lora/wght-italic.css'
 import { api } from './api'
 import { install, type Catalog } from './booking'
 import App from './App'
-import { defaultTheme, themeVars, customLogo } from './theme'
-import { imageUrl } from './Media'
+import { defaultTheme } from './theme'
 import './style.css'
 import './responsive.css'
 import './checkout.css'
@@ -30,21 +29,6 @@ async function start() {
     data.theme = { ...defaultTheme, ...data.theme }
     if (data.firebase) await setupEmail(data.firebase).authStateReady()
     install(data)
-    const { theme } = data
-    for (const [key, value] of Object.entries(themeVars(theme)))
-      document.documentElement.style.setProperty(key, value)
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.primary)
-    const logo = imageUrl(customLogo(theme.logo))
-    if (logo) document.querySelector('link[rel="icon"]')?.setAttribute('href', logo)
-    const hero = imageUrl(theme.hero)
-    if (hero) {
-      const preload = new Image()
-      preload.onload = () => {
-        document.documentElement.style.setProperty('--hero-image', 'url("' + hero + '")')
-        document.documentElement.classList.add('custom-cover')
-      }
-      preload.src = hero
-    }
     root.render(
       <StrictMode>
         <App />

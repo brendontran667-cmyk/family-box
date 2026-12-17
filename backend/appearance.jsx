@@ -13,8 +13,8 @@ import {
   ArrowUpRight,
   Eye,
 } from 'lucide-react'
-import { classicHeadline, customLogo, defaultTheme, hexColor, textLimits, themeVars } from '../src/theme.ts'
-import { PhotoInput, usePhoto, shop } from './photos.jsx'
+import { customLogo, defaultTheme, hexColor, textLimits, themeVars } from '../src/theme.ts'
+import { PhotoInput, usePhoto } from './photos.jsx'
 
 const presets = [
   ['Lá trà', '#1b5b49', '#fffefa'],
@@ -48,8 +48,12 @@ function Color({ title, value, set }) {
 
 function Preview({ c, theme: t }) {
   const [mobile, device] = useState(false)
-  const services = c.services.filter((s) => s.active).slice(0, 4)
-  const classic = classicHeadline(t)
+  const spa=c.spas.some(v=>v.active&&v.accepting!==false&&c.staff.some(k=>k.active&&k.spas?.includes(v.id)))
+  const active=c.services.filter(s=>s.active&&(spa?s.spaAvailable:s.homeAvailable)!==false)
+  const featured=active.filter(s=>s.featured)
+  const seen=new Set()
+  const unique=featured.filter(s=>s.category!=='Dịch vụ thêm'&&!seen.has(s.category)&&seen.add(s.category))
+  const services=(featured.length?[...unique,...featured.filter(s=>!unique.includes(s))]:active).slice(0,3)
   const cover = usePhoto(t.hero) || '/images/highlands.jpg'
   return (
     <section className="preview-panel">
@@ -76,7 +80,7 @@ function Preview({ c, theme: t }) {
           </button>
         </div>
       </div>
-      <div className={'sample' + (mobile ? ' phone' : '')} style={themeVars(t)}>
+      <div className={'sample' + (mobile ? ' phone' : '')} style={{ ...themeVars(t), '--serif': t.font === 'sans' ? 'Vietnam, Arial, sans-serif' : 'Lora, Georgia, serif' }}>
         <div className="sample-top">
           <img src={usePhoto(customLogo(t.logo)) || '/tn-logo.png'} alt="" />
           <b>{c.brand}</b>
@@ -90,30 +94,23 @@ function Preview({ c, theme: t }) {
             src={cover}
             alt=""
             style={{
-              objectPosition: t.hero ? t.focus + '% center' : mobile ? '32% center' : 'center',
+              objectPosition: t.hero ? t.focus + '% center' : mobile ? '69% center' : 'center',
             }}
           />
           <div>
+            <p>{c.city.split(',')[0]}</p>
             <strong>
-              {classic?'Chạm vào':t.headline}
-              {t.emphasis && <em>{classic?'bình yên':t.emphasis}</em>}
+              {t.headline}
+              {t.emphasis && <em>{t.emphasis}</em>}
             </strong>
-            {classic?<p>{c.city}</p>:<p>
-              {t.intro && t.intro + ' ở '}
-              {c.city}.
-              {t.note && (
-                <>
-                  <br />
-                  {t.note}
-                </>
-              )}
-            </p>}
+            {(t.intro||t.note)&&<p>{[t.intro,t.note].filter(Boolean).join(' · ')}</p>}
+            <b className="sample-cta">Đặt lịch ngay →</b>
             <div className="sample-switch">
               <b>
-                <House /> Tại nhà
+                {spa?<><Store/> Tại spa</>:<><House/> Tại nhà</>}
               </b>
               <span>
-                <Store /> Tại spa
+                {spa?<><House/> Tại nhà</>:<><Store/> Tại spa</>}
               </span>
             </div>
           </div>
@@ -140,7 +137,7 @@ function Preview({ c, theme: t }) {
         )}
       </div>
       <small>Minh họa trang chủ. Chỉ hiển thị cho khách sau khi bạn lưu.</small>
-      <a href={shop} target="_blank" rel="noreferrer">
+      <a href="/" target="_blank" rel="noreferrer">
         Mở website đang chạy <ArrowUpRight size={16} />
       </a>
       <button
@@ -186,11 +183,12 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
         className="design"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!busy && !processing && draft) save({ ...current, theme })
+          if (!busy && !processing && draft) save({ appearanceOnly:true,version:current.version,brand:current.brand,theme })
         }}
       >
         <article>
           <h2>Thương hiệu</h2>
+          <small>Logo này dùng ở trang khách. Biểu tượng cài trên điện thoại được lưu riêng. Gỡ logo để dùng lại logo TN gốc.</small>
           <label>
             Tên thương hiệu
             <input
@@ -256,7 +254,7 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
           <small>Màu chữ được điều chỉnh tự động để dễ đọc.</small>
           <label>
             Kiểu chữ tiêu đề
-            <select value={theme.font} onChange={(e) => patch({ font: e.target.value })}>
+            <select aria-label="Kiểu chữ tiêu đề" value={theme.font} onChange={(e) => patch({ font: e.target.value })}>
               <option value="serif">Lora · Thanh lịch</option>
               <option value="sans">Be Vietnam Pro · Hiện đại</option>
             </select>
@@ -267,7 +265,7 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
           {text('headline', 'Tiêu đề chính')}
           {text('emphasis', 'Dòng nhấn')}
           {text('intro', 'Lời giới thiệu')}
-          <small>Website tự thêm địa danh “{c.city}” sau lời giới thiệu.</small>
+          <small>Địa danh “{c.city.split(',')[0]}” nằm phía trên tiêu đề. Để trống nếu không cần lời giới thiệu.</small>
           {text('note', 'Thông điệp ngắn')}
           {text('servicesTitle', 'Tiêu đề danh sách dịch vụ')}
           <label className="check">
@@ -348,15 +346,15 @@ export function Appearance({ c, draft, edit, save, busy, cancel, navigate }) {
 }
 
 function SamplePhoto({ s }) {
-  const url = usePhoto(s.image)
+  const url = usePhoto(s.image) || (s.id>=5&&s.id<=40?'/images/tn-services/'+s.id+'.jpg':'')
   return (
     <div
       style={{
-        backgroundImage: 'url("' + (url || shop + 'images/services.webp') + '")',
-        backgroundPosition: s.image
+        backgroundImage: 'url("' + (url || '/images/services.webp') + '")',
+        backgroundPosition: url
           ? 'center'
           : (s.photo % 2 ? '100% ' : '0 ') + (s.photo > 1 ? '99%' : '1%'),
-        backgroundSize: s.image ? 'cover' : '201% auto',
+        backgroundSize: url ? 'cover' : '201% auto',
       }}
     />
   )

@@ -40,7 +40,7 @@ button.remove-photo{background:none;color:#913526}
 .devices{display:flex;gap:6px}
 .devices button{padding:10px;background:white;color:#174836;border-color:#d9e6df}
 .preview-panel>a{display:inline-flex;align-items:center;gap:5px;font-size:14px;margin-top:10px}
-.sample{margin:16px auto;border-radius:14px;border:1px solid #dae3df;background:var(--page);color:var(--page-ink);overflow:hidden;container-type:inline-size;font-family:Arial,sans-serif;overflow-wrap:anywhere}
+.sample{margin:16px auto;border-radius:14px;border:1px solid #dae3df;background:var(--page);color:var(--page-ink);overflow:hidden;container-type:inline-size;font-family:Vietnam,Arial,sans-serif;overflow-wrap:anywhere}
 .sample.phone{max-width:294px}
 .sample-top,.sample-switch,.sample-switch>*,.sample-search,.sample-search b{display:flex;align-items:center;gap:1cqw}
 .sample-top{padding:1.5cqw 6cqw;line-height:1.15;font-size:1.65cqw}
@@ -61,7 +61,7 @@ button.remove-photo{background:none;color:#913526}
 .sample-switch b,.sample-search b{color:var(--on-primary);background:var(--primary);border-radius:25px}
 .sample-search b{padding:1.1cqw;border-radius:1.1cqw}
 .sample-title{display:block;margin:0 6cqw 1.5cqw;font:600 3.2cqw var(--serif)}
-.sample-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.5cqw;padding:0 6cqw 3cqw}
+.sample-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5cqw;padding:0 6cqw 3cqw}
 .sample-cards>div{background:white;color:var(--dark);font-size:1.7cqw;border:1px solid #dde4df;border-radius:1.4cqw;overflow:hidden}
 .sample-cards>div>div{aspect-ratio:1.55}
 .sample-cards b{display:block;padding:1cqw}
@@ -103,4 +103,10 @@ button.remove-photo{background:none;color:#913526}
 .photo-field{gap:10px}
 .thumb{width:72px}
 }
+
+.sample-cta{font-size:1.9cqw;display:inline-block;border-radius:1cqw;background:var(--primary);color:var(--on-primary);padding:1cqw 2cqw;margin-bottom:2cqw}
+.phone .sample-cta{font-size:3.6cqw;padding:2cqw 3cqw}
+.sample-top,.sample-title{color:var(--page-ink)}
+.sample-hero{overflow-wrap:anywhere}
+.sample-title{overflow-wrap:anywhere}
 `

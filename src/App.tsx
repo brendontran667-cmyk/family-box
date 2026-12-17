@@ -41,7 +41,8 @@ import { Auth } from './Auth'
 import {MemberPanel,forget} from './Club'
 import { EmailForm } from './EmailForm'
 import { Waitlist } from './Waitlist'
-import { classicHeadline, customLogo } from './theme'
+import { customLogo } from './theme'
+import { useAppearance } from './useAppearance'
 import { imageUrl, ServiceImage } from './Media'
 import { api, currentSession, persist, LoginRequired, type Session } from './api'
 
@@ -132,9 +133,8 @@ export default function App() {
   const [locale, setLocale] = useState(language)
   useEffect(() => {
     document.title = catalog.brand + t(' — Đặt massage tại nhà và tại spa')
-  }, [locale])
+  }, [locale,catalog.brand])
   const { theme } = catalog
-  const classic = classicHeadline(theme)
   const canSearch = services.some((item) => item.active) && areas.length > 0
   const [now, setNow] = useState(Date.now)
   const dates = dateOptions(now)
@@ -224,30 +224,7 @@ export default function App() {
   }, [view])
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  useEffect(() => {
-    if (view) return
-    let active = true
-    const update = async () => {
-      if (document.visibilityState !== 'visible') return
-      try {
-        const data = await api<{ version: number }>('/catalog', null)
-        if (
-          active &&
-          (data.version !== catalog.version || 'firebase' in data !== !!catalog.firebase)
-        )
-          window.location.reload()
-      } catch {
-        /* Keep the existing catalog while offline. Server validates each request. */
-      }
-    }
-    const timer = setInterval(update, 30000)
-    window.addEventListener('focus', update)
-    return () => {
-      active = false
-      clearInterval(timer)
-      window.removeEventListener('focus', update)
-    }
-  }, [view])
+  useAppearance(!!view)
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000)
     return () => clearInterval(timer)
@@ -507,7 +484,7 @@ export default function App() {
     </div>
   )
   return (
-    <div id="top">
+    <div id="top" data-theme-version={catalog.version}>
       {network && <div role="alert" style={{position:'fixed',bottom:0,left:0,right:0,zIndex:99999,background:'#763416',color:'white',padding:'12px',textAlign:'center'}}>
         {network==='checking'?t('Đang kiểm tra lại lịch…'):t('Mất kết nối. Chưa thể gửi yêu cầu.')}
         {network==='retry' && <button onClick={()=>window.dispatchEvent(new Event('online'))}>{t('Thử lại')}</button>}
@@ -561,10 +538,10 @@ export default function App() {
                 <MapPin aria-hidden="true" /> {catalog.city.split(',')[0]}
               </div>
               <h1>
-                {t(classic?'Chạm vào':theme.headline)}
-                {theme.emphasis && <><br /><em>{t(classic?'bình yên':theme.emphasis)}</em></>}
+                {t(theme.headline)}
+                {theme.emphasis && <><br /><em>{t(theme.emphasis)}</em></>}
               </h1>
-              {!classic&&<p>{[t(theme.intro),t(theme.note)].filter(Boolean).join(' · ')}</p>}
+              {(theme.intro||theme.note)&&<p>{[t(theme.intro),t(theme.note)].filter(Boolean).join(' · ')}</p>}
               {canSearch&&catalog.accepting&&<button className="primary begin" onClick={()=>choose('service')}>{t('Đặt lịch ngay')} <ArrowRight size={20}/></button>}
             </div>
             <div className="booking-strip">
@@ -575,11 +552,6 @@ export default function App() {
         </section>
         <ServiceCatalog mode={query.mode} favorite={favorite} toggle={toggle} saving={savingFavorite}
           select={(id) => showDetails(changed(query, { service: id }))} />
-        <Highlands query={query} session={session} book={showResults} today={dates[0]} ready={canSearch&&modeHasServices}
-          rows={bookings} saved={()=>setView('favorites')} open={openCard} venue={(spaId, area, ids, duration) => {
-          const next = changed(query, { mode: 'spa', area, service: ids.includes(query.service) ? query.service : ids[0], hour: '' })
-          showResults({ ...next, spaId, duration: duration ?? next.duration })
-        }} />
         {theme.benefits && (
           <section className="wrap benefits" aria-label={t("Tiện ích")}>
             <div>
@@ -605,6 +577,11 @@ export default function App() {
             </div>
           </section>
         )}
+        <Highlands query={query} session={session} book={showResults} today={dates[0]} ready={canSearch&&modeHasServices}
+          rows={bookings} saved={()=>setView('favorites')} open={openCard} venue={(spaId, area, ids, duration) => {
+          const next = changed(query, { mode: 'spa', area, service: ids.includes(query.service) ? query.service : ids[0], hour: '' })
+          showResults({ ...next, spaId, duration: duration ?? next.duration })
+        }} />
       </main>
       <div className="wrap install-entry">
         <button className="link" onClick={() => setView('phone')}>
