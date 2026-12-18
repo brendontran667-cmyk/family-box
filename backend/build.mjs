@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { pathToFileURL } from 'node:url'
 export async function bundleAdmin(team = false) {
   const result = await build({
-    loader: { '.css': 'empty' },
+    loader: { '.css': 'empty', '.html': 'text' },
     entryPoints: [team === 'partner' ? 'backend/partner-app.jsx' : team ? 'backend/team.jsx' : 'backend/panel.jsx'],
     bundle: true,
     format: 'iife',

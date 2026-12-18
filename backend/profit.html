@@ -1,0 +1,1492 @@
+<!doctype html>
+<html lang="vi">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>FamilyBox • Lập giá & lợi nhuận</title>
+  <style nonce="__NONCE__">
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f6f7f3;
+      color: #173e38;
+      font:
+        15px/1.5 -apple-system,
+        BlinkMacSystemFont,
+        'Segoe UI',
+        Arial,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    header {
+      background: #103f38;
+      color: white;
+    }
+    main,
+    .wrap {
+      max-width: 1380px;
+      margin: auto;
+      padding: 22px 4%;
+    }
+    header .wrap,
+    .line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font: bold 22px Georgia;
+    }
+    .brand i {
+      color: #b5d68e;
+    }
+    button,
+    select,
+    input {
+      color: inherit;
+      background: white;
+      border: 1px solid #cfdad3;
+      border-radius: 9px;
+      font: inherit;
+      padding: 9px 12px;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 550;
+      font-size: 14px;
+    }
+    button:hover {
+      filter: brightness(0.94);
+    }
+    button:focus-visible,
+    input:focus,
+    select:focus {
+      outline: 2px solid #b6934b;
+    }
+    header button {
+      background: #23554d;
+      border-color: #477269;
+    }
+    button.primary {
+      background: #146352;
+      color: white;
+      border-color: #146352;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font: normal clamp(30px, 3.8vw, 45px) Georgia;
+      letter-spacing: -1px;
+    }
+    h2 {
+      font-size: 20px;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    small,
+    .sub,
+    label {
+      color: #5a7069;
+      font-size: 13px;
+    }
+    small {
+      display: block;
+    }
+    header small {
+      color: #d3e7e0;
+    }
+    nav {
+      display: flex;
+      overflow: auto;
+      margin: 18px 0;
+      border-bottom: 1px solid #d1ddd6;
+    }
+    nav button {
+      background: transparent;
+      border: none;
+      padding: 12px 16px;
+      border-radius: 0;
+      white-space: nowrap;
+      color: #59726b;
+    }
+    nav .active {
+      border-bottom: 3px solid #16705b;
+      color: #105646;
+    }
+    article,
+    .panel,
+    details {
+      background: white;
+      border: 1px solid #e1e7df;
+      border-radius: 16px;
+      padding: 20px;
+      margin: 16px 0;
+    }
+    .grid {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .grid article {
+      margin: 0;
+      min-width: 0;
+    }
+    .metric {
+      font-size: clamp(20px, 2vw, 30px);
+      font-weight: 600;
+      letter-spacing: -0.6px;
+      margin: 7px 0;
+      overflow-wrap: anywhere;
+    }
+    .hero {
+      background: #135449;
+      color: white;
+    }
+    .hero small {
+      color: #d5eade;
+    }
+    .hero .metric {
+      color: #d5efad;
+    }
+    .scroll {
+      overflow: auto;
+      margin: 14px -20px 0;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      white-space: nowrap;
+      font-size: 14px;
+    }
+    td,
+    th {
+      text-align: right;
+      padding: 13px 10px;
+      border-bottom: 1px solid #edf0eb;
+    }
+    th {
+      background: #f2f5ef;
+      color: #546c63;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    td:first-child,
+    th:first-child {
+      text-align: left;
+      padding-left: 20px;
+      white-space: normal;
+      min-width: 154px;
+      overflow-wrap: anywhere;
+    }
+    td:last-child,
+    th:last-child {
+      padding-right: 20px;
+    }
+    td button {
+      padding: 6px 9px;
+    }
+    td input {
+      width: 90px;
+      padding: 7px;
+      text-align: right;
+      background: #fff9e8;
+      border-color: #e7dec3;
+    }
+    td input.qty {
+      width: 62px;
+    }
+    .bad {
+      color: #ac3b27 !important;
+    }
+    .hero .bad {
+      color: #ffd3bd !important;
+    }
+    .good {
+      color: #13735b;
+    }
+    .tag {
+      background: #eef4ea;
+      padding: 4px 8px;
+      color: #276551;
+      border-radius: 6px;
+      font-size: 12px;
+    }
+    .bar {
+      height: 11px;
+      display: flex;
+      overflow: hidden;
+      border-radius: 8px;
+      margin: 14px 0;
+      background: #eee;
+    }
+    .key {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      margin-right: 5px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .legend {
+      display: flex;
+      gap: 10px 22px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .notice {
+      background: #fcf2da;
+      color: #785019;
+      border-radius: 10px;
+      padding: 12px;
+      margin-top: 12px;
+    }
+    dialog {
+      border: none;
+      border-radius: 18px;
+      color: inherit;
+      padding: 22px;
+      max-height: 92dvh;
+      width: min(680px, 96vw);
+    }
+    dialog::backdrop {
+      background: #072b27a8;
+    }
+    .fields {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      align-content: start;
+    }
+    label input,
+    label select {
+      width: 100%;
+      font-size: 16px;
+      color: #173e38;
+    }
+    form h3 {
+      margin: 15px 0 8px;
+    }
+    .part {
+      display: grid;
+      grid-template-columns: 1fr 78px 38px;
+      gap: 8px;
+      margin: 7px 0;
+    }
+    .part > * {
+      min-width: 0;
+    }
+    .calc {
+      background: #eff5ec;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 15px 0;
+    }
+    .foot {
+      position: sticky;
+      bottom: -22px;
+      background: white;
+      padding: 12px 0;
+    }
+    .thin {
+      font-size: 13px;
+      color: #5a7069;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    details p {
+      margin: 10px 0;
+    }
+    .panel > .sub {
+      margin-top: 8px;
+    }
+    footer {
+      margin: 25px 0;
+      color: #63776f;
+    }
+    #toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #143f38;
+      color: white;
+      border-radius: 10px;
+      padding: 12px;
+      z-index: 10;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    input:invalid {
+      border-color: #b44934;
+    }
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .wrap,
+      main {
+        padding: 16px 3%;
+      }
+      article,
+      .panel {
+        padding: 14px;
+      }
+      .scroll {
+        margin: 14px -14px 0;
+      }
+    }
+    @media (max-width: 550px) {
+      header button,
+      button {
+        padding: 8px;
+        font-size: 13px;
+      }
+      .grid {
+        gap: 7px;
+      }
+      .metric {
+        font-size: 18px;
+      }
+      .grid article {
+        padding: 10px;
+      }
+      dialog {
+        padding: 14px;
+      }
+      .foot {
+        bottom: -14px;
+      }
+      .fields {
+        gap: 8px;
+      }
+      small {
+        font-size: 12px;
+      }
+      nav button {
+        padding: 10px;
+      }
+      .part select {
+        font-size: 13px;
+      }
+      td small {
+        max-width: 160px;
+      }
+      .brand {
+        font-size: 19px;
+      }
+    }
+    @media print {
+      button,
+      header,
+      nav,
+      footer {
+        display: none;
+      }
+      .scroll {
+        overflow: visible;
+      }
+      table,
+      td input,
+      td small {
+        font-size: 10px;
+      }
+      td,
+      th {
+        padding: 4px;
+      }
+      main {
+        padding: 0;
+      }
+      .grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+    @media (max-width: 720px) {
+      #packs table,
+      #packs tbody {
+        display: block;
+      }
+      #packs thead {
+        display: none;
+      }
+      #packs .scroll {
+        margin: 10px 0 0;
+      }
+      #packs tr {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 9px;
+        border-top: 1px solid #d8e2da;
+        padding: 14px 0;
+      }
+      #packs td {
+        display: block;
+        text-align: left;
+        padding: 0;
+        border: none;
+        min-width: 0;
+      }
+      #packs td:first-child,
+      #packs td:last-child {
+        grid-column: span 2;
+      }
+      #packs td:first-child small {
+        max-width: none;
+      }
+      #packs td:nth-child(2) {
+        grid-column: span 2;
+      }
+      #packs td:nth-child(2):before {
+        content: 'Giá trị lẻ · ';
+      }
+      #packs td:nth-child(3):before {
+        content: 'Giá bán lẻ';
+      }
+      #packs td:nth-child(4):before {
+        content: 'Số gói lẻ';
+      }
+      #packs td:nth-child(5):before {
+        content: 'Giá bán sỉ';
+      }
+      #packs td:nth-child(6):before {
+        content: 'Số gói sỉ';
+      }
+      #packs td:nth-child(7):before {
+        content: 'Doanh thu';
+      }
+      #packs td:nth-child(8):before {
+        content: 'Lãi trước định phí';
+      }
+      #packs td:before {
+        font-size: 12px;
+        color: #546c63;
+      }
+      #packs td input,
+      #packs td span {
+        display: block;
+        width: 100%;
+        font-size: 16px;
+      }
+      #packs td button {
+        padding: 9px 16px;
+      }
+      #scenario {
+        max-width: 100%;
+      }
+    }
+  </style>
+  <header>
+    <div class="wrap">
+      <span class="brand"
+        >Family<i>Box</i>　<span style="font: 14px system-ui">Kế hoạch kinh doanh</span></span
+      >
+      <div class="row">
+        <small id="status"></small><button data-action="backup()">Sao lưu</button
+        ><button data-action="importFile()">Nhập tệp</button
+        ><input id="file" hidden type="file" accept=".json" />
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="line">
+      <h1>Lợi nhuận gói dịch vụ</h1>
+      <div class="row">
+        <select aria-label="Kịch bản" id="scenario"></select
+        ><button data-action="copyPlan()">+ Kịch bản</button
+        ><button data-action="renamePlan()">Đổi tên</button>
+      </div>
+    </div>
+    <nav id="nav"></nav>
+    <div id="view"></div>
+    <details>
+      <summary>Cách tính và giả định</summary>
+      <p>
+        Đơn vị giá và chi phí là <b>nghìn đồng</b>. Nhập 779 cho 779.000đ. Giá lẻ dịch vụ là giá
+        niêm yết một lượt. Giá lẻ gói và giá sỉ gói là hai mức bán cho cùng quyền lợi. Giá sỉ vốn
+        của dịch vụ chỉ được dùng khi chọn “Mua theo giá sỉ” ở mô hình.
+      </p>
+      <p>
+        Giả định sử dụng đủ lượt trong một tháng. Doanh thu = giá lẻ gói × số bán lẻ + giá sỉ gói ×
+        số bán sỉ. Công và tiền tiệm tính trên giá niêm yết dịch vụ hoặc doanh thu tùy mô hình. Nếu
+        mua sỉ trọn dịch vụ, vốn sỉ thay thế công, phần tiệm và vật tư.
+      </p>
+      <p>
+        Lãi đóng góp = doanh thu − chi trả dịch vụ − vật tư do bên bán chịu − phí lượt − chi phí di
+        chuyển − phí theo gói − phí theo doanh thu. Lãi kỳ = tổng lãi đóng góp − định phí các mô
+        hình đang bật − chi chung. Lãi trước thuế, chưa gồm chi phí chưa nhập. Phí đi lại là phần tự
+        chịu sau khi thu phụ phí khách. Mỗi lượt được tính một chuyến nếu có phí.
+      </p>
+      <p>
+        Định phí vẫn tính khi mô hình bật dù chưa bán gói. Tắt mô hình để loại cả doanh thu và chi
+        phí của mô hình đó. Ngưỡng hòa vốn giả định giữ cơ cấu bán hiện tại. Lãi từng gói trong bảng
+        chi tiết phân bổ mọi định phí đang bật theo số gói bán.
+      </p>
+      <p>
+        Khởi tạo từ bảng FamilyBox 40 gói liên kết. Tại nhà dùng tỷ lệ tham khảo trong đề xuất hợp
+        tác TN Spa. Giá bán sỉ gói mặc định bằng giá lẻ. Vốn sỉ mẫu bằng 85% giá lẻ, chi phí vật tư,
+        thời lượng và đi lại là giả định có thể sửa. Gội dưỡng sinh 120.000đ đang lấy 60 phút theo
+        bảng gói tháng, cần đối chiếu menu trước khi bán.
+      </p>
+    </details>
+    <footer class="line">
+      <span class="sub"
+        >Mô phỏng độc lập, không đổi giá đang bán. Dữ liệu tại trình duyệt này · Sao lưu JSON để
+        chuyển máy hoặc khôi phục.</span
+      >
+      <div class="row">
+        <button data-action="csv()">Xuất CSV</button
+        ><button data-action="resetPlan()">+ Mẫu gốc</button
+        ><button class="bad" data-action="dropPlan()">Xóa kịch bản</button>
+      </div>
+    </footer>
+  </main>
+  <dialog id="dlg"><form id="form"></form></dialog>
+  <div id="toast" hidden></div>
+  <script nonce="__NONCE__">
+    'use strict'
+    const $ = (x) => document.getElementById(x),
+      esc = (x) => String(x).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'),
+      f = (n) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 }),
+      money = (n) => f(Math.round(n * 1000)) + 'đ',
+      pct = (a, b) => (b ? f((a / b) * 100) + '%' : '—'),
+      id = () => crypto.randomUUID(),
+      key = 'familybox-admin-profit-v2',
+      clone = (x) => JSON.parse(JSON.stringify(x))
+    function seed() {
+      let services = [
+        ['Body thư giãn', 250, 60, 20],
+        ['Gội cổ vai gáy', 50, 30, 8],
+        ['Gội dưỡng sinh', 120, 60, 15],
+        ['Massage vai gáy', 200, 45, 15],
+        ['Massage chân', 200, 45, 15],
+        ['Body đá nóng', 300, 75, 25],
+        ['Body trị liệu', 400, 90, 35],
+      ].map(([name, r, min, mat], i) => ({ id: 's' + i, name, r, min, mat, w: r * 0.85 }))
+      let modes = [
+        ['Spa liên kết', 50, 35, 600, 0, 0],
+        ['Spa tự vận hành', 50, 0, 12000, 0, 1],
+        ['Tại nhà · tiệm cử KTV', 60, 20, 0, 25, 0],
+        ['Tại nhà · KTV độc lập', 70, 0, 0, 25, 0],
+        ['Mua sỉ dịch vụ', 0, 0, 0, 0, 0],
+      ].map(([name, k, t, fixed, trip, material], i) => ({
+        id: 'm' + i,
+        name,
+        k,
+        t,
+        fixed,
+        trip,
+        material,
+        basis: i === 4 ? 'cost' : i >= 2 ? 'sale' : 'list',
+        fee: 5,
+        per: 0,
+        rate: 0,
+        on: i === 0,
+      }))
+      let packs = [
+        ['Basic', 449, 0, [2, 2, 2, 2]],
+        ['Chill', 589, 16, [0, 0, 2]],
+        ['Balance', 779, 16, [0, 0, 2, 3]],
+        ['Office', 759, 8, [3, 3, 3, 3]],
+        ['Premium', 1169, 0, [0, 0, 0, 0, 2, 2]],
+      ].map(([name, r, q, a]) => ({
+        id: id(),
+        name,
+        r,
+        q,
+        w: r,
+        z: 0,
+        mode: 'm0',
+        items: [...new Set(a)].map((i) => ({ s: 's' + i, n: a.filter((x) => x === i).length })),
+      }))
+      return { name: 'Kế hoạch 40 hội viên', services, modes, packs, common: 0 }
+    }
+    let db = { i: 0, plans: [seed()] },
+      tab = 0,
+      tm
+    try {
+      let raw = localStorage.getItem(key)
+      if (raw) db = JSON.parse(raw)
+    } catch {}
+    const plan = () => db.plans[db.i],
+      mode = (x) => plan().modes.find((m) => m.id === x),
+      svc = (x) => plan().services.find((s) => s.id === x)
+    function save() {
+      try {
+        localStorage.setItem(key, JSON.stringify(db))
+        $('status').textContent = 'Kịch bản lưu trên máy'
+      } catch {
+        $('status').textContent = 'Chưa lưu • Hãy sao lưu JSON'
+      }
+    }
+    function toast(t) {
+      $('toast').textContent = t
+      $('toast').hidden = false
+      clearTimeout(tm)
+      tm = setTimeout(() => ($('toast').hidden = true), 3400)
+    }
+    function calc(p, m = mode(p.mode)) {
+      let list = 0,
+        n = 0,
+        mat = 0,
+        cost = 0,
+        min = 0
+      for (let x of p.items) {
+        let s = svc(x.s)
+        list += s.r * x.n
+        n += x.n
+        mat += s.mat * x.n
+        cost += s.w * x.n
+        min += s.min * x.n
+      }
+      let count = p.q + p.z,
+        rev = p.q * p.r + p.z * p.w,
+        b = m.basis === 'cost',
+        base = m.basis === 'list' ? list * count : rev,
+        k = b ? 0 : (base * m.k) / 100,
+        t = b ? 0 : (base * m.t) / 100,
+        v = (b ? cost : mat * m.material) * count,
+        other = (n * (m.fee + m.trip) + m.per) * count + (rev * m.rate) / 100,
+        profit = rev - k - t - v - other
+      let out = 1 - (m.rate + (m.basis === 'sale' ? m.k + m.t : 0)) / 100,
+        unit =
+          (b ? cost : mat * m.material) +
+          (m.basis === 'list' ? (list * (m.k + m.t)) / 100 : 0) +
+          n * (m.fee + m.trip) +
+          m.per
+      return {
+        list,
+        n,
+        count,
+        rev,
+        k,
+        t,
+        v,
+        other,
+        profit,
+        h: (min * count) / 60,
+        total: n * count,
+        ret: p.r * out - unit,
+        wh: p.w * out - unit,
+        unit,
+        out,
+      }
+    }
+    function sum(ps) {
+      let a = { count: 0, rev: 0, k: 0, t: 0, v: 0, other: 0, profit: 0, h: 0, total: 0 }
+      for (let p of ps) {
+        let x = calc(p)
+        for (let k in a) a[k] += x[k]
+      }
+      return a
+    }
+    function all() {
+      let s = plan(),
+        a = sum(s.packs.filter((p) => mode(p.mode).on)),
+        fixed = s.common + s.modes.reduce((n, m) => n + (m.on ? m.fixed : 0), 0)
+      return { ...a, fixed, net: a.profit - fixed, alloc: a.count ? fixed / a.count : 0 }
+    }
+    const color = (x) => (x < -0.000001 ? 'bad' : 'good'),
+      num = (x) => '<b class="' + color(x) + '">' + f(x) + '</b>',
+      table = (heads, rows) =>
+        '<div class=scroll><table><thead><tr>' +
+        heads.map((h) => '<th>' + h + '</th>').join('') +
+        '</tr></thead><tbody>' +
+        rows.map((r) => '<tr>' + r.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('') +
+        '</tbody></table></div>',
+      head = (a, b = '') => '<div class=line><h2>' + a + '</h2>' + b + '</div>',
+      btn = (label, act, cl = '') =>
+        '<button class="' + cl + '" data-action="' + act + '">' + label + '</button>',
+      names = ['Gói & doanh số', 'Dịch vụ', 'Mô hình & chi phí', 'Phân tích lãi lỗ'],
+      desc = (p) => p.items.map((x) => x.n + ' × ' + svc(x.s).name).join(' · ')
+    function draw() {
+      let s = plan()
+      $('scenario').innerHTML = db.plans
+        .map(
+          (x, i) =>
+            '<option value="' +
+            i +
+            '" ' +
+            (db.i === i ? 'selected' : '') +
+            '>' +
+            esc(x.name) +
+            '</option>',
+        )
+        .join('')
+      $('nav').innerHTML = names
+        .map((n, i) => btn(n, 'go(' + i + ')', i === tab ? 'active' : ''))
+        .join('')
+      $('view').innerHTML =
+        '<div class=grid id=metrics></div><div id=alert></div>' +
+        [packView, serviceView, modeView, report][tab]() +
+        '<div id=summary></div>'
+      refresh()
+    }
+    function go(t) {
+      tab = t
+      draw()
+    }
+    function packView() {
+      return (
+        '<section class=panel id=packs>' +
+        head('Danh sách gói', btn('+ Tạo gói', 'edit(0)', 'primary')) +
+        '<p class=sub>Nhập giá theo nghìn đồng · SL là số gói bán trong tháng. Chọn Sửa để đổi dịch vụ hoặc mô hình.</p>' +
+        table(
+          [
+            'Gói dịch vụ',
+            'Giá trị lẻ',
+            'Giá bán lẻ',
+            'SL lẻ',
+            'Giá bán sỉ',
+            'SL sỉ',
+            'Doanh thu',
+            'Lãi trước định phí',
+            'Thao tác',
+          ],
+          plan().packs.map((p, i) => [
+            '<b>' +
+              esc(p.name) +
+              '</b><small>' +
+              esc(mode(p.mode).name) +
+              (mode(p.mode).on ? '' : ' · Đã tắt') +
+              '</small>',
+            f(calc(p).list),
+            ...['r', 'q', 'w', 'z'].map(
+              (x, j) =>
+                '<input type=number min=0 max=100000000 step="' +
+                (j % 2 ? '1' : 'any') +
+                '" class="' +
+                (j % 2 ? 'qty' : '') +
+                '" aria-label="' +
+                esc(p.name) +
+                ' ' +
+                ['Giá lẻ', 'SL lẻ', 'Giá sỉ', 'SL sỉ'][j] +
+                '" value="' +
+                p[x] +
+                '" data-pack="' +
+                i +
+                '" data-field="' +
+                x +
+                '" >',
+            ),
+            '<span id="rev' + i + '"></span>',
+            '<span id="pr' + i + '"></span>',
+            btn('Sửa', 'edit(0,' + i + ')') + ' ' + btn('Sao chép', 'edit(0,' + i + ',true)'),
+          ]),
+        ) +
+        '</section>'
+      )
+    }
+    function quick(e, i, x) {
+      if (!e.validity.valid || !e.value) {
+        const p = plan().packs[i]
+        e.onblur = () => (e.value = p[x])
+        return
+      }
+      plan().packs[i][x] = +e.value
+      save()
+      refresh()
+    }
+    function serviceView() {
+      return (
+        '<section class=panel>' +
+        head('Đơn giá mỗi lượt · nghìn đồng', btn('+ Dịch vụ', 'edit(1)', 'primary')) +
+        '<p class=sub>Thay đổi đơn giá sẽ cập nhật mọi gói dùng dịch vụ này trong kịch bản hiện tại. Giá bán gói giữ nguyên.</p>' +
+        table(
+          ['Dịch vụ', 'Phút', 'Giá lẻ', 'Vốn mua sỉ', 'Vật tư', ''],
+          plan().services.map((x, i) => [
+            esc(x.name),
+            x.min,
+            f(x.r),
+            f(x.w),
+            f(x.mat),
+            btn('Sửa', 'edit(1,' + i + ')'),
+          ]),
+        ) +
+        '</section>'
+      )
+    }
+    const basis = { list: 'Giá lẻ niêm yết', sale: 'Doanh thu bán gói', cost: 'Mua theo giá sỉ' }
+    function modeView() {
+      return (
+        '<section class=panel>' +
+        head('Mô hình kinh doanh', btn('+ Mô hình', 'edit(2)', 'primary')) +
+        '<p class=sub>Chi phí tính bằng nghìn đồng. Bật các mô hình muốn cộng vào kết quả chung. Mỗi mô hình chỉ tính định phí một lần.</p>' +
+        table(
+          [
+            'Mô hình',
+            'Trạng thái',
+            'Cơ sở chia',
+            'KTV / Tiệm',
+            'Phí/lượt',
+            'Đi lại/lượt',
+            'Định phí',
+            '',
+          ],
+          plan().modes.map((x, i) => [
+            esc(x.name),
+            btn(x.on ? '✓ Đang bật' : 'Đang tắt', 'toggle(' + i + ')', x.on ? 'primary' : ''),
+            basis[x.basis],
+            x.basis === 'cost' ? '—' : x.k + '% / ' + x.t + '%',
+            f(x.fee),
+            f(x.trip),
+            f(x.fixed),
+            btn('Sửa', 'edit(2,' + i + ')'),
+          ]),
+        ) +
+        '<br><label>Chi phí chung cả tháng ngoài định phí từng mô hình<input style="width:170px" type=number min=0 step=any value="' +
+        plan().common +
+        '" data-common></label></section>'
+      )
+    }
+    function toggle(i) {
+      let m = plan().modes[i]
+      m.on = !m.on
+      save()
+      draw()
+    }
+    function report() {
+      let a = all()
+      return (
+        '<section class=panel>' +
+        head('Hiệu quả từng gói · nghìn đồng') +
+        '<p class=sub>Giá hòa vốn gồm định phí phân bổ đều theo sản lượng hiện tại. Hai cột lãi/lẻ và lãi/sỉ là lãi mỗi gói trước định phí.</p>' +
+        table(
+          ['Gói', 'Tiết kiệm lẻ', 'Lãi/lẻ', 'Lãi/sỉ', 'Giá hòa vốn', 'Lãi sau phân bổ', 'Biên lãi'],
+          plan()
+            .packs.filter((p) => mode(p.mode).on)
+            .map((p) => {
+              let x = calc(p),
+                net = x.profit - a.alloc * x.count
+              return [
+                esc(p.name) + '<small>' + esc(desc(p)) + '</small>',
+                f(x.list - p.r),
+                num(x.ret),
+                num(x.wh),
+                x.out > 0 && a.count ? f(Math.ceil(((x.unit + a.alloc) / x.out) * 100) / 100) : '—',
+                num(net),
+                pct(net, x.rev),
+              ]
+            }),
+        ) +
+        '</section>'
+      )
+    }
+    function refresh() {
+      let a = all(),
+        s = plan(),
+        warnings = []
+      $('metrics').innerHTML = [
+        ['Doanh thu', money(a.rev), a.count + ' gói · ' + a.total + ' lượt'],
+        ['Chi phí', money(a.rev - a.net), 'Định phí ' + money(a.fixed)],
+        ['Lợi nhuận trước thuế', money(a.net), 'Biên lãi ' + pct(a.net, a.rev)],
+        [
+          'Hòa vốn / tháng',
+          a.profit > 0 ? Math.ceil((a.fixed * a.count) / a.profit) + ' gói' : '—',
+          f(a.h) + ' giờ dịch vụ',
+        ],
+      ]
+        .map(
+          ([title, val, sub], i) =>
+            '<article class="' +
+            (i === 2 ? 'hero' : '') +
+            '"><small>' +
+            title +
+            '</small><div class="metric ' +
+            (i === 2 && a.net < 0 ? 'bad' : '') +
+            '">' +
+            val +
+            '</div><small>' +
+            sub +
+            '</small></article>',
+        )
+        .join('')
+      s.packs.forEach((p, i) => {
+        let x = calc(p),
+          on = mode(p.mode).on
+        if (!on && x.count) warnings.push(p.name + ' đang nằm trong mô hình tắt.')
+        if (on && ((p.q && x.ret < -0.00001) || (p.z && x.wh < -0.00001)))
+          warnings.push(p.name + ' có kênh bán lỗ trước định phí.')
+        if (on && p.r >= x.list) warnings.push(p.name + ' không rẻ hơn mua lẻ.')
+        if (tab === 0) {
+          $('rev' + i).textContent = on ? f(x.rev) : '—'
+          $('pr' + i).innerHTML = on ? num(x.profit) : '—'
+        }
+      })
+      $('alert').innerHTML = warnings.length
+        ? '<div class=notice>' + esc(warnings.join(' ')) + '</div>'
+        : ''
+      let parts = [
+        ['KTV', a.k, '#27746a'],
+        ['Tiệm', a.t, '#9fbd94'],
+        ['Vốn sỉ / vật tư', a.v, '#af8bb4'],
+        ['Phí biến đổi', a.other, '#dba05d'],
+        ['Định phí', a.fixed, '#9ea9ae'],
+        ['Lợi nhuận', a.net, '#0e453c'],
+      ]
+      $('summary').innerHTML =
+        '<section class=panel>' +
+        head('Phân bổ doanh thu', btn('Xem lãi từng gói', 'go(3)')) +
+        '<div class=bar>' +
+        parts
+          .map(
+            ([n, x, c]) => '<span style="background:' + c + ';flex:' + Math.max(0, x) + '"></span>',
+          )
+          .join('') +
+        '</div><div class=legend>' +
+        parts
+          .map(
+            ([n, x, c]) =>
+              '<span><i class=key style="background:' +
+              c +
+              '"></i>' +
+              n +
+              ' <b>' +
+              money(x) +
+              '</b></span>',
+          )
+          .join('') +
+        '</div>' +
+        (a.net < 0
+          ? '<p class=sub>Chi phí vượt doanh thu. Thanh trên thể hiện cơ cấu chi phí.</p>'
+          : '') +
+        '</section><section class=panel>' +
+        head('Kết quả theo mô hình', btn('Chỉnh chi phí', 'go(2)')) +
+        table(
+          [
+            'Đang tính · nghìn đồng',
+            'Gói',
+            'Doanh thu',
+            'KTV',
+            'Tiệm',
+            'Vốn / vật tư',
+            'Phí khác',
+            'Định phí',
+            'Lãi',
+          ],
+          s.modes
+            .filter((m) => m.on)
+            .map((m) => {
+              let x = sum(s.packs.filter((p) => p.mode === m.id))
+              return [
+                esc(m.name),
+                x.count,
+                ...[x.rev, x.k, x.t, x.v, x.other, m.fixed].map(f),
+                num(x.profit - m.fixed),
+              ]
+            }),
+        ) +
+        '<p class=sub>Chi phí chung trừ riêng ở tổng kết: ' +
+        money(s.common) +
+        '.</p></section>' +
+        (db.plans.length > 1
+          ? '<section class=panel>' +
+            head('So sánh các kịch bản') +
+            table(
+              ['Kịch bản · nghìn đồng', 'Gói', 'Doanh thu', 'Lãi', 'Biên lãi'],
+              db.plans.map((x, i) => {
+                let last = db.i
+                db.i = i
+                let u = all()
+                db.i = last
+                return [esc(x.name), u.count, f(u.rev), num(u.net), pct(u.net, u.rev)]
+              }),
+            ) +
+            '</section>'
+          : '')
+    }
+    let draft, type, idx
+    const form = $('form'),
+      dlg = $('dlg')
+    function edit(t, i = -1, copy = false) {
+      type = t
+      idx = copy ? -1 : i
+      let s = plan(),
+        arr = [s.packs, s.services, s.modes][t]
+      draft = clone(
+        arr[i] ||
+          [
+            {
+              id: id(),
+              name: '',
+              mode: (s.modes.find((m) => m.on) || s.modes[0]).id,
+              r: 0,
+              w: 0,
+              q: 1,
+              z: 0,
+              items: [{ s: s.services[0].id, n: 1 }],
+            },
+            { id: id(), name: '', r: 0, w: 0, min: 60, mat: 0 },
+            {
+              id: id(),
+              name: '',
+              basis: 'list',
+              k: 50,
+              t: 35,
+              trip: 0,
+              fee: 5,
+              per: 0,
+              rate: 0,
+              fixed: 0,
+              material: 0,
+              on: true,
+            },
+          ][t],
+      )
+      if (copy) {
+        draft.id = id()
+        draft.name += ' · bản sao'
+        draft.q = draft.z = 0
+      }
+      let d = draft
+      const field = (k, l, max = 1e8) =>
+          '<label>' +
+          l +
+          '<input required name="' +
+          k +
+          '" ' +
+          (k === 'name'
+            ? 'maxlength=100'
+            : 'type=number min="' +
+              (k === 'min' ? 1 : 0) +
+              '" max="' +
+              max +
+              '" step="' +
+              (['q', 'z', 'min'].includes(k) ? 1 : 'any') +
+              '"') +
+          ' value="' +
+          esc(d[k]) +
+          '"></label>',
+        sel = (k, l, opts) =>
+          '<label>' +
+          l +
+          '<select name="' +
+          k +
+          '">' +
+          opts
+            .map(
+              ([a, b]) =>
+                '<option value="' +
+                esc(a) +
+                '" ' +
+                (a == d[k] ? 'selected' : '') +
+                '>' +
+                esc(b) +
+                '</option>',
+            )
+            .join('') +
+          '</select></label>'
+      form.innerHTML =
+        '<div class=line><h2>' +
+        (idx < 0 ? 'Tạo ' : 'Sửa ') +
+        ['gói', 'dịch vụ', 'mô hình'][t] +
+        '</h2><button type=button data-action="closeEditor()">Đóng</button></div><p class=sub>Giá và chi phí nhập theo nghìn đồng</p>' +
+        field('name', 'Tên') +
+        (t === 0
+          ? sel(
+              'mode',
+              'Mô hình',
+              s.modes.map((m) => [m.id, m.name + (m.on ? '' : ' (đang tắt)')]),
+            ) +
+            '<h3>Dịch vụ và số lượt</h3><div id=parts></div><button type=button data-action="addItem()">+ Thêm dịch vụ</button><div class=fields>' +
+            field('r', 'Giá bán lẻ gói') +
+            field('q', 'Số gói lẻ') +
+            field('w', 'Giá bán sỉ gói') +
+            field('z', 'Số gói sỉ') +
+            '</div><div class=calc id=preview></div>'
+          : t === 1
+            ? '<div class=fields>' +
+              field('r', 'Giá lẻ / lượt') +
+              field('w', 'Giá vốn sỉ / lượt') +
+              field('min', 'Số phút') +
+              field('mat', 'Vật tư / lượt') +
+              '</div>'
+            : sel('basis', 'Cơ sở tính tiền dịch vụ', Object.entries(basis)) +
+              '<div id=sharing><div class=fields>' +
+              field('k', 'KTV (%)', 100) +
+              field('t', 'Tiệm (%)', 100) +
+              '</div>' +
+              sel('material', 'Chi phí vật tư', [
+                [0, 'Đã do đối tác chịu'],
+                [1, 'Bên bán gói chịu'],
+              ]) +
+              '</div><div class=fields>' +
+              field('fee', 'Phí vận hành / lượt') +
+              field('trip', 'Đi lại tự chịu / lượt') +
+              field('per', 'Chi khác / gói') +
+              field('rate', 'Phí trên doanh thu (%)', 100) +
+              field('fixed', 'Định phí cả tháng') +
+              '</div>') +
+        '<div id=error class=bad></div><div class="line foot">' +
+        (idx >= 0
+          ? '<button type=button class=bad data-action="removeEntry()">Xóa</button>'
+          : '<span></span>') +
+        '<button class=primary>Lưu thay đổi</button></div>'
+      if (!t) {
+        parts()
+        $('preview').insertAdjacentHTML(
+          'afterend',
+          '<div id="activate"><label style="display:flex"><input type=checkbox style="width:auto" id="enable" checked>Bật mô hình đang tắt khi lưu, gồm cả định phí và các gói cùng mô hình</label></div>',
+        )
+      }
+      preview()
+      dlg.showModal()
+    }
+    function parts() {
+      $('parts').innerHTML = draft.items
+        .map(
+          (x, i) =>
+            '<div class=part><select aria-label="Dịch vụ ' +
+            (i + 1) +
+            '" data-service="' +
+            i +
+            '" >' +
+            plan()
+              .services.map(
+                (s) =>
+                  '<option value="' +
+                  s.id +
+                  '" ' +
+                  (x.s === s.id ? 'selected' : '') +
+                  '>' +
+                  esc(s.name) +
+                  ' · ' +
+                  f(s.r) +
+                  '</option>',
+              )
+              .join('') +
+            '</select><input aria-label="Lượt ' +
+            (i + 1) +
+            '" type=number min=1 max=10000 required value="' +
+            x.n +
+            '" data-amount="' +
+            i +
+            '" ><button type=button ' +
+            (draft.items.length === 1 ? 'disabled' : '') +
+            ' data-action="removeItem(' +
+            i +
+            ')" >×</button></div>',
+        )
+        .join('')
+    }
+    function addItem() {
+      draft.items.push({
+        s: (
+          plan().services.find((s) => !draft.items.some((x) => x.s === s.id)) || plan().services[0]
+        ).id,
+        n: 1,
+      })
+      parts()
+      preview()
+    }
+    function preview() {
+      for (let [k, v] of new FormData(form))
+        draft[k] = ['name', 'basis', 'mode'].includes(k) ? v.trim() : +v
+      if (type === 2) {
+        $('sharing').hidden = draft.basis === 'cost'
+        return
+      }
+      if (type) return
+      $('activate').hidden = mode(draft.mode).on
+      let x = calc(draft)
+      $('preview').innerHTML =
+        'Giá trị lẻ <b>' +
+        money(x.list) +
+        '</b> · ' +
+        x.n +
+        ' lượt<br>Lãi đóng góp mỗi gói lẻ <b>' +
+        money(x.ret) +
+        '</b> · sỉ <b>' +
+        money(x.wh) +
+        '</b><br>Tổng đóng góp <b>' +
+        money(x.profit) +
+        '</b>' +
+        (!mode(draft.mode).on
+          ? '<br>Mô hình đang tắt. Bật ở mục Mô hình & chi phí để tính vào tổng.'
+          : '') +
+        (draft.w === 0 && draft.z ? '<br>Giá sỉ đang bằng 0.' : '')
+    }
+    form.oninput = preview
+    function commit() {
+      save()
+      dlg.close()
+      draw()
+    }
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      preview()
+      let s = plan(),
+        a = [s.packs, s.services, s.modes][type]
+      if (!draft.name) return ($('error').textContent = 'Cần nhập tên.')
+      if (type === 2 && draft.basis !== 'cost' && draft.k + draft.t > 100)
+        return ($('error').textContent = 'Tổng tỷ lệ không được vượt 100%.')
+      if (!type && $('enable').checked) mode(draft.mode).on = true
+      if (idx < 0) a.push(draft)
+      else a[idx] = draft
+      commit()
+    }
+    function removeEntry() {
+      let s = plan(),
+        a = [s.packs, s.services, s.modes][type]
+      if (
+        type &&
+        (a.length === 1 ||
+          s.packs.some((p) =>
+            type === 1 ? p.items.some((x) => x.s === draft.id) : p.mode === draft.id,
+          ))
+      )
+        return ($('error').textContent =
+          'Cần giữ ít nhất một mục và không xóa mục đang được dùng trong gói.')
+      if (confirm('Xóa mục này khỏi kịch bản?')) {
+        a.splice(idx, 1)
+        commit()
+      }
+    }
+    $('scenario').onchange = (e) => {
+      db.i = +e.target.value
+      save()
+      draw()
+    }
+    function newPlan(p) {
+      let n = prompt('Tên kịch bản', p.name + ' ' + (db.plans.length + 1))
+      if (n?.trim()) {
+        p.name = n.trim()
+        db.i = db.plans.push(p) - 1
+        save()
+        go(0)
+      }
+    }
+    function copyPlan() {
+      newPlan(clone(plan()))
+    }
+    function resetPlan() {
+      newPlan(seed())
+    }
+    function renamePlan() {
+      let n = prompt('Tên kịch bản', plan().name)
+      if (n?.trim()) {
+        plan().name = n.trim()
+        save()
+        draw()
+      }
+    }
+    function dropPlan() {
+      if (db.plans.length < 2) return toast('Cần giữ ít nhất một kịch bản')
+      if (confirm('Xóa kịch bản ' + plan().name + '?')) {
+        db.plans.splice(db.i, 1)
+        db.i = 0
+        save()
+        draw()
+      }
+    }
+    function download(name, data, type) {
+      let a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([data], { type }))
+      a.download = name
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+    }
+    function backup() {
+      download('FamilyBox-' + Date.now() + '.json', JSON.stringify(db), 'application/json')
+    }
+    function valid(s) {
+      let ok = (x, ks) => ks.every((k) => Number.isFinite(x[k]) && x[k] >= 0 && x[k] <= 1e8),
+        group = (a) =>
+          Array.isArray(a) &&
+          a.every(
+            (x) =>
+              typeof x.name === 'string' &&
+              typeof x.id === 'string' &&
+              /^[a-zA-Z0-9-]+$/.test(x.id),
+          ) &&
+          new Set(a.map((x) => x.id)).size === a.length
+      return (
+        typeof s.name === 'string' &&
+        ok(s, ['common']) &&
+        [s.services, s.packs, s.modes].every(group) &&
+        s.services.length &&
+        s.modes.length &&
+        s.services.every((x) => ok(x, ['r', 'min', 'w', 'mat'])) &&
+        s.modes.every(
+          (x) =>
+            ok(x, ['k', 't', 'rate', 'fee', 'trip', 'fixed', 'per', 'material']) &&
+            [0, 1].includes(x.material) &&
+            typeof x.on === 'boolean' &&
+            Object.hasOwn(basis, x.basis) &&
+            x.rate <= 100 &&
+            (x.basis === 'cost' || x.k + x.t <= 100),
+        ) &&
+        s.packs.every(
+          (p) =>
+            ok(p, ['q', 'z', 'w', 'r']) &&
+            Number.isInteger(p.q) &&
+            Number.isInteger(p.z) &&
+            s.modes.some((m) => m.id === p.mode) &&
+            p.items.length &&
+            p.items.every(
+              (x) =>
+                Number.isInteger(x.n) &&
+                x.n > 0 &&
+                x.n <= 10000 &&
+                s.services.some((v) => v.id === x.s),
+            ),
+        )
+      )
+    }
+    $('file').onchange = async (e) => {
+      try {
+        let d = JSON.parse(await e.target.files[0].text())
+        if (!Array.isArray(d.plans) || !d.plans.length || !d.plans.every(valid)) throw Error()
+        db.i = db.plans.length
+        db.plans.push(...d.plans)
+        save()
+        go(0)
+        toast('Đã nhập thêm ' + d.plans.length + ' kịch bản')
+      } catch {
+        toast('Tệp không hợp lệ. Hãy chọn bản sao lưu JSON của công cụ.')
+      }
+      e.target.value = ''
+    }
+    function csv() {
+      let a = all(),
+        rows = [
+          ['Kịch bản', plan().name, 'Đơn vị nghìn đồng'],
+          [
+            'Gói',
+            'Mô hình',
+            'Dịch vụ',
+            'Giá niêm yết',
+            'Giá lẻ',
+            'SL lẻ',
+            'Giá sỉ',
+            'SL sỉ',
+            'Doanh thu',
+            'KTV',
+            'Tiệm',
+            'Vật tư / vốn',
+            'Phí khác',
+            'Lãi trước định phí',
+            'Lãi sau phân bổ',
+          ],
+        ]
+      for (let p of plan().packs)
+        if (mode(p.mode).on) {
+          let x = calc(p)
+          rows.push([
+            p.name,
+            mode(p.mode).name,
+            desc(p),
+            x.list,
+            p.r,
+            p.q,
+            p.w,
+            p.z,
+            x.rev,
+            x.k,
+            x.t,
+            x.v,
+            x.other,
+            x.profit,
+            x.profit - a.alloc * x.count,
+          ])
+        }
+      rows.push(['Doanh thu', a.rev], ['Định phí', a.fixed], ['Lãi trước thuế', a.net])
+      download(
+        'FamilyBox.csv',
+        '\uFEFF' +
+          rows
+            .map((r) =>
+              r
+                .map(
+                  (x) =>
+                    '"' +
+                    (typeof x === 'number'
+                      ? Math.round(x * 10000) / 10000
+                      : String(x)
+                          .replace(/^[\s]*[=+@-]/, "'$&")
+                          .replaceAll('"', '""')) +
+                    '"',
+                )
+                .join(','),
+            )
+            .join('\r\n'),
+        'text/csv;charset=utf-8',
+      )
+    }
+    // Only bind known controls. No inline handlers or dynamic script evaluation.
+    const actions = {
+      backup,
+      importFile: () => $('file').click(),
+      copyPlan,
+      renamePlan,
+      csv,
+      resetPlan,
+      dropPlan,
+      closeEditor: () => dlg.close(),
+      addItem,
+      removeEntry,
+      go,
+      edit,
+      toggle,
+      removeItem: (i) => {
+        draft.items.splice(i, 1)
+        parts()
+        preview()
+      },
+    }
+    document.addEventListener('click', (event) => {
+      const value = event.target.closest('[data-action]')?.dataset.action
+      if (!value) return
+      const [, key, args] = value.match(/^([a-zA-Z]+)\(([0-9,true]*)\)$/) || []
+      if (Object.hasOwn(actions, key))
+        actions[key](...(args ? args.split(',').map((x) => (x === 'true' ? true : Number(x))) : []))
+    })
+    document.addEventListener(
+      'input',
+      ({ target: e }) => {
+        const d = e.dataset
+        if (d.pack !== undefined) quick(e, +d.pack, d.field)
+        if (d.amount !== undefined) draft.items[+d.amount].n = +e.value
+      },
+      true,
+    )
+    document.addEventListener('change', ({ target: e }) => {
+      const d = e.dataset
+      if (d.service !== undefined) {
+        draft.items[+d.service].s = e.value
+        preview()
+      }
+      if (d.common !== undefined) {
+        if (e.validity.valid) {
+          plan().common = +e.value
+          save()
+          draw()
+        } else e.value = plan().common
+      }
+    })
+    draw()
+    save()
+  </script>
+</html>

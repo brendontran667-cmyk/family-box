@@ -4,6 +4,9 @@ import {LinkedOrder,useLinkedOrder,orderId} from '../src/LinkedOrder'
 import {checkConnection} from './connection.js'
 import {ClubAdmin} from './ClubAdmin.jsx'
 import { OwnerSettings } from './OwnerSettings.jsx'
+import profitTemplate from './profit.html'
+// The planner inherits the admin CSP. Keep both scripts and styles nonce-bound.
+const profitDocument = profitTemplate.replaceAll('__NONCE__', document.currentScript?.nonce || '')
 import { initialAdminView } from './admin-view.js'
 import { reviewRows, summarize, ranking } from './review-stats.js'
 import { TripMap } from '../src/TripMap'
@@ -64,6 +67,7 @@ const names = {
   reviews: 'Đánh giá',
   settings: 'Cấu hình chung',
   promotions: 'Khuyến mãi',
+  profit: 'Tính lãi gói dịch vụ',
   ...(auth
     ? {
         phone: 'Cài app & thông báo',
@@ -89,6 +93,7 @@ const icons = [
   Star,
   SlidersHorizontal,
   Tag,
+  ChartColumn,
   Bell,
   Clock3,
   Users,
@@ -1230,6 +1235,10 @@ function Panel() {
             />
           ) : (
             <>
+              {view === 'profit' && access?.role === 'owner' && (
+                <iframe title="Tính lãi gói dịch vụ" srcDoc={profitDocument}
+                  style={{width:'100%', height:'max(640px, 85dvh)', border:0, borderRadius:16}} />
+              )}
               {view === 'phone' && <Phone admin call={phoneApi} />}
               {['directory', 'costs'].includes(view) && (
                 <Operations key={view} view={view} api={api} />
