@@ -653,7 +653,9 @@ test('owner planner syncs across devices, keeps conflicting edits and retries of
   const bundle=await bundleAdmin()
   const config=await settings(database())
   async function open(){
-    const page=await browser.newPage()
+    // Keep the Vite guest worker from intercepting admin reloads in CI.
+    const page=await browser.newPage({serviceWorkers:'block'})
+    await page.addInitScript(()=>Object.defineProperty(navigator.serviceWorker,'register',{value:async()=>{throw new Error('Local fixture')}}))
     const auth=await stub(page)
     auth.verify()
     const html=adminPage(true,bundle,config.brand,'profit',web)
