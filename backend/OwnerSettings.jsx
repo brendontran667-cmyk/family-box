@@ -23,16 +23,30 @@ async function resize(file) {
     bitmap.close()
   }
 }
+const portals = { guest: 'Khách hàng', admin: 'Quản trị', partner: 'Đối tác', team: 'Kỹ thuật viên' }
 export function OwnerSettings({ api, kind }) {
+  const [app, select] = useState('guest')
+  return <article>
+    <h2>{kind === 'payout' ? 'Tài khoản nhận tiền của chủ nền tảng' : 'Biểu tượng ứng dụng'}</h2>
+    {kind === 'appIcon' && <label>Chọn ứng dụng
+      <select value={app} onChange={e => select(e.target.value)}>
+        {Object.entries(portals).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    </label>}
+    <SettingsForm key={app} api={api} kind={kind} app={app} />
+  </article>
+}
+function SettingsForm({ api, kind, app }) {
+  const endpoint = app === 'guest' ? kind : kind + '?app=' + app
   const [data, set] = useState(null),
     [busy, lock] = useState(false),
     [msg, tell] = useState('')
   const bank = kind === 'payout'
   useEffect(() => {
-    api(kind)
+    api(endpoint)
       .then(set)
       .catch((e) => tell(e.message))
-  }, [api, kind])
+  }, [api, endpoint])
   async function submit(e) {
     e.preventDefault()
     const form = e.currentTarget
@@ -42,10 +56,10 @@ export function OwnerSettings({ api, kind }) {
       busy ||
       !confirm(
         reset
-          ? 'Tắt cấu hình này?'
+          ? bank ? 'Tắt cấu hình này?' : 'Khôi phục biểu tượng mặc định cho ' + portals[app] + '?'
           : bank
             ? 'Đã đối chiếu đúng số tài khoản, ngân hàng và người nhận? Thông tin sẽ hiện cho khách có đơn đã xác nhận.'
-            : 'Đổi biểu tượng trên tất cả ứng dụng?',
+            : 'Đổi biểu tượng cho ' + portals[app] + '?',
       )
     )
       return
@@ -56,7 +70,7 @@ export function OwnerSettings({ api, kind }) {
         : reset
           ? { reset: true }
           : { images: await resize(info.get('image')) }
-      set(await api(kind, { ...body, version: data.version }))
+      set(await api(endpoint, { ...body, version: data.version }))
       tell('Đã lưu.')
     } catch (err) {
       tell(err.message)
@@ -65,8 +79,7 @@ export function OwnerSettings({ api, kind }) {
     }
   }
   return (
-    <article>
-      <h2>{bank ? 'Tài khoản nhận tiền của chủ nền tảng' : 'Biểu tượng ứng dụng'}</h2>
+    <>
       {data && (
         <form key={data.version} onSubmit={submit}>
           {bank ? (
@@ -107,10 +120,10 @@ export function OwnerSettings({ api, kind }) {
                 width="80"
                 height="80"
                 alt="Biểu tượng hiện tại"
-                src={'/install/guest/180.png?v=' + data.version}
+                src={'/install/' + app + '/180.png?v=' + data.version}
               />
               <p>
-                Áp dụng cho khách, KTV, đối tác và quản trị. Dùng ảnh vuông. Có thể cần cài lại để
+                Chỉ đổi biểu tượng cho ứng dụng đã chọn. Dùng ảnh vuông. Có thể cần cài lại để
                 thấy ảnh mới.
               </p>
               <input name="image" type="file" required accept="image/png,image/jpeg,image/webp" />
@@ -127,6 +140,6 @@ export function OwnerSettings({ api, kind }) {
         </form>
       )}
       {msg && <p role="status">{msg}</p>}
-    </article>
+    </>
   )
 }

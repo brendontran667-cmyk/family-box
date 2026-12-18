@@ -25,14 +25,16 @@ self.addEventListener('push', (event) => {
     payload = { notification: { body: event.data.text() } }
   }
   const notification = payload.notification || payload.data || {}
+  const url = safeLink(payload.data?.link || payload.fcmOptions?.link)
+  const app = { '/admin': 'admin', '/partner': 'partner', '/ktv/': 'team' }[new URL(url).pathname] || 'guest'
   const title = notification.title || 'TN Spa & Beauty'
   const body = notification.body || 'Bạn có cập nhật mới.'
   event.waitUntil((async () => {
     await self.registration.showNotification(title, {
       body,
-      icon: '/lotus-192.png',
+      icon: '/install/' + app + '/192.png?role=1',
       badge: '/lotus-192.png',
-      data: { url: safeLink(payload.data?.link || payload.fcmOptions?.link) },
+      data: { url },
     })
     await updateBadge()
   })())

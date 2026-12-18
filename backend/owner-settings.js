@@ -7,6 +7,8 @@ const apps = {
   team: ['TN Spa · Kỹ thuật viên', 'TN KTV', '/ktv/', '/ktv/', '/ktv/'],
   partner: ['TN Spa · Cổng đối tác', 'Đối tác', '/partner', '/partner', '/admin-'],
 }
+const iconKey = app => app === 'guest' ? 'appIcon' : 'appIcon-' + app
+const iconPath = (app, file) => 'appIcons/' + (app === 'guest' ? '' : app + '-') + file
 export async function appAsset(store, path) {
   const match =
     /^\/install\/(guest|admin|team|partner)\/(app.webmanifest|180.png|192.png|512.png)$/.exec(path)
@@ -15,9 +17,9 @@ export async function appAsset(store, path) {
   const [name, short_name, start_url, scope, prefix] = apps[app]
   const headers = { 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff' }
   if (file === 'app.webmanifest') {
-    const version = (await store.get('system/appIcon'))?.version || 0
+    const version = (await store.get('system/' + iconKey(app)))?.version || 0
     const icons = sizes.map((n) => ({
-      src: '/install/' + app + '/' + n + '.png?v=' + version,
+      src: '/install/' + app + '/' + n + '.png?v=' + (app === 'guest' ? '' : 'role-') + version,
       sizes: n + 'x' + n,
       type: 'image/png',
       purpose: 'any',
@@ -38,11 +40,11 @@ export async function appAsset(store, path) {
       { headers: { ...headers, 'Content-Type': 'application/manifest+json' } },
     )
   }
-  const data = await store.get('appIcons/' + file)
+  const data = await store.get(iconPath(app, file))
   if (!data)
     return new Response(null, {
       status: 302,
-      headers: { ...headers, Location: prefix + 'lotus-' + file },
+      headers: { ...headers, Location: app === 'guest' ? prefix + 'lotus-' + file : '/portal-icons/' + app + '-' + file },
     })
   return new Response(
     Uint8Array.from(atob(data.png), (c) => c.charCodeAt(0)),
@@ -50,8 +52,9 @@ export async function appAsset(store, path) {
   )
 }
 
-export async function ownerSettings(store, user, kind, body, now) {
-  const key = 'system/' + kind
+export async function ownerSettings(store, user, kind, body, now, app = 'guest') {
+  check(Object.hasOwn(apps, app), 400, 'Ứng dụng không hợp lệ.')
+  const key = 'system/' + (kind === 'appIcon' ? iconKey(app) : kind)
   if (body) await store.begin()
   const old = (await store.get(key)) || { version: 0 }
   if (!body) return old
@@ -78,7 +81,7 @@ export async function ownerSettings(store, user, kind, body, now) {
   } else {
     next.enabled = !body.reset
     for (const n of sizes) {
-      const dest = 'appIcons/' + n + '.png'
+      const dest = iconPath(app, n + '.png')
       if (body.reset) {
         writes.push([dest, null])
         continue
@@ -104,7 +107,7 @@ export async function ownerSettings(store, user, kind, body, now) {
     {
       actor: user.email,
       event: kind === 'payout' ? 'Đổi tài khoản nhận tiền' : 'Đổi biểu tượng ứng dụng',
-      ref: kind + '-' + next.version,
+      ref: key.slice(7) + '-' + next.version,
       at: now,
     },
     false,

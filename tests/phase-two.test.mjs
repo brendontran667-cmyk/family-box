@@ -310,11 +310,17 @@ test('all four manifests use versioned PNGs with original scopes, then reset', a
   for (const app of ['guest', 'admin', 'team', 'partner']) {
     const manifest = await (await appAsset(store, '/install/' + app + '/app.webmanifest')).json()
     for (const icon of manifest.icons) {
-      assert.ok(icon.src.endsWith('?v=1'))
+      assert.ok(icon.src.endsWith(app === 'guest' ? '?v=1' : '?v=role-0'))
       const png = await appAsset(store, icon.src.split('?')[0])
-      assert.equal(Buffer.from(await png.arrayBuffer()).readUInt32BE(16), parseInt(icon.sizes))
+      if (app === 'guest') assert.equal(Buffer.from(await png.arrayBuffer()).readUInt32BE(16), parseInt(icon.sizes))
+      else assert.equal(png.headers.get('Location'), '/portal-icons/' + app + '-' + parseInt(icon.sizes) + '.png')
     }
   }
+  assert.equal((await ops('appIcon?app=team', { images, version: 0 })).status, 200)
+  assert.equal((await appAsset(store, '/install/team/192.png')).status, 200)
+  assert.equal((await appAsset(store, '/install/admin/192.png')).status, 302)
+  assert.equal((await ops('appIcon?app=team', { reset: true, version: 1 })).status, 200)
+  assert.equal((await appAsset(store, '/install/guest/192.png')).status, 200)
   assert.equal((await ops('appIcon', { reset: true, version: 1 })).status, 200)
   assert.equal((await appAsset(store, '/install/guest/180.png')).status, 302)
 })

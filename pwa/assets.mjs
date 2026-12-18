@@ -7,7 +7,7 @@ export function assets(admin = false) {
   const files = {}
   const icons = sizes.map((n) => {
     const src = prefix + 'lotus-' + n + '.png'
-    files[src] = readFileSync(new URL('./icons/' + n + '.png', import.meta.url))
+    files[src] = readFileSync(new URL((team ? '../public/portal-icons/team-' : admin ? '../public/portal-icons/admin-' : './icons/') + n + '.png', import.meta.url))
     return { src, sizes: n + 'x' + n, type: 'image/png', purpose: 'any maskable' }
   })
   const start = team ? './' : admin ? './admin' : './'

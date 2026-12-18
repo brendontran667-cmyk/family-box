@@ -147,7 +147,7 @@ export default {
         }
         if(firebase && ['/ops/payout','/ops/appIcon'].includes(path) && ['GET','POST'].includes(method)){
           check(owner,403,'Chỉ dành cho chủ nền tảng.')
-          return reply(await ownerSettings(env.store,emailUser,path.slice(5),method==='POST'?await input(request,1800000):null,now))
+          return reply(await ownerSettings(env.store,emailUser,path.slice(5),method==='POST'?await input(request,1800000):null,now,new URL(request.url).searchParams.get('app') || 'guest'))
         }
         if(firebase && path==='/ops/start-exception' && method==='POST'){
           check(owner,403,'Chỉ chủ nền tảng được xác nhận ngoại lệ.')

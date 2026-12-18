@@ -114,5 +114,18 @@ test('review alerts route to the review panel and reject external notification t
     await task
   }
   assert.deepEqual(JSON.parse(JSON.stringify(messages)), ['open-reviews',{booking}])
+  assert.deepEqual(shown.map(x=>x.icon), ['admin','guest','admin','team'].map(app=>'/install/'+app+'/192.png?role=1'))
   assert.deepEqual(opened, [origin + '/',origin+'/ktv/?booking='+booking])
+})
+
+test('each portal ships distinct PNGs for browser and phone installation', () => {
+  for (const size of [180, 192, 512]) {
+    const files = [assets()['lotus-' + size + '.png'], ...['admin', 'partner', 'team'].map(role =>
+      readFileSync(new URL('../public/portal-icons/' + role + '-' + size + '.png', import.meta.url)))]
+    assert.equal(new Set(files.map(file => file.toString('base64'))).size, 4)
+    for (const file of files) {
+      assert.equal(file.readUInt32BE(16), size)
+      assert.equal(file.readUInt32BE(20), size)
+    }
+  }
 })
