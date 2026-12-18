@@ -504,13 +504,20 @@
         >Family<i>Box</i>　<span style="font: 14px system-ui">Kế hoạch kinh doanh</span></span
       >
       <div class="row">
-        <small id="status"></small><button data-action="backup()">Sao lưu</button
+        <small role="status" id="status">Đang mở…</small>
+        <button id="sync" hidden type="button">Đồng bộ ngay</button
+        ><button data-action="backup()">Sao lưu</button
         ><button data-action="importFile()">Nhập tệp</button
         ><input id="file" hidden type="file" accept=".json" />
       </div>
     </div>
   </header>
-  <main>
+  <div id="conflict" class="notice" hidden>
+    Có phiên bản khác trên Firebase. Bản chỉnh sửa trên máy vẫn được giữ.
+    <button id="merge">Giữ cả hai phiên bản</button>
+    <button id="restore">Dùng bản Firebase</button>
+  </div>
+  <main inert>
     <div class="line">
       <h1>Lợi nhuận gói dịch vụ</h1>
       <div class="row">
@@ -553,8 +560,8 @@
     </details>
     <footer class="line">
       <span class="sub"
-        >Mô phỏng độc lập, không đổi giá đang bán. Dữ liệu tại trình duyệt này · Sao lưu JSON để
-        chuyển máy hoặc khôi phục.</span
+        >Mô phỏng độc lập, không đổi giá đang bán. Đồng bộ theo tài khoản chủ sở hữu. Có thể nhập
+        bản sao lưu JSON từ công cụ ngoại tuyến.</span
       >
       <div class="row">
         <button data-action="csv()">Xuất CSV</button
@@ -626,20 +633,186 @@
     let db = { i: 0, plans: [seed()] },
       tab = 0,
       tm
-    try {
-      let raw = localStorage.getItem(key)
-      if (raw) db = JSON.parse(raw)
-    } catch {}
     const plan = () => db.plans[db.i],
       mode = (x) => plan().modes.find((m) => m.id === x),
       svc = (x) => plan().services.find((s) => s.id === x)
-    function save() {
+    let requestCloud,
+      cacheKey,
+      version = 0,
+      dirty = false,
+      busy = false,
+      timer,
+      changes = 0,
+      cached = false
+    const status = (t) => ($('status').textContent = t)
+    const editor = document.querySelector('main')
+    function cache() {
       try {
-        localStorage.setItem(key, JSON.stringify(db))
-        $('status').textContent = 'Kịch bản lưu trên máy'
+        localStorage.setItem(cacheKey, JSON.stringify({ version, dirty, db }))
+        cached = true
       } catch {
-        $('status').textContent = 'Chưa lưu • Hãy sao lưu JSON'
+        cached = false
       }
+    }
+    function save() {
+      changes++
+      dirty = true
+      cache()
+      if (!requestCloud) {
+        status(cached ? 'Đã lưu trên máy' : 'Chưa lưu • Hãy sao lưu JSON')
+        return
+      }
+      if (!$('conflict').hidden) return conflicts()
+      status(cached ? 'Đang chờ đồng bộ…' : 'Chưa lưu trên máy')
+      clearTimeout(timer)
+      timer = setTimeout(sync, 600)
+    }
+    function verify(data) {
+      if (
+        !Array.isArray(data?.plans) ||
+        !data.plans.length ||
+        !Number.isInteger(data.i) ||
+        !data.plans[data.i] ||
+        !data.plans.every(valid)
+      )
+        throw Error('Kịch bản không hợp lệ')
+      return data
+    }
+    function editing() {
+      return dlg.open || document.activeElement?.matches('input,select')
+    }
+    function conflicts() {
+      $('conflict').hidden = false
+      status('Cần chọn phiên bản')
+    }
+    function applyRemote(data) {
+      db = verify(data.workspace)
+      version = data.version
+      dirty = false
+      cache()
+      draw()
+    }
+    function synced() {
+      status('Đã đồng bộ · ' + new Date().toLocaleTimeString('vi-VN'))
+    }
+    async function sync() {
+      if (!requestCloud || busy || !$('conflict').hidden) return
+      clearTimeout(timer)
+      busy = true
+      $('sync').disabled = true
+      const before = changes
+      let retry = false
+      try {
+        if (dirty) {
+          status('Đang lưu lên Firebase…')
+          const result = await requestCloud({ version, workspace: clone(db) })
+          version = result.version
+          dirty = changes !== before
+          cache()
+          retry = dirty
+        } else {
+          const data = await requestCloud()
+          if (changes !== before) {
+            retry = true
+            return
+          }
+          if (data.workspace && data.version !== version) {
+            if (editing()) {
+              status('Có bản mới · Cập nhật sau khi sửa')
+              return
+            }
+            applyRemote(data)
+          } else if (!data.workspace) {
+            if (version) throw Error('Không tìm thấy bản trên Firebase')
+            dirty = true
+            cache()
+            retry = true
+          }
+        }
+        if (!retry) synced()
+      } catch (error) {
+        if (error.status === 409) conflicts()
+        else
+          status(
+            (cached ? 'Đã lưu trên máy' : 'Chưa lưu') +
+              ' · ' +
+              (error.status === 413 || error.status === 400
+                ? error.message
+                : 'Chưa đồng bộ. Thử lại khi có mạng hoặc đăng nhập lại.'),
+          )
+      } finally {
+        busy = false
+        $('sync').disabled = false
+        if (retry) timer = setTimeout(sync, 100)
+      }
+    }
+    async function resolveConflict(merge) {
+      if (busy || dlg.open) return
+      if (!merge && !confirm('Thay dữ liệu trên máy bằng bản Firebase? Hãy sao lưu trước nếu cần.'))
+        return
+      busy = true
+      editor.inert = true
+      try {
+        const data = await requestCloud()
+        const incoming = verify(data.workspace)
+        if (merge) {
+          const existing = new Set(incoming.plans.map((p) => JSON.stringify(p)))
+          const extra = db.plans.filter((p) => !existing.has(JSON.stringify(p)))
+          if (extra.length) incoming.i = incoming.plans.length
+          incoming.plans.push(...extra.map((p) => ({ ...p, name: p.name + ' · bản trên máy' })))
+        }
+        applyRemote(data)
+        $('conflict').hidden = true
+        if (merge) save()
+        else synced()
+      } catch {
+        status('Chưa thể tải bản Firebase. Hãy thử lại.')
+      } finally {
+        busy = false
+        editor.inert = false
+      }
+    }
+    window.startPlanner = async (api, email) => {
+      if (cacheKey) return
+      requestCloud = api
+      cacheKey = key + ':sync:' + (email || 'local')
+      try {
+        const cachedData = JSON.parse(localStorage.getItem(cacheKey))
+        const legacy = !cachedData && localStorage.getItem(key)
+        if (cachedData) {
+          db = verify(cachedData.db)
+          version = cachedData.version
+          dirty = cachedData.dirty
+          cached = true
+        } else if (legacy) {
+          db = verify(JSON.parse(legacy))
+          dirty = true
+          cache()
+        }
+      } catch {
+        status('Không thể đọc bản lưu trên máy. Bản cũ vẫn được giữ.')
+      }
+      $('sync').onclick = () => sync()
+      $('merge').onclick = () => resolveConflict(true)
+      $('restore').onclick = () => resolveConflict(false)
+      if (api) {
+        $('sync').hidden = false
+        status('Đang đồng bộ…')
+        await sync()
+        window.addEventListener('online', sync)
+        window.addEventListener('pagehide', () => { if (dirty) sync() })
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden || dirty) sync()
+        })
+        setInterval(() => {
+          if (!document.hidden && !editing()) sync()
+        }, 30000)
+      } else {
+        cache()
+        status('Lưu trên máy')
+      }
+      draw()
+      editor.inert = false
     }
     function toast(t) {
       $('toast').textContent = t
@@ -1266,7 +1439,7 @@
     }
     $('scenario').onchange = (e) => {
       db.i = +e.target.value
-      save()
+      cache()
       draw()
     }
     function newPlan(p) {
@@ -1486,7 +1659,5 @@
         } else e.value = plan().common
       }
     })
-    draw()
-    save()
   </script>
 </html>

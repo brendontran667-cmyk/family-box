@@ -1,3 +1,4 @@
+import { profitWorkspace } from './profit.js'
 import {closing} from './closing.js'
 import {manageClub,club} from './club.js'
 import {weekly,extendVisit} from './visits.js'
@@ -141,6 +142,12 @@ export default {
           403,
           'Tài khoản không có quyền thực hiện thao tác này.',
         )
+        if (firebase && path === '/ops/profit' && ['GET', 'POST'].includes(method)) {
+          check(owner, 403, 'Chỉ chủ sở hữu được xem và sửa kịch bản lợi nhuận.')
+          const data = method === 'POST' ? await input(request, 950000) : null
+          if (method === 'POST') check(data.workspace, 400, 'Thiếu dữ liệu kịch bản.')
+          return reply(await profitWorkspace(env.store, emailUser.id, data, now))
+        }
         if(firebase&&path==='/ops/club'&&['GET','POST'].includes(method)){
           check(owner,403,'Chỉ chủ nền tảng.')
           return reply(await manageClub(env,emailUser,method==='POST'?await input(request):null,now))

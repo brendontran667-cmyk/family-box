@@ -1237,6 +1237,10 @@ function Panel() {
             <>
               {view === 'profit' && access?.role === 'owner' && (
                 <iframe title="Tính lãi gói dịch vụ" srcDoc={profitDocument}
+                  onLoad={({ currentTarget }) => {
+                    const start = currentTarget.contentWindow?.startPlanner
+                    if (start) start(auth ? body => api('profit', body) : null, access.email)
+                  }}
                   style={{width:'100%', height:'max(640px, 85dvh)', border:0, borderRadius:16}} />
               )}
               {view === 'phone' && <Phone admin call={phoneApi} />}

@@ -637,3 +637,91 @@ test('mobile checkout separates weekly and sequential choices and saves no phone
  expect(saved).not.toMatch(/0900000000|Test Client|address|lat"|lng"/)
  await page.context().setOffline(false)
 })
+
+test('owner planner syncs across devices, keeps conflicting edits and retries offline saves', async ({browser})=>{
+  const {profitWorkspace}=await import('../backend/profit.js')
+  const docs=new Map()
+  const store={
+    snapshot:async path=>docs.get(path),
+    commit:async ([[path,data,guard]])=>{
+      expect(guard).toBe(docs.get(path)?.time??false)
+      docs.set(path,{data,time:String(data.version)})
+    }
+  }
+  let offline=false
+  const host='http://127.0.0.1:5188'
+  const bundle=await bundleAdmin()
+  const config=await settings(database())
+  async function open(){
+    const page=await browser.newPage()
+    const auth=await stub(page)
+    auth.verify()
+    const html=adminPage(true,bundle,config.brand,'profit',web)
+    const body=await portalFixture(page,host,html,'admin')
+    await page.route(host+'/admin**',r=>r.fulfill({body,headers:Object.fromEntries(html.headers)}))
+    await page.route(host+'/ops/**',async r=>{
+      const req=r.request()
+      expect(req.headers()['x-familybox-session']).toBeTruthy()
+      const path=new URL(req.url()).pathname
+      if(path==='/ops/profit'){
+        if(offline)return r.abort()
+        try{
+          const data=req.method()==='POST'?req.postDataJSON():null
+          return r.fulfill({json:await profitWorkspace(store,user.localId,data,Date.now())})
+        }catch(e){return r.fulfill({status:e.status||500,json:{error:e.message}})}
+      }
+      return r.fulfill({json:path==='/ops/config'?config:path==='/ops/identity'?{role:'owner',email}:[]})
+    })
+    await page.goto(host+'/admin?view=profit')
+    await page.getByLabel('Email',{exact:true}).fill(email)
+    await page.getByLabel('Mật khẩu',{exact:true}).fill('ExampleTestOnly')
+    await click(page,'Đăng nhập')
+    return page
+  }
+  const a=await open()
+  const tool=p=>p.frameLocator('iframe[title="Tính lãi gói dịch vụ"]')
+  const qty=p=>tool(p).getByLabel('Chill SL lẻ')
+  const synced=p=>expect(tool(p).locator('#status')).toContainText('Đã đồng bộ')
+  await synced(a)
+  await qty(a).fill('23')
+  await synced(a)
+  const b=await open()
+  await expect(qty(b)).toHaveValue('23')
+  // Simulate a browser that only has the pre-sync admin storage.
+  await b.evaluate(()=>{
+    const key='familybox-admin-profit-v2'
+    const cache=key+':sync:spa@example.test'
+    const {db}=JSON.parse(localStorage.getItem(cache))
+    db.plans[0].name='Kịch bản cũ'
+    localStorage.setItem(key,JSON.stringify(db))
+    localStorage.removeItem(cache)
+  })
+  await b.reload()
+  await expect(tool(b).locator('#conflict')).toBeVisible()
+  await expect(tool(b).locator('#scenario option')).toHaveText('Kịch bản cũ')
+  b.once('dialog',d=>d.accept())
+  await tool(b).locator('#restore').click()
+  await synced(b)
+  await expect(qty(b)).toHaveValue('23')
+  await qty(a).fill('24')
+  await synced(a)
+  await qty(b).fill('25')
+  await expect(tool(b).locator('#conflict')).toBeVisible()
+  await tool(b).locator('#merge').click()
+  await synced(b)
+  await a.reload()
+  await expect(tool(a).locator('#scenario option')).toHaveCount(2)
+  await expect(qty(a)).toHaveValue('25')
+  await tool(a).locator('#scenario').selectOption('0')
+  await expect(qty(a)).toHaveValue('24')
+  offline=true
+  await qty(a).fill('31')
+  await expect(tool(a).locator('#status')).toContainText('Chưa đồng bộ')
+  offline=false
+  await a.reload()
+  await synced(a)
+  await b.reload()
+  await expect(qty(b)).toHaveValue('31')
+  await a.close()
+  await b.close()
+})
