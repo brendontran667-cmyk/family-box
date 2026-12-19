@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -63,3 +64,40 @@ jobs:
           fi
       - name: Deploy Firebase Hosting and Functions
         run: npx -y firebase-tools@latest deploy --only hosting,functions --project tn-spa-bmt-667 --non-interactive
+
+      - name: Kiểm tra bản SpaFlow cần phát hành
+        id: spaflow
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          if git diff --quiet HEAD^1 HEAD -- .github/spaflow-release; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sha="$(cat .github/spaflow-release)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "Invalid SpaFlow commit"; exit 1; }
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Checkout SpaFlow đã ghim phiên bản
+        if: steps.spaflow.outputs.changed == 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: brendontran667-cmyk/spa-management
+          ref: ${{ steps.spaflow.outputs.sha }}
+          path: spaflow-release
+          persist-credentials: false
+      - name: Phát hành SpaFlow trên Firebase
+        if: steps.spaflow.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --project=tn-spa-bmt-667 --quiet
+          cd spaflow-release
+          proxies="$(gcloud functions describe spaflowApi --gen2 --region=asia-southeast1 --project=tn-spa-bmt-667 --format='value(serviceConfig.environmentVariables.SPAFLOW_TRUSTED_PROXY_IPS)')"
+          if [ -n "$proxies" ]; then
+            printf 'SPAFLOW_TRUSTED_PROXY_IPS=%s\n' "$proxies" > functions/.env.tn-spa-bmt-667
+          else
+            echo "::warning::Chấm công mạng sẽ từ chối khi chưa xác minh proxy."
+          fi
+          npm ci --prefix functions
+          npm run build:release
+          npx --yes firebase-tools@14 deploy --project tn-spa-bmt-667 --only functions:spaflow,hosting --non-interactive
