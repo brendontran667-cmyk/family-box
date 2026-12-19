@@ -1,0 +1,42 @@
+name: Deploy SpaFlow to Firebase
+on:
+  push:
+    branches: [spaflow-firebase-deploy]
+    paths: [.github/workflows/spaflow-deploy.yml]
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out pinned SpaFlow release
+        uses: actions/checkout@v4
+        with:
+          repository: brendontran667-cmyk/spa-management
+          ref: 3da0b711250df1fc64f5d5ca5a873511861f7987
+          path: spaflow
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: spaflow/functions
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Check Firebase CLI
+        run: npx -y firebase-tools@latest --version
+      - name: Authenticate to existing Firebase project
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TN_SPA_BMT_667 }}
+      - name: Ensure dedicated Hosting site exists
+        working-directory: spaflow
+        run: |
+          set -euo pipefail
+          npx -y firebase-tools@latest hosting:sites:list --project tn-spa-bmt-667 --json > "$RUNNER_TEMP/spa-sites.json"
+          if ! grep -q 'spaflow-tn-spa-bmt-667' "$RUNNER_TEMP/spa-sites.json"; then
+            npx -y firebase-tools@latest hosting:sites:create spaflow-tn-spa-bmt-667 --project tn-spa-bmt-667 --non-interactive
+          fi
+      - name: Deploy only SpaFlow API and Hosting
+        working-directory: spaflow
+        run: npx -y firebase-tools@latest deploy --project tn-spa-bmt-667 --only functions:spaflow:spaflowApi,hosting --non-interactive
