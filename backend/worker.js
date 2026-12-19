@@ -1,3 +1,4 @@
+import { spaFlowRouting } from './spaflow-route.js'
 import { profitWorkspace } from './profit.js'
 import {closing} from './closing.js'
 import {manageClub,club} from './club.js'
@@ -295,6 +296,10 @@ export default {
           }
           observe(env, path, emailUser.email, now)
         }
+        if(firebase && path==='/ops/spaflow-routing' && ['GET','POST'].includes(method)){
+          check(owner,403,'Chỉ chủ nền tảng được phân bổ đơn tại nhà.')
+          return reply(await spaFlowRouting(env.store,method==='POST'?await input(request):null,now,emailUser.email))
+        }
         if(firebase&&path==='/ops/daily'&&['GET','POST'].includes(method)){
           check(owner,403,'Chỉ chủ nền tảng.')
           return reply(await closing(env.store,new URL(request.url).searchParams.get('day'),method==='POST'?await input(request):null,now,emailUser.email))
@@ -535,3 +540,4 @@ export async function runScheduledReminders(env, now = Date.now()) {
   const store = env.store || firestore(env)
   return reminders({ ...env, DB: undefined, BUCKET: photos(store), store }, now)
 }
+

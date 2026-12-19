@@ -135,6 +135,22 @@ async function api(path, body) {
   if (!res.ok) throw Object.assign(new Error(value.error || 'Không thể cập nhật.'),{status:res.status})
   return value
 }
+function SpaFlowRouting() {
+  const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
+  useEffect(()=>{let live=true;api('spaflow-routing').then(d=>{if(live)setData(d)}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[])
+  async function assign(id,spaId){
+    setBusy(true);setError('')
+    try{await api('spaflow-routing',{id,spaId});setData(await api('spaflow-routing'))}
+    catch(e){setError(e.message)}finally{setBusy(false)}
+  }
+  return <section><h2>Phân bổ đơn tại nhà cho SpaFlow</h2>
+    <p>Chọn tiệm nhận đơn trước khi dịch vụ bắt đầu. Tiệm đã liên kết sẽ nhận đơn trong SpaFlow.</p>
+    {error&&<p role="alert">{error}</p>}
+    {data?.bookings.map(b=><div key={b.id}><span>{b.name} · {b.day} {b.hour}</span> <select aria-label={'Tiệm nhận đơn '+b.name} disabled={busy} value={b.spaId??''} onChange={e=>assign(b.id,e.target.value===''?null:Number(e.target.value))}>
+      <option value="">Chưa phân bổ</option>{data.spas.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+    </select></div>)}
+  </section>
+}
 function Metrics({ items }) {
   return (
     <div className="metrics">
@@ -1263,6 +1279,7 @@ function Panel() {
                 )}
               {access?.role==='partner' && <p className="note"><a href="/partner">Mở cổng đối tác để quản lý tiệm, KTV và doanh thu</a></p>}
               {view === 'orders' && (target?<><LinkedOrder id={target} rows={rows} clear={()=>focusOrder('')}/>{rows.filter(b=>b.id===target).map(b=><Card key={b.id} owner={access?.role==='owner'} {...{b,c,action,busy}}/>)}</>:<Orders owner={access?.role==='owner'} {...{ c, rows, action, busy }} />)}
+              {view==='orders'&&access?.role==='owner'&&<SpaFlowRouting/>}
               {view==='daily'&&access?.role==='owner'&&<Daily key={refresh} {...{api,c,rows,records,navigate}} online={!!auth} open={id=>{navigate('orders');focusOrder(id)}}/>}
               {view === 'calendar' && <Calendar {...{ c, rows, edit: start }} />}
               {['revenue', 'reviews'].includes(view) && (
@@ -1462,3 +1479,4 @@ function Gate() {
   )
 }
 createRoot(root).render(auth ? <Gate /> : <Panel />)
+
