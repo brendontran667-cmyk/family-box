@@ -49,6 +49,25 @@ jobs:
         id: initial_deploy
         working-directory: spaflow
         run: npx -y firebase-tools@latest deploy --project tn-spa-bmt-667 --only functions:spaflow:spaflowApi,hosting --non-interactive
+      - name: Diagnose public ingress responses without logging addresses
+        working-directory: spaflow
+        run: |
+          node --input-type=module <<'NODE'
+          const urls=[
+            'https://spaflow-tn-spa-bmt-667.web.app/api/network-probe',
+            'https://spaflowapi-es4m5ubgsq-as.a.run.app/api/network-probe',
+            'https://asia-southeast1-tn-spa-bmt-667.cloudfunctions.net/spaflowApi/api/network-probe'
+          ];
+          for(const url of urls){
+            try{
+              const r=await fetch(url,{redirect:'manual',headers:{'X-SpaFlow-Probe':process.env.SPAFLOW_PROBE_KEY,'X-Forwarded-For':'192.0.2.11'},signal:AbortSignal.timeout(20000)});
+              const type=(r.headers.get('content-type')||'').split(';')[0];
+              let count=0,valid=false;
+              if(type==='application/json'){const d=await r.json();valid=typeof d?.forwardedFor==='string';count=valid?d.forwardedFor.split(',').length:0;}
+              console.log(new URL(url).hostname,'status',r.status,'type',type,'probe',valid,'chain-length',count);
+            }catch{console.log(new URL(url).hostname,'probe unavailable');}
+          }
+          NODE
       - name: Verify ingress proxy chain
         working-directory: spaflow
         run: node functions/probe-network.js
