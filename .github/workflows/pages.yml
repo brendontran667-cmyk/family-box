@@ -70,7 +70,7 @@ jobs:
         if: github.event_name == 'push'
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- .github/spaflow-release; then
+          if git diff --quiet HEAD^1 HEAD -- .github/spaflow-release .github/workflows/pages.yml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -100,4 +100,4 @@ jobs:
           fi
           npm ci --prefix functions
           npm run build:release
-          npx --yes firebase-tools@14 deploy --project tn-spa-bmt-667 --only functions:spaflow,hosting --non-interactive
+          npx --yes firebase-tools@latest deploy --project tn-spa-bmt-667 --only functions:spaflow,hosting --non-interactive
