@@ -14,7 +14,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: brendontran667-cmyk/spa-management
-          ref: e0caabf2d47b3207075277354cd84c6617498b9d
+          ref: e799e0cb90fca552473e4cb0d90ae08c99426e85
           path: spaflow
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -37,6 +37,33 @@ jobs:
           if ! grep -q 'spaflow-tn-spa-bmt-667' "$RUNNER_TEMP/spa-sites.json"; then
             npx -y firebase-tools@latest hosting:sites:create spaflow-tn-spa-bmt-667 --project tn-spa-bmt-667 --non-interactive
           fi
+      - name: Prepare temporary ingress probe
+        working-directory: spaflow
+        run: |
+          set -euo pipefail
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "SPAFLOW_PROBE_KEY=$key" >> "$GITHUB_ENV"
+          printf 'SPAFLOW_NETWORK_PROBE=%s\nSPAFLOW_TRUSTED_PROXY_HOPS=0\n' "$key" > functions/.env.tn-spa-bmt-667
       - name: Deploy only SpaFlow API and Hosting
+        id: initial_deploy
         working-directory: spaflow
         run: npx -y firebase-tools@latest deploy --project tn-spa-bmt-667 --only functions:spaflow:spaflowApi,hosting --non-interactive
+      - name: Verify ingress proxy chain
+        working-directory: spaflow
+        run: node functions/probe-network.js
+      - name: Remove temporary probe and deploy verified configuration
+        id: cleanup
+        if: always() && steps.initial_deploy.outcome != 'skipped'
+        working-directory: spaflow
+        run: |
+          set -euo pipefail
+          hops=$(cat "$RUNNER_TEMP/spaflow-hops" 2>/dev/null || echo 0)
+          [[ "$hops" =~ ^([0-9]|10)$ ]] || hops=0
+          printf 'SPAFLOW_TRUSTED_PROXY_HOPS=%s\n' "$hops" > functions/.env.tn-spa-bmt-667
+          npx -y firebase-tools@latest deploy --project tn-spa-bmt-667 --only functions:spaflow:spaflowApi --non-interactive
+      - name: Read-only SpaFlow database audit
+        if: steps.cleanup.outcome == 'success'
+        continue-on-error: true
+        working-directory: spaflow
+        run: node functions/audit-firestore.js
