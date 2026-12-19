@@ -14,7 +14,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: brendontran667-cmyk/spa-management
-          ref: 3dad281a97286a2c0b9e98f3ae8eccd1287f3299
+          ref: c773addf383991273b24523e4e4c52b0513fab28
           path: spaflow
           persist-credentials: false
       - uses: actions/setup-node@v4
@@ -76,4 +76,5 @@ jobs:
           grep -q 'function workforcePanel' "$RUNNER_TEMP/spaflow-app.js"
           code=$(curl --silent -o /dev/null -w '%{http_code}' https://spaflow-tn-spa-bmt-667.web.app/api/network-probe)
           test "$code" = 404 || test "$code" = 401
-          echo "Public assets and probe shutdown verified"
+          curl --fail --silent --show-error -X OPTIONS -H 'Origin: https://spaflow-tn-spa-bmt-667.web.app' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,content-type' https://spaflowapi-es4m5ubgsq-as.a.run.app/api/workforce/clock -o /dev/null
+          echo "Public assets, attendance preflight and probe shutdown verified"
