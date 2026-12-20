@@ -1,5 +1,9 @@
-name: Sao lưu SpaFlow hằng ngày
+name: Sao lưu và giám sát SpaFlow
 on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/spaflow-resources.yml
   schedule:
     - cron: '17 19 * * *'
   workflow_dispatch:
@@ -9,7 +13,7 @@ concurrency:
   group: spaflow-daily-backup
   cancel-in-progress: false
 jobs:
-  backup:
+  resources:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,9 +37,33 @@ jobs:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TN_SPA_BMT_667 }}
           project_id: tn-spa-bmt-667
       - uses: google-github-actions/setup-gcloud@v2
+      - name: Cấu hình và xác minh cảnh báo
+        id: monitoring
+        continue-on-error: true
+        working-directory: spaflow-release
+        env:
+          SPAFLOW_NOTIFICATION_CHANNELS: ${{ vars.SPAFLOW_NOTIFICATION_CHANNELS }}
+        run: |
+          set -euo pipefail
+          bash scripts/setup-monitoring.sh
+          policies="$(gcloud monitoring policies list --project=tn-spa-bmt-667 --format=json)"
+          count="$(jq '[.[] | select(.displayName == "SpaFlow operational errors")] | length' <<< "$policies")"
+          [[ "$count" -ge 1 ]]
+          channels="$(jq '[.[] | select(.displayName == "SpaFlow operational errors") | .notificationChannels[]?] | unique | length' <<< "$policies")"
+          echo "Chính sách cảnh báo: $count; kênh thông báo: $channels"
       - name: Sao lưu vào bucket riêng và xác minh
+        id: backup
+        continue-on-error: true
         working-directory: spaflow-release
         run: |
           set -euo pipefail
           npm ci --prefix functions
           bash scripts/backup-cloud.sh
+      - name: Kiểm tra kết quả
+        if: always()
+        env:
+          MONITORING: ${{ steps.monitoring.outcome }}
+          BACKUP: ${{ steps.backup.outcome }}
+        run: |
+          echo "Monitoring=$MONITORING Backup=$BACKUP"
+          [[ "$MONITORING" == success && "$BACKUP" == success ]]
