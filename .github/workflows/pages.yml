@@ -127,7 +127,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ steps.backup.outcome }}" != success ]; then
-            echo "::warning::Chưa sao lưu được. Cần cấp quyền cho bucket SpaFlow riêng."
+            echo "::warning::Chưa sao lưu trước phát hành. Sẽ xác minh lại sau phát hành."
           fi
           npm ci --prefix functions
           bash scripts/deploy-firebase.sh
@@ -140,3 +140,7 @@ jobs:
           done
           echo "::error::Phiên bản máy chủ chưa khớp bản phát hành."
           exit 1
+      - name: Xác minh sao lưu sau phát hành
+        if: steps.release.outputs.needed == 'true'
+        working-directory: spaflow-release
+        run: bash scripts/backup-cloud.sh
