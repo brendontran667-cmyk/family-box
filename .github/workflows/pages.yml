@@ -81,7 +81,7 @@ jobs:
         if: github.event_name == 'push'
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- .github/spaflow-release; then
+          if git diff --quiet HEAD^1 HEAD -- .github/spaflow-release .github/workflows/pages.yml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -99,19 +99,44 @@ jobs:
           persist-credentials: false
       - uses: google-github-actions/setup-gcloud@v2
         if: steps.spaflow.outputs.changed == 'true'
-      - name: Phát hành SpaFlow trên Firebase
+      - name: Kiểm tra phiên bản SpaFlow đang chạy
+        id: release
         if: steps.spaflow.outputs.changed == 'true'
         run: |
           set -euo pipefail
           gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --project=tn-spa-bmt-667 --quiet
-          cd spaflow-release
-          expected="$(jq -r .version public/version.json)"
+          expected="$(jq -r .version spaflow-release/public/version.json)"
           live="$(curl -fsS --retry 3 https://spaflow-tn-spa-bmt-667.web.app/api/version | jq -r .version || true)"
           if [ "$expected" = "$live" ]; then
-            echo "SpaFlow đang chạy đúng phiên bản."
-            exit 0
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Sao lưu SpaFlow vào bucket riêng
+        id: backup
+        if: steps.release.outputs.needed == 'true'
+        continue-on-error: true
+        working-directory: spaflow-release
+        run: |
+          set -euo pipefail
           npm ci --prefix functions
           bash scripts/backup-cloud.sh
+      - name: Phát hành SpaFlow trên Firebase
+        if: steps.release.outputs.needed == 'true'
+        working-directory: spaflow-release
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.backup.outcome }}" != success ]; then
+            echo "::warning::Chưa sao lưu được. Cần cấp quyền cho bucket SpaFlow riêng."
+          fi
+          npm ci --prefix functions
           bash scripts/deploy-firebase.sh
           bash scripts/setup-monitoring.sh || echo "::warning::Không thể cấu hình cảnh báo Cloud Monitoring."
+          expected="$(jq -r .version public/version.json)"
+          for attempt in $(seq 1 20); do
+            live="$(curl -fsS https://spaflow-tn-spa-bmt-667.web.app/api/version | jq -r .version || true)"
+            if [ "$expected" = "$live" ]; then echo "Live release $live verified"; exit 0; fi
+            sleep 6
+          done
+          echo "::error::Phiên bản máy chủ chưa khớp bản phát hành."
+          exit 1

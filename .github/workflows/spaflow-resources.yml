@@ -1,54 +1,41 @@
-name: Kiểm tra tài nguyên SpaFlow
+name: Sao lưu SpaFlow hằng ngày
 on:
-  push:
-    paths:
-      - '.github/workflows/spaflow-resources.yml'
+  schedule:
+    - cron: '17 19 * * *'
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: spaflow-daily-backup
+  cancel-in-progress: false
 jobs:
-  inspect:
+  backup:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - name: Đọc phiên bản SpaFlow
+        id: pin
+        run: |
+          sha="$(cat .github/spaflow-release)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: brendontran667-cmyk/spa-management
+          ref: ${{ steps.pin.outputs.sha }}
+          path: spaflow-release
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TN_SPA_BMT_667 }}
           project_id: tn-spa-bmt-667
       - uses: google-github-actions/setup-gcloud@v2
-      - name: Kiểm tra quyền và tài nguyên hiện có
+      - name: Sao lưu vào bucket riêng và xác minh
+        working-directory: spaflow-release
         run: |
-          set -uo pipefail
-          project=tn-spa-bmt-667
-          echo 'Buckets in project'
-          gcloud storage buckets list --project="$project" --format='value(name)' || true
-          echo 'Backup secret metadata'
-          gcloud secrets describe SPAFLOW_BACKUP_KEY --project="$project" --format='value(name)' || true
-          echo 'Existing Family Box auth secret read permission'
-          if gcloud secrets versions access latest --secret=AUTH_KEY --project="$project" >/dev/null 2>&1; then
-            echo 'AUTH_KEY readable'
-          else
-            echo 'AUTH_KEY not readable'
-          fi
-          echo 'Project number'
-          gcloud projects describe "$project" --format='value(projectNumber)' || true
-
-      - name: Kiểm tra nơi lưu bản sao và tạo khóa riêng
-        run: |
-          set -uo pipefail
-          project=tn-spa-bmt-667
-          for bucket in "$project.firebasestorage.app" "$project.appspot.com" "gcf-v2-sources-126312466764-asia-southeast1"; do
-            echo "Checking $bucket"
-            gcloud storage buckets describe "gs://$bucket" --project="$project" --raw --format='json(name,projectNumber,iamConfiguration)' || true
-          done
-          if ! gcloud secrets describe SPAFLOW_BACKUP_KEY --project="$project" >/dev/null 2>&1; then
-            if openssl rand -base64 32 | tr -d '\n' | gcloud secrets create SPAFLOW_BACKUP_KEY --project="$project" --replication-policy=automatic --data-file=- >/dev/null; then
-              echo 'Dedicated backup key created'
-            else
-              echo 'Dedicated backup key could not be created'
-            fi
-          fi
-          if gcloud secrets versions access latest --secret=SPAFLOW_BACKUP_KEY --project="$project" >/dev/null 2>&1; then
-            echo 'Dedicated backup key readable'
-          else
-            echo 'Dedicated backup key not readable'
-          fi
+          set -euo pipefail
+          npm ci --prefix functions
+          bash scripts/backup-cloud.sh
