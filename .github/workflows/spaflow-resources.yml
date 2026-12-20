@@ -1,0 +1,33 @@
+name: Kiểm tra tài nguyên SpaFlow
+on:
+  push:
+    paths:
+      - '.github/workflows/spaflow-resources.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TN_SPA_BMT_667 }}
+          project_id: tn-spa-bmt-667
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Kiểm tra quyền và tài nguyên hiện có
+        run: |
+          set -uo pipefail
+          project=tn-spa-bmt-667
+          echo 'Buckets in project'
+          gcloud storage buckets list --project="$project" --format='value(name)' || true
+          echo 'Backup secret metadata'
+          gcloud secrets describe SPAFLOW_BACKUP_KEY --project="$project" --format='value(name)' || true
+          echo 'Existing Family Box auth secret read permission'
+          if gcloud secrets versions access latest --secret=AUTH_KEY --project="$project" >/dev/null 2>&1; then
+            echo 'AUTH_KEY readable'
+          else
+            echo 'AUTH_KEY not readable'
+          fi
+          echo 'Project number'
+          gcloud projects describe "$project" --format='value(projectNumber)' || true

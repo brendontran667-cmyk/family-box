@@ -24,7 +24,7 @@ jobs:
         id: changes
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" != push ] || ! git diff --quiet HEAD^1 HEAD -- . ':!.github/spaflow-release' ':!.github/workflows/pages.yml'; then
+          if [ "${{ github.event_name }}" != push ] || ! git diff --quiet HEAD^1 HEAD -- . ':!.github/spaflow-release' ':!.github/workflows/**'; then
             echo "family=true" >> "$GITHUB_OUTPUT"
           else
             echo "family=false" >> "$GITHUB_OUTPUT"
@@ -81,7 +81,7 @@ jobs:
         if: github.event_name == 'push'
         run: |
           set -euo pipefail
-          if git diff --quiet HEAD^1 HEAD -- .github/spaflow-release .github/workflows/pages.yml; then
+          if git diff --quiet HEAD^1 HEAD -- .github/spaflow-release; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
