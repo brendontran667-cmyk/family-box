@@ -20,6 +20,15 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+      - name: Xác định nội dung cần phát hành
+        id: changes
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != push ] || ! git diff --quiet HEAD^1 HEAD -- . ':!.github/spaflow-release' ':!.github/workflows/pages.yml'; then
+            echo "family=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "family=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -56,6 +65,7 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
       - name: Create or keep server authentication key
+        if: steps.changes.outputs.family == 'true'
         run: |
           set -euo pipefail
           key="$(npx -y firebase-tools@latest functions:secrets:access AUTH_KEY --project tn-spa-bmt-667)"
@@ -63,6 +73,7 @@ jobs:
             openssl rand -hex 32 | tr -d '\n' | npx -y firebase-tools@latest functions:secrets:set AUTH_KEY --data-file=- --project tn-spa-bmt-667 --force
           fi
       - name: Deploy Firebase Hosting and Functions
+        if: steps.changes.outputs.family == 'true'
         run: npx -y firebase-tools@latest deploy --only hosting,functions --project tn-spa-bmt-667 --non-interactive
 
       - name: Kiểm tra bản SpaFlow cần phát hành
@@ -86,18 +97,21 @@ jobs:
           ref: ${{ steps.spaflow.outputs.sha }}
           path: spaflow-release
           persist-credentials: false
+      - uses: google-github-actions/setup-gcloud@v2
+        if: steps.spaflow.outputs.changed == 'true'
       - name: Phát hành SpaFlow trên Firebase
         if: steps.spaflow.outputs.changed == 'true'
         run: |
           set -euo pipefail
           gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --project=tn-spa-bmt-667 --quiet
           cd spaflow-release
-          proxies="$(gcloud functions describe spaflowApi --gen2 --region=asia-southeast1 --project=tn-spa-bmt-667 --format='value(serviceConfig.environmentVariables.SPAFLOW_TRUSTED_PROXY_IPS)')"
-          if [ -n "$proxies" ]; then
-            printf 'SPAFLOW_TRUSTED_PROXY_IPS=%s\n' "$proxies" > functions/.env.tn-spa-bmt-667
-          else
-            echo "::warning::Chấm công mạng sẽ từ chối khi chưa xác minh proxy."
+          expected="$(jq -r .version public/version.json)"
+          live="$(curl -fsS --retry 3 https://spaflow-tn-spa-bmt-667.web.app/api/version | jq -r .version || true)"
+          if [ "$expected" = "$live" ]; then
+            echo "SpaFlow đang chạy đúng phiên bản."
+            exit 0
           fi
           npm ci --prefix functions
-          npm run build:release
-          npx --yes firebase-tools@latest deploy --project tn-spa-bmt-667 --only functions:spaflow,hosting --non-interactive
+          bash scripts/backup-cloud.sh
+          bash scripts/deploy-firebase.sh
+          bash scripts/setup-monitoring.sh || echo "::warning::Không thể cấu hình cảnh báo Cloud Monitoring."
