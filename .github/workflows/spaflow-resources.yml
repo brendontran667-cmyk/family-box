@@ -31,3 +31,24 @@ jobs:
           fi
           echo 'Project number'
           gcloud projects describe "$project" --format='value(projectNumber)' || true
+
+      - name: Kiểm tra nơi lưu bản sao và tạo khóa riêng
+        run: |
+          set -uo pipefail
+          project=tn-spa-bmt-667
+          for bucket in "$project.firebasestorage.app" "$project.appspot.com" "gcf-v2-sources-126312466764-asia-southeast1"; do
+            echo "Checking $bucket"
+            gcloud storage buckets describe "gs://$bucket" --project="$project" --raw --format='json(name,projectNumber,iamConfiguration)' || true
+          done
+          if ! gcloud secrets describe SPAFLOW_BACKUP_KEY --project="$project" >/dev/null 2>&1; then
+            if openssl rand -base64 32 | tr -d '\n' | gcloud secrets create SPAFLOW_BACKUP_KEY --project="$project" --replication-policy=automatic --data-file=- >/dev/null; then
+              echo 'Dedicated backup key created'
+            else
+              echo 'Dedicated backup key could not be created'
+            fi
+          fi
+          if gcloud secrets versions access latest --secret=SPAFLOW_BACKUP_KEY --project="$project" >/dev/null 2>&1; then
+            echo 'Dedicated backup key readable'
+          else
+            echo 'Dedicated backup key not readable'
+          fi
